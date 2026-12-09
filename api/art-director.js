@@ -41,9 +41,8 @@ async function database(table, query, options = {}) {
     throw Error('Database HTTP ' + response.status);
   }
 
-  return response.status === 204
-    ? null
-    : response.json();
+  const text = await response.text();
+  return text.trim() ? JSON.parse(text) : null;
 }
 
 let fontCache;
