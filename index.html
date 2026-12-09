@@ -58,3 +58,301 @@ function applyAI(){let w=document.querySelector('.world'),t=aiThemes[current?.na
 const baseRender=render;render=function(){baseRender();if(location.hash.startsWith('#hole/'))applyAI()};window.addEventListener('hashchange',applyAI);
 document.addEventListener('click',async e=>{if(e.target.id!=='aiGenerate')return;let name=current.name, token=prompt('Enter your private art director token');if(!token)return;let status=document.querySelector('#aiStatus');e.target.disabled=true;status.textContent='Generating…';try{let r=await fetch('/api/art-director',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify({name,description:current.desc})});let d=await r.json();if(!r.ok)throw Error(d.error+' '+(d.upstreamStatus||''));aiThemes[name]=d;put('ai-themes',aiThemes);applyAI();status.textContent='Design saved on this browser. '+d.rationale}catch(err){status.textContent=err.message}finally{e.target.disabled=false}});render();
 </script>
+
+
+<style>
+.rh-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 36px 0 20px;
+}
+.rh-pagination button {
+  min-width: 40px;
+  padding: 10px 14px;
+  border: 1px solid var(--red);
+  border-radius: 4px;
+  color: var(--red);
+}
+.rh-pagination button.active {
+  background: var(--red);
+  color: var(--paper);
+}
+.rh-pagination button:disabled {
+  opacity: .35;
+  cursor: default;
+}
+.rh-directory-count {
+  margin: 20px 0;
+  font-size: 13px;
+  color: var(--red);
+}
+.rh-directory-sort {
+  padding: 10px;
+  background: transparent;
+  border: 1px solid var(--red);
+  color: var(--red);
+  border-radius: 4px;
+}
+.rh-directory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+</style>
+
+<script>
+const RH_PAGE_SIZE = 24;
+
+let rhPage = 1;
+let rhCategory = 'All';
+let rhSort = 'az';
+let rhQuery = '';
+let rhDirectoryStatus = 'Loading complete directory…';
+
+const rhOriginalExplore = explore;
+
+explore = function() {
+  return rhOriginalExplore();
+};
+
+function rhUpdateDirectory() {
+  const results = document.getElementById('results');
+  if (!results) return;
+
+  const entries = all()
+    .filter(a =>
+      (rhCategory === 'All' || a.category === rhCategory) &&
+      [a.name, a.category, a.title, a.desc]
+        .join(' ')
+        .toLowerCase()
+        .includes(rhQuery.toLowerCase().trim())
+    )
+    .sort((a, b) =>
+      rhSort === 'za'
+        ? b.name.localeCompare(a.name)
+        : a.name.localeCompare(b.name)
+    );
+
+  const total = entries.length;
+  const pages = Math.max(1, Math.ceil(total / RH_PAGE_SIZE));
+
+  rhPage = Math.max(1, Math.min(rhPage, pages));
+
+  const start = (rhPage - 1) * RH_PAGE_SIZE;
+  const visible = entries.slice(start, start + RH_PAGE_SIZE);
+
+  results.innerHTML = visible.map(tile).join('') ||
+    '<p>No matching aesthetics.</p>';
+
+  document.getElementById('rhCount').textContent =
+    total
+      ? `Showing ${start + 1}–${Math.min(start + RH_PAGE_SIZE, total)} of ${total.toLocaleString()} aesthetics`
+      : '0 matching aesthetics';
+
+  document.getElementById('rhStatus').textContent =
+    rhDirectoryStatus;
+
+  const pagination = document.getElementById('rhPagination');
+
+  const numbers = [...new Set([
+    1,
+    ...Array.from(
+      { length: 5 },
+      (_, i) => rhPage - 2 + i
+    ).filter(n => n >= 1 && n <= pages),
+    pages
+  ])].sort((a, b) => a - b);
+
+  let html = `
+    <button data-page="${rhPage - 1}"
+      ${rhPage === 1 ? 'disabled' : ''}>
+      ← Previous
+    </button>`;
+
+  numbers.forEach((n, i) => {
+    if (i && n - numbers[i - 1] > 1) {
+      html += '<span>…</span>';
+    }
+
+    html += `
+      <button data-page="${n}"
+        class="${n === rhPage ? 'active' : ''}"
+        ${n === rhPage ? 'aria-current="page"' : ''}>
+        ${n}
+      </button>`;
+  });
+
+  html += `
+    <button data-page="${rhPage + 1}"
+      ${rhPage === pages ? 'disabled' : ''}>
+      Next →
+    </button>`;
+
+  pagination.innerHTML = html;
+
+  pagination.onclick = event => {
+    const button = event.target.closest('[data-page]');
+    if (!button || button.disabled) return;
+
+    rhPage = Number(button.dataset.page);
+    rhUpdateDirectory();
+
+    document.getElementById('search')
+      .scrollIntoView({
+        behavior: 'smooth',
+        block: 'center'
+      });
+  };
+}
+
+function rhSetupDirectory() {
+  const search = document.getElementById('search');
+  const results = document.getElementById('results');
+  const filters = document.getElementById('filters');
+
+  if (!search || !results || !filters) return;
+
+  if (document.getElementById('rhPagination')) return;
+
+  results.insertAdjacentHTML('beforebegin', `
+    <div class="rh-directory-toolbar">
+      <p id="rhCount"
+        class="rh-directory-count"
+        aria-live="polite"></p>
+
+      <select id="rhSort"
+        class="rh-directory-sort"
+        aria-label="Sort aesthetics">
+        <option value="az">Alphabetical: A–Z</option>
+        <option value="za">Alphabetical: Z–A</option>
+      </select>
+    </div>
+    <p id="rhStatus"
+      class="rh-directory-count"
+      role="status"></p>
+  `);
+
+  results.insertAdjacentHTML('afterend', `
+    <nav id="rhPagination"
+      class="rh-pagination"
+      aria-label="Directory pages"></nav>
+  `);
+
+  search.value = rhQuery;
+
+  search.oninput = () => {
+    rhQuery = search.value;
+    rhPage = 1;
+    rhUpdateDirectory();
+  };
+
+  filters.onclick = event => {
+    const button = event.target.closest('[data-filter]');
+    if (!button) return;
+
+    rhCategory = button.dataset.filter;
+    rhPage = 1;
+
+    [...filters.children].forEach(b => {
+      b.classList.toggle(
+        'active',
+        b.dataset.filter === rhCategory
+      );
+    });
+
+    rhUpdateDirectory();
+  };
+
+  [...filters.children].forEach(b => {
+    b.classList.toggle(
+      'active',
+      b.dataset.filter === rhCategory
+    );
+  });
+
+  document.getElementById('rhSort').value = rhSort;
+
+  document.getElementById('rhSort').onchange = event => {
+    rhSort = event.target.value;
+    rhPage = 1;
+    rhUpdateDirectory();
+  };
+
+  rhUpdateDirectory();
+}
+
+const rhPreviousRender = render;
+
+render = function() {
+  rhPreviousRender();
+
+  if (location.hash.startsWith('#explore')) {
+    rhSetupDirectory();
+  }
+};
+
+async function rhLoadDirectory() {
+  try {
+    const response = await fetch('/api/directory');
+    const data = await response.json();
+
+    if (!response.ok || !Array.isArray(data.names)) {
+      throw new Error(data.error || 'Directory unavailable');
+    }
+
+    window.WIKI_DATA = window.WIKI_DATA || [];
+
+    const existing = new Set(all().map(a => a.name));
+
+    data.names.forEach(name => {
+      if (existing.has(name)) return;
+
+      window.WIKI_DATA.push({
+        name,
+        title: name,
+        category: 'Wiki Archive',
+        desc: 'Explore this aesthetic.'
+      });
+
+      existing.add(name);
+    });
+
+    rhDirectoryStatus = '';
+
+    if (location.hash.startsWith('#explore')) {
+      const searchValue =
+        document.getElementById('search')?.value || '';
+
+      rhQuery = searchValue;
+      render();
+    } else if (!location.hash || location.hash === '#home') {
+      render();
+    }
+
+  } catch (error) {
+    rhDirectoryStatus =
+      'Complete directory temporarily unavailable. Showing available topics.';
+
+    console.error('Directory:', error);
+
+    if (document.getElementById('rhStatus')) {
+      document.getElementById('rhStatus').textContent =
+        rhDirectoryStatus;
+    }
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#explore')) {
+    rhSetupDirectory();
+  }
+});
+
+rhSetupDirectory();
+rhLoadDirectory();
+</script>
