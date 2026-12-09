@@ -253,10 +253,9 @@ Available Google Fonts:
 ${catalog}
 `;
 
-      const model = process.env.GEMINI_MODEL ||
-        'gemini-2.5-flash-lite';
+      const model = 'gemini-3.1-flash-lite';
 
-      const key = process.env.GEMINI_API_KEY;
+      const key = (process.env.GEMINI_API_KEY || '').trim();
 
       if (!key) throw Error('Gemini key missing');
 
