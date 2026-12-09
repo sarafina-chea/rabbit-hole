@@ -1,0 +1,37 @@
+{
+  "city pop": {
+    "display": "City Pop",
+    "wiki": "City pop",
+    "imageQueries": [
+      "Tokyo skyline night",
+      "Yokohama Minato Mirai night",
+      "Shibuya neon night",
+      "Sony Walkman cassette",
+      "Showa era Japan 1980s street",
+      "Roland TR-808",
+      "Japan vinyl record city lights"
+    ],
+    "media": [
+      { "label": "Plastic Love, Mariya Takeuchi", "q": "Mariya Takeuchi Plastic Love" },
+      { "label": "Mayonaka no Door (Stay With Me), Miki Matsubara", "q": "Miki Matsubara Mayonaka no Door" },
+      { "label": "Tatsuro Yamashita", "q": "Tatsuro Yamashita" }
+    ]
+  },
+  "rococo": {
+    "display": "Rococo",
+    "wiki": "Rococo",
+    "imageQueries": [
+      "Fragonard painting",
+      "Boucher painting",
+      "Watteau fete galante",
+      "Rococo interior stucco",
+      "Meissen porcelain figure",
+      "Hotel de Soubise salon",
+      "Wieskirche interior",
+      "Amalienburg Hall of Mirrors"
+    ],
+    "media": [
+      { "label": "Variations on a Rococo Theme, Tchaikovsky", "q": "Tchaikovsky Variations on a Rococo Theme" }
+    ]
+  }
+}
