@@ -356,3 +356,564 @@ window.addEventListener('hashchange', () => {
 rhSetupDirectory();
 rhLoadDirectory();
 </script>
+
+
+<style>
+.world.rh-designed {
+  background-color: var(--world-bg);
+  color: var(--world-fg);
+  font-family: var(--rh-body), sans-serif !important;
+}
+
+.world.rh-designed h1,
+.world.rh-designed h2,
+.world.rh-designed h3,
+.world.rh-designed h4 {
+  font-family: var(--rh-heading), serif !important;
+  letter-spacing: var(--rh-letter-spacing);
+}
+
+.world.rh-designed p,
+.world.rh-designed li {
+  font-family: var(--rh-body), sans-serif !important;
+}
+
+.world.rh-designed small,
+.world.rh-designed figcaption {
+  font-family: var(--rh-accent-font), sans-serif;
+}
+
+.world.rh-designed .articlehero h1 {
+  font-size: clamp(2.8rem, 8vw, 8rem);
+  font-size: clamp(
+    2.8rem,
+    var(--rh-title-size),
+    10rem
+  );
+}
+
+.world.rh-designed img {
+  border-radius: var(--rh-radius);
+}
+
+.world.rh-designed .wiki-spread > div {
+  background-color: var(--rh-surface);
+  color: var(--world-fg);
+  border-radius: var(--rh-radius);
+  padding: clamp(16px, 3vw, 40px);
+}
+
+.rh-editor {
+  padding: 24px;
+  border: 1px solid #90152b;
+  background: #faf4e9;
+  color: #26191d;
+  border-radius: 8px;
+  margin: 24px auto;
+}
+
+.rh-editor label {
+  display: block;
+  margin: 14px 0 6px;
+  font-weight: 600;
+}
+
+.rh-editor select,
+.rh-editor textarea {
+  width: 100%;
+  padding: 10px;
+  background: white;
+  color: #26191d;
+  border: 1px solid #bda9a0;
+  border-radius: 4px;
+}
+
+.rh-editor button {
+  margin: 8px 8px 0 0;
+}
+
+.rh-editor-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+</style>
+
+<script>
+(() => {
+  const designs = new Map();
+  const pending = new Map();
+
+  const textures = [
+    'none', 'paper', 'grain', 'grid', 'dots',
+    'gradient', 'canvas', 'plaid', 'gingham',
+    'checkerboard', 'stripes', 'diagonal',
+    'diamonds', 'waves', 'argyle',
+    'herringbone', 'sunburst'
+  ];
+
+  let token = '';
+  let catalog = [];
+  let draft = null;
+
+  function topic() {
+    if (!location.hash.startsWith('#hole/')) {
+      return '';
+    }
+
+    try {
+      return decodeURIComponent(
+        location.hash.slice(6)
+      );
+    } catch {
+      return '';
+    }
+  }
+
+  function loadFonts(families) {
+    const valid = [...new Set(families)]
+      .filter(f =>
+        typeof f === 'string' &&
+        /^[a-zA-Z0-9 -]{1,100}$/.test(f)
+      );
+
+    if (!valid.length) return;
+
+    const url = 'https://fonts.googleapis.com/css2?' +
+      valid.map(f =>
+        'family=' + encodeURIComponent(f)
+      ).join('&') + '&display=swap';
+
+    if ([...document.querySelectorAll(
+      'link[rel="stylesheet"]'
+    )].some(l => l.href === url)) return;
+
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = url;
+    document.head.appendChild(link);
+  }
+
+  function pattern(world, d) {
+    const s = Number(d.patternScale) || 48;
+
+    const opacity = Math.max(
+      0, Math.min(0.25, d.patternOpacity ?? 0.12)
+    );
+
+    const hex = Math.round(opacity * 255)
+      .toString(16).padStart(2, '0');
+
+    const a = d.accent + hex;
+    const b = d.foreground + hex;
+
+    world.style.backgroundImage = 'none';
+    world.style.backgroundSize = 'auto';
+
+    switch (d.texture) {
+      case 'plaid':
+      case 'gingham':
+        world.style.backgroundImage =
+          `repeating-linear-gradient(0deg,
+            ${a} 0 ${s/3}px,
+            transparent ${s/3}px ${s}px),
+           repeating-linear-gradient(90deg,
+            ${b} 0 ${s/3}px,
+            transparent ${s/3}px ${s}px)`;
+        break;
+
+      case 'checkerboard':
+        world.style.backgroundImage =
+          `conic-gradient(
+            ${a} 25%, transparent 0 50%,
+            ${a} 0 75%, transparent 0)`;
+        world.style.backgroundSize = `${s}px ${s}px`;
+        break;
+
+      case 'dots':
+        world.style.backgroundImage =
+          `radial-gradient(${a} 12%, transparent 13%)`;
+        world.style.backgroundSize = `${s/2}px ${s/2}px`;
+        break;
+
+      case 'grid':
+      case 'canvas':
+        world.style.backgroundImage =
+          `linear-gradient(${a} 1px, transparent 1px),
+           linear-gradient(90deg,
+           ${a} 1px, transparent 1px)`;
+        world.style.backgroundSize = `${s}px ${s}px`;
+        break;
+
+      case 'stripes':
+      case 'diagonal':
+        world.style.backgroundImage =
+          `repeating-linear-gradient(
+            ${d.texture === 'diagonal' ? 45 : 90}deg,
+            ${a} 0 ${s/3}px,
+            transparent ${s/3}px ${s}px)`;
+        break;
+
+      case 'diamonds':
+      case 'argyle':
+      case 'herringbone':
+        world.style.backgroundImage =
+          `repeating-linear-gradient(45deg,
+            ${a} 0 2px, transparent 2px ${s}px),
+           repeating-linear-gradient(-45deg,
+            ${b} 0 2px, transparent 2px ${s}px)`;
+        break;
+
+      case 'gradient':
+        world.style.backgroundImage =
+          `linear-gradient(145deg,
+            ${d.background}, ${d.secondary})`;
+        break;
+
+      case 'sunburst':
+        world.style.backgroundImage =
+          `repeating-conic-gradient(
+            from 0deg at 50% 0%,
+            ${a} 0deg 12deg,
+            transparent 12deg 24deg)`;
+        break;
+
+      case 'waves':
+        world.style.backgroundImage =
+          `radial-gradient(ellipse at bottom,
+            transparent 60%, ${a} 62%,
+            transparent 65%)`;
+        world.style.backgroundSize = `${s}px ${s/2}px`;
+        break;
+
+      case 'paper':
+      case 'grain':
+        world.style.backgroundImage =
+          `radial-gradient(${b} 0.5px, transparent 1px)`;
+        world.style.backgroundSize = '4px 4px';
+        break;
+    }
+  }
+
+  function applyDesign(d) {
+    const world = document.querySelector('.world');
+
+    if (!world || !d) return;
+
+    loadFonts([
+      d.headingFont,
+      d.bodyFont,
+      d.accentFont
+    ]);
+
+    world.classList.add('rh-designed');
+
+    const vars = {
+      '--world-bg': d.background,
+      '--world-fg': d.foreground,
+      '--world-accent': d.accent,
+      '--rh-surface': d.surface || d.background,
+      '--rh-heading': JSON.stringify(
+        d.headingFont || 'Playfair Display'
+      ),
+      '--rh-body': JSON.stringify(
+        d.bodyFont || 'DM Sans'
+      ),
+      '--rh-accent-font': JSON.stringify(
+        d.accentFont || 'DM Sans'
+      ),
+      '--rh-letter-spacing':
+        (d.letterSpacing || 0) + 'px',
+      '--rh-radius': (d.borderRadius || 0) + 'px',
+      '--rh-title-size':
+        (5 * (d.headingScale || 1.5)) + 'vw'
+    };
+
+    Object.entries(vars).forEach(([key, value]) =>
+      world.style.setProperty(key, value)
+    );
+
+    pattern(world, d);
+  }
+
+  async function getDesign(name) {
+    if (designs.has(name)) {
+      return designs.get(name);
+    }
+
+    if (!pending.has(name)) {
+      const request = fetch(
+        '/api/art-director?' +
+        new URLSearchParams({ name })
+      ).then(async r => {
+        const data = await r.json();
+
+        if (!r.ok) throw Error(data.error);
+
+        designs.set(name, data.design);
+        return data.design;
+      }).finally(() => pending.delete(name));
+
+      pending.set(name, request);
+    }
+
+    return pending.get(name);
+  }
+
+  async function postDesign(body) {
+    const response = await fetch('/api/art-director', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + token
+      },
+      body: JSON.stringify(body)
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw Error(data.error || 'Design request failed');
+    }
+
+    return data;
+  }
+
+  function makeEditor(name, d) {
+    document.getElementById('rhPrivateEditor')?.remove();
+
+    const editor = document.createElement('section');
+    editor.id = 'rhPrivateEditor';
+    editor.className = 'wrap rh-editor';
+
+    editor.innerHTML = `
+      <h2>Private art director</h2>
+      <p id="rhEditorStatus" role="status"></p>
+
+      <label>Heading font</label>
+      <select id="rhHeading"></select>
+
+      <label>Body font</label>
+      <select id="rhBody"></select>
+
+      <label>Accent font</label>
+      <select id="rhAccentFont"></select>
+
+      <label>Background pattern</label>
+      <select id="rhTexture"></select>
+
+      <div class="rh-editor-colors">
+        <div>
+          <label>Background</label>
+          <input type="color" id="rhBackground">
+        </div>
+        <div>
+          <label>Text</label>
+          <input type="color" id="rhForeground">
+        </div>
+        <div>
+          <label>Accent</label>
+          <input type="color" id="rhAccent">
+        </div>
+        <div>
+          <label>Article surface</label>
+          <input type="color" id="rhSurface">
+        </div>
+      </div>
+
+      <label>Pattern size</label>
+      <input type="range" id="rhPatternSize"
+        min="12" max="160" value="48">
+
+      <label>Pattern intensity</label>
+      <input type="range" id="rhPatternOpacity"
+        min="0" max="0.25" step="0.01" value="0.12">
+
+      <label>Instructions for AI</label>
+      <textarea id="rhInstruction" rows="3"
+        placeholder="Make this feel more historically authentic...">
+      </textarea>
+
+      <button id="rhGenerate">Regenerate with AI</button>
+      <button id="rhSave">Save and publish</button>
+      <button id="rhClose">Close editor</button>
+    `;
+
+    document.getElementById('app').append(editor);
+
+    const $ = id => document.getElementById(id);
+
+    draft = {
+      background: '#ffffff',
+      foreground: '#171717',
+      accent: '#90152b',
+      surface: '#ffffff',
+      secondary: '#eeeeee',
+      headingFont: 'Playfair Display',
+      bodyFont: 'DM Sans',
+      accentFont: 'DM Sans',
+      texture: 'none',
+      patternScale: 48,
+      patternOpacity: 0.12,
+      ...d
+    };
+
+    const fields = {
+      rhHeading: 'headingFont',
+      rhBody: 'bodyFont',
+      rhAccentFont: 'accentFont',
+      rhTexture: 'texture',
+      rhBackground: 'background',
+      rhForeground: 'foreground',
+      rhAccent: 'accent',
+      rhSurface: 'surface',
+      rhPatternSize: 'patternScale',
+      rhPatternOpacity: 'patternOpacity'
+    };
+
+    ['rhHeading', 'rhBody', 'rhAccentFont']
+      .forEach(id => {
+        catalog.forEach(f =>
+          $(id).add(new Option(f.family, f.family))
+        );
+      });
+
+    textures.forEach(t =>
+      $('rhTexture').add(new Option(t, t))
+    );
+
+    Object.entries(fields).forEach(([id, key]) => {
+      $(id).value = draft[key];
+
+      $(id).oninput = () => {
+        draft[key] = $(id).type === 'range'
+          ? Number($(id).value)
+          : $(id).value;
+
+        applyDesign(draft);
+      };
+    });
+
+    $('rhSave').onclick = async () => {
+      try {
+        $('rhEditorStatus').textContent = 'Saving…';
+
+        const saved = await postDesign({
+          name,
+          design: draft
+        });
+
+        designs.set(name, saved);
+        applyDesign(saved);
+
+        $('rhEditorStatus').textContent =
+          'Published successfully.';
+      } catch (e) {
+        $('rhEditorStatus').textContent = e.message;
+      }
+    };
+
+    $('rhGenerate').onclick = async () => {
+      $('rhGenerate').disabled = true;
+
+      try {
+        $('rhEditorStatus').textContent =
+          'AI is designing this aesthetic…';
+
+        const saved = await postDesign({
+          name,
+          regenerate: true,
+          instruction: $('rhInstruction').value
+        });
+
+        designs.set(name, saved);
+        applyDesign(saved);
+        makeEditor(name, saved);
+
+        $('rhEditorStatus').textContent =
+          'AI design generated and published.';
+      } catch (e) {
+        $('rhEditorStatus').textContent = e.message;
+        $('rhGenerate').disabled = false;
+      }
+    };
+
+    $('rhClose').onclick = () => {
+      editor.remove();
+      applyDesign(designs.get(name));
+    };
+  }
+
+  async function openEditor() {
+    const name = topic();
+
+    if (!name) {
+      alert('Open an aesthetic first.');
+      return;
+    }
+
+    token = token || prompt(
+      'Enter your private art director token'
+    );
+
+    if (!token) return;
+
+    try {
+      if (!catalog.length) {
+        const response = await fetch('/api/fonts');
+        const data = await response.json();
+
+        if (!response.ok) throw Error(data.error);
+
+        catalog = data.fonts.filter(f =>
+          f.subsets.includes('latin') &&
+          !/Material Icons|Material Symbols/i.test(f.family)
+        );
+      }
+
+      const d = await getDesign(name);
+
+      if (topic() !== name) return;
+
+      makeEditor(name, d);
+    } catch (e) {
+      alert(e.message);
+    }
+  }
+
+  function refresh() {
+    const name = topic();
+
+    if (!name) return;
+
+    document.getElementById('aiGenerate')
+      ?.closest('details')?.remove();
+
+    const world = document.querySelector('.world');
+
+    if (!world) return;
+
+    getDesign(name).then(d => {
+      if (topic() === name) applyDesign(d);
+    }).catch(console.error);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.altKey && e.shiftKey &&
+        e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      openEditor();
+    }
+  });
+
+  new MutationObserver(refresh).observe(
+    document.getElementById('app'),
+    { childList: true }
+  );
+
+  window.addEventListener('hashchange', refresh);
+
+  refresh();
+})();
+</script>
+
