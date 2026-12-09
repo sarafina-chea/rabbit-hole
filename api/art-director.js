@@ -132,9 +132,14 @@ module.exports = async (req, res) => {
       });
     }
 
-    if (existing && !input.regenerate && !input.design) {
-      return res.json(existing);
-    }
+if (
+  existing &&
+  existing.version >= 4 &&
+  !input.regenerate &&
+  !input.design
+) {
+  return res.json(existing);
+}
 
     const fonts = await getFonts();
 
@@ -417,7 +422,7 @@ ${catalog}
         : fallback;
 
     const result = {
-      version: 3,
+      version: 4,
       background: color(design.background, '#ffffff'),
       foreground: color(design.foreground, '#171717'),
       accent: color(design.accent, '#90152b'),
@@ -428,9 +433,11 @@ ${catalog}
         design.headingFont, 'Playfair Display'
       ),
 
-      bodyFont: font(
-        design.bodyFont, 'DM Sans'
-      ),
+bodyFont: ['serif', 'sans-serif'].includes(
+  fontMap.get(design.bodyFont)?.category
+)
+  ? design.bodyFont
+  : 'DM Sans',
 
       accentFont: font(
         design.accentFont, 'DM Sans'
