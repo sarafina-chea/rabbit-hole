@@ -1,0 +1,608 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rabbit Hole</title>
+<meta name="claude:search" content="Rabbit Hole is a browsing site for visual aesthetics such as City Pop and Rococo. Pick an aesthetic, scroll an endless themed feed of writing, quotes, dates and image slots, and follow links into related rabbit holes. Similar to Pinterest crossed with a magazine."><meta name="description" content="Pick an aesthetic and keep scrolling. Every aesthetic is its own world with endless images, writing and links into new rabbit holes.">
+<style>
+/* Rabbit Hole
+   Layout idea: a quiet plum "lobby" page, and every aesthetic opens as its own
+   themed world. Each world sets its own CSS variables (colors, fonts, radius)
+   from its design JSON, and a masonry feed fills the page. */
+
+:root {
+  color-scheme: dark;
+  --lobby-bg: #18121f;
+  --lobby-fg: #f2ece3;
+  --lobby-dim: #b3a9bd;
+  --lobby-line: #3a3046;
+  --lobby-accent: #f3c25b;
+  --ui: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif;
+  --mark: "Fraunces", Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--lobby-bg);
+  color: var(--lobby-fg);
+  font-family: var(--ui);
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--lobby-accent); outline-offset: 3px; }
+[hidden] { display: none !important; }
+.wrap { max-width: 1240px; margin: 0 auto; }
+
+/* ---------- top bar ---------- */
+.bar {
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding-block: 14px;
+}
+.wordmark {
+  font-family: var(--mark); font-style: italic; font-weight: 600; font-size: 1.35rem;
+  text-decoration: none; display: inline-flex; align-items: center; gap: 10px;
+}
+.hole-dot {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 55%, #000 0 22%, #4a3a5c 23% 44%, #8d78a6 45% 66%, #e9dff2 67% 100%);
+  display: inline-block;
+}
+.trail { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: .86rem; color: var(--lobby-dim); }
+.trail a, .trail span { text-decoration: none; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--lobby-line); }
+.trail a:hover { border-color: var(--lobby-accent); color: var(--lobby-fg); }
+.trail .here { color: var(--lobby-fg); border-color: var(--lobby-fg); }
+.trail .sep { border: 0; padding: 0; }
+.notice {
+  font-size: .82rem; color: var(--lobby-dim); border: 1px dashed var(--lobby-line);
+  border-radius: 10px; padding: 8px 12px; margin-bottom: 10px;
+}
+
+/* ---------- lobby ---------- */
+.lobby h1 {
+  font-family: var(--mark); font-style: italic; font-weight: 500;
+  font-size: clamp(2.6rem, 8vw, 5.4rem); line-height: 1; margin: 6vh 0 14px; text-wrap: balance;
+}
+.lobby .lede { max-width: 46ch; color: var(--lobby-dim); font-size: 1.1rem; margin: 0 0 28px; }
+.finder { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.finder input {
+  flex: 1 1 260px; min-width: 0; padding: 13px 16px; border-radius: 12px; font: inherit;
+  background: #241b2e; color: var(--lobby-fg); border: 1px solid var(--lobby-line);
+}
+.finder button {
+  padding: 13px 20px; border-radius: 12px; border: 0; background: var(--lobby-accent); color: #20170a; font-weight: 700;
+}
+.names { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 40px; padding: 0; list-style: none; max-height: 9.5rem; overflow: auto; }
+.names a { display: block; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--lobby-line); text-decoration: none; font-size: .9rem; }
+.names a:hover { border-color: var(--lobby-accent); }
+.worlds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 18px; padding-bottom: 60px; }
+.world-card {
+  display: block; text-decoration: none; min-height: 300px; padding: 26px;
+  border-radius: 26px; position: relative; overflow: hidden; isolation: isolate;
+  background: var(--bg); color: var(--fg);
+}
+.world-card h2 { margin: 0 0 6px; font-family: var(--hf); font-weight: 400; font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; }
+.world-card p { margin: 0; max-width: 28ch; font-family: var(--bf); font-size: 1.05rem; }
+.world-card .go { position: absolute; left: 26px; bottom: 22px; font-family: var(--bf); font-weight: 700; padding: 8px 16px; border-radius: 99px; background: var(--accent); color: #fff; }
+.world-card::before { content: ""; position: absolute; inset: 0; z-index: -1; }
+.world-card.sunset::before { background: radial-gradient(circle at 78% 70%, #ffe27a 0 17%, transparent 17.5%), linear-gradient(180deg, #ffd3e8 0%, #ff8fbf 45%, #ff5a9d 60%, #35d0f2 100%); }
+.world-card.sunset::after { content: ""; position: absolute; inset: 56% 0 0 0; z-index: -1; background: repeating-linear-gradient(180deg, transparent 0 9px, rgba(22,19,94,.22) 9px 12px); }
+.world-card.arch::before { background: radial-gradient(ellipse at 50% 120%, #f2d9db 0 30%, transparent 31%), linear-gradient(180deg, #dfe8ec, #f6efe0); }
+
+/* ---------- world (an aesthetic's page) ---------- */
+.world {
+  --pad: calc(18px * var(--space, 1));
+  margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+  padding-inline: max(16px, env(safe-area-inset-left, 0px));
+  background-color: var(--bg); color: var(--fg); font-family: var(--bf);
+  min-height: 70vh; padding-bottom: 80px;
+}
+.world .wrap { position: relative; }
+.world h1, .world h2, .world h3 { font-family: var(--hf); font-weight: 600; text-wrap: balance; }
+.world a { color: inherit; }
+.hero { padding: calc(44px * var(--space, 1)) 0 calc(32px * var(--space, 1)); }
+.hero .kicker { font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; opacity: .75; margin: 0 0 10px; font-weight: 600; }
+.hero h1 { margin: 0 0 12px; font-size: clamp(2.6rem, 9vw, 6.4rem); line-height: .98; font-weight: 400; font-family: var(--af); }
+.hero p { margin: 0; max-width: 52ch; font-size: 1.2rem; }
+.hero .why { margin-top: 18px; font-size: .92rem; opacity: .8; max-width: 70ch; }
+
+.hero.sunset { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 35%, transparent), transparent); border-radius: 0 0 var(--radius) var(--radius); position: relative; overflow: hidden; padding-inline: 4px; }
+.hero.sunset::before { content: ""; position: absolute; right: -4%; top: 14%; width: min(46vw, 360px); aspect-ratio: 1; border-radius: 50%;
+  background: linear-gradient(180deg, #ffe27a, var(--accent)); opacity: .9; }
+.hero.sunset::after { content: ""; position: absolute; right: -4%; top: 14%; width: min(46vw, 360px); aspect-ratio: 1; border-radius: 50%;
+  background: repeating-linear-gradient(180deg, transparent 0 14px, var(--bg) 14px 20px); mask: linear-gradient(180deg, transparent 45%, #000 46%); -webkit-mask: linear-gradient(180deg, transparent 45%, #000 46%); }
+.hero.sunset > * { position: relative; z-index: 1; }
+.hero.sunset h1 { color: var(--fg); -webkit-text-stroke: 0; text-shadow: 4px 4px 0 var(--accent); }
+
+.hero.arch { text-align: center; }
+.hero.arch .frame {
+  margin: 0 auto; max-width: 760px; padding: 56px 28px 36px;
+  border-radius: 999px 999px 24px 24px; background: var(--surface);
+  border: 2px solid var(--accent); outline: 1px solid var(--accent); outline-offset: 7px;
+}
+.hero.arch p, .hero.arch .why { margin-inline: auto; }
+.hero.arch h1 { font-size: clamp(3rem, 12vw, 7rem); color: var(--accent); }
+.orn { display: block; margin: 8px auto 0; width: 120px; color: var(--accent); }
+
+/* ---------- feed ---------- */
+.feed { display: flex; gap: calc(16px * var(--space, 1)); align-items: flex-start; padding-top: 10px; }
+.col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: calc(16px * var(--space, 1)); }
+.card {
+  background: var(--surface); color: var(--fg); border-radius: var(--radius); overflow: hidden;
+  position: relative; border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+}
+.card .pad { padding: calc(20px * var(--space, 1)); }
+.card h3 { margin: 0 0 8px; font-size: 1.35rem; line-height: 1.15; }
+.card p { margin: 0; font-size: 1.04rem; line-height: 1.6; max-width: 62ch; }
+.card .src { display: inline-block; margin-top: 12px; font-size: .74rem; letter-spacing: .04em; opacity: .65; }
+.card.v1 { background: color-mix(in srgb, var(--secondary) 38%, var(--surface)); }
+.card.v2 { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.card.v3 { background: var(--bg); }
+
+.k-image { padding: 0; }
+.k-image figure { margin: 0; }
+.k-image .ph { display: block; width: 100%; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.k-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.k-image figcaption { padding: 10px 14px 12px; font-size: .78rem; line-height: 1.4; opacity: .85; }
+.k-image figcaption a { text-underline-offset: 2px; }
+.treat-muted img { filter: saturate(.8) sepia(.12); }
+.treat-saturated img { filter: saturate(1.25) contrast(1.04); }
+.treat-sepia img { filter: sepia(.6); }
+.treat-monochrome img { filter: grayscale(1); }
+.k-art svg { display: block; width: 100%; height: auto; }
+.k-art figcaption { padding: 10px 14px 12px; font-size: .76rem; opacity: .8; }
+
+.k-quote { background: var(--accent); color: #fff; }
+.k-quote blockquote { margin: 0; padding: calc(24px * var(--space, 1)); font-family: var(--af); font-size: clamp(1.5rem, 2.6vw, 2.1rem); line-height: 1.15; }
+.k-quote cite { display: block; margin-top: 14px; font: normal .8rem/1.4 var(--bf); opacity: .9; }
+.k-quote.v1, .k-quote.v2, .k-quote.v3 { background: var(--accent); }
+.k-quote a { color: inherit; }
+
+.k-fact .big { font-family: var(--hf); font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1; color: var(--accent); margin: 0 0 6px; font-weight: 700; }
+.k-fact p { font-size: .98rem; }
+
+.k-links h3, .k-media h3 { font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 12px; opacity: .8; }
+.tiles { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tile {
+  display: flex; gap: 12px; align-items: center; text-decoration: none; padding: 8px; border-radius: calc(var(--radius) * .6);
+  background: color-mix(in srgb, var(--fg) 6%, transparent); border: 1px solid transparent; min-height: 56px;
+}
+.tile:hover { border-color: var(--accent); }
+.tile .th { flex: none; width: 52px; height: 52px; border-radius: calc(var(--radius) * .5); background: color-mix(in srgb, var(--accent) 35%, var(--surface)); overflow: hidden; display: grid; place-items: center; font-family: var(--hf); font-size: 1.4rem; color: var(--fg); }
+.tile .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile b { display: block; font-family: var(--hf); font-size: 1.1rem; line-height: 1.15; }
+.tile small { display: block; font-size: .8rem; opacity: .75; line-height: 1.3; }
+.tile .arrow { margin-left: auto; font-size: 1.2rem; color: var(--accent); }
+.tile.off { opacity: .55; cursor: default; }
+.tile.off:hover { border-color: transparent; }
+
+.deco-frames .card { outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -7px; border-color: var(--accent); }
+.deco-frames .k-image { outline: 0; border-width: 2px; padding: 6px; background: var(--surface); }
+.deco-frames .k-image figure, .deco-frames .k-art figure { outline: 1px solid var(--accent); outline-offset: -1px; }
+.deco-frames .k-quote { outline-color: rgba(255,255,255,.7); }
+.deco-shapes .card { box-shadow: 6px 6px 0 var(--secondary); border-color: var(--fg); border-width: 2px; }
+.deco-shapes .card.v1 { box-shadow: 6px 6px 0 var(--accent); }
+.deco-shapes .k-quote { box-shadow: 6px 6px 0 var(--fg); }
+.deco-labels .k-text h3::before { content: "• "; color: var(--accent); }
+
+.sentinel { text-align: center; padding: 34px 0 10px; font-size: .95rem; opacity: .8; }
+.sentinel button { margin-top: 10px; padding: 10px 18px; border-radius: 99px; border: 1px solid currentColor; background: transparent; }
+.credits { font-size: .78rem; opacity: .75; padding: 26px 0 0; max-width: 80ch; }
+
+@media (max-width: 560px) {
+  .hero.arch .frame { padding: 44px 16px 28px; }
+  .tile .th { width: 44px; height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card { animation: rise .45s ease both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+}
+
+.world .notice { color: inherit; border-color: currentColor; opacity: .8; }
+
+</style>
+
+<div class="wrap">
+  <div class="bar">
+    <a class="wordmark" href="#"><span class="hole-dot" aria-hidden="true"></span>Rabbit Hole</a>
+    <nav class="trail" id="trail" aria-label="Your path"></nav>
+  </div>
+</div>
+<main id="app"></main>
+<script>window.__THEMES__={"city-pop":{"version":4,"background":"#ffd3e8","foreground":"#16135e","accent":"#ff2f87","secondary":"#35d0f2","surface":"#fff7fb","headingFont":"Righteous","bodyFont":"DM Sans","accentFont":"Monoton","fontSpecs":["Righteous","DM+Sans:wght@400;500;700","Monoton"],"borderRadius":22,"spacing":1,"texture":"grid","patternScale":44,"patternOpacity":0.16,"hero":"sunset","density":"maximalist","decorations":["shapes","labels"],"imageTreatment":"saturated","rationale":"Bubble-era Japan: sunset pink against swimming-pool blue, a rounded retro-futurist display face, and a neon-sign accent face for the title only."},"rococo":{"version":4,"background":"#dfe8ec","foreground":"#3a2b35","accent":"#a8802f","secondary":"#e2b4b8","surface":"#fbf6e9","headingFont":"Cormorant Garamond","bodyFont":"EB Garamond","accentFont":"Pinyon Script","fontSpecs":["Cormorant+Garamond:ital,wght@0,500;0,700;1,500","EB+Garamond:ital,wght@0,400;0,500;1,400","Pinyon+Script"],"borderRadius":30,"spacing":1.2,"texture":"paper","patternScale":60,"patternOpacity":0.1,"hero":"arch","density":"airy","decorations":["frames","ornaments"],"imageTreatment":"muted","rationale":"Pearl grey and pale blue walls, cream panels, gilt trim and a rose accent, taken from the pastels and gilding described for French Rococo interiors. Script title, high-contrast serif text."}};window.__SNAPSHOT__={"city-pop":{"topic":{"title":"City pop","display":"City Pop","description":"Japanese pop music of the mid-1970s to 1980s","url":"https://en.wikipedia.org/wiki/City_pop"},"items":[{"id":"cp1","kind":"text","heading":"A vibe, not a genre","body":"City pop (シティ・ポップ) is a loosely defined form of Japanese pop that emerged in the mid-1970s and peaked in the 1980s. It began as an offshoot of Japan's Western-influenced “new music” scene. “City pop” is a Japanese-made English term that record companies and magazines began using in the late 1970s.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp2","kind":"art","label":"Tokyo skyline night","ratio":1.25},{"id":"cp3","kind":"quote","text":"less a strict genre term than a broad vibe classification","context":"Rolling Stone's Jon Blistein, as quoted on Wikipedia","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp4","kind":"fact","big":"1977","label":"A July 1977 Record Geijutsu article introduced Minako Yoshida, Takao Kisugi, Tatsuro Yamashita and Junko Ohashi as “city pops” musicians.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp5","kind":"art","label":"Yokohama Minato Mirai night","ratio":0.8},{"id":"cp6","kind":"text","heading":"The sound","body":"Musically, city pop borrows jazz-derived techniques such as major seventh and diminished chords from American soft rock like Steely Dan and the Doobie Brothers. It blends funk, disco, R&B, AOR, soft rock, boogie, jazz fusion and tropical styles from Okinawan, Latin, Caribbean and Polynesian music. Haruomi Hosono's Tin Pan Alley fused R&B, soul and jazz fusion with Hawaiian and Okinawan flourishes, and Yellow Magic Orchestra shaped the mixing and arrangement styles central to the genre.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp7","kind":"links","heading":"Fall further","links":[{"title":"Tatsuro Yamashita","blurb":"Often called the “king” of city pop"},{"title":"Mariya Takeuchi","blurb":"Singer of “Plastic Love” (1984)"},{"title":"Vaporwave","blurb":"Sample-based microgenre fed by city pop"},{"title":"Yellow Magic Orchestra","blurb":"Shaped city pop's mixing and arrangement","live":true}]},{"id":"cp8","kind":"fact","big":"1975","label":"Sugar Babe's album Songs is considered a pioneer of the sound, though the term “city pop” was not widely used yet.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp9","kind":"art","label":"Sony Walkman cassette","ratio":1},{"id":"cp10","kind":"text","heading":"Gadgets and bubble-era leisure","body":"The genre was tied to Japan's 1970s and 80s technology boom and economic bubble, and to a new wealthy leisure class. It is linked to the Walkman, cassette decks, FM car stereos, and instruments such as the Casio CZ-101, Yamaha CS-80 and Roland TR-808.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp11","kind":"fact","big":"1984","label":"Mariya Takeuchi's “Plastic Love” became the song that drove the later international revival.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp12","kind":"art","label":"Shibuya neon night","ratio":0.75},{"id":"cp13","kind":"media","heading":"Listen and watch","links":[{"label":"Plastic Love, Mariya Takeuchi","url":"https://www.youtube.com/results?search_query=Mariya+Takeuchi+Plastic+Love"},{"label":"Mayonaka no Door (Stay With Me), Miki Matsubara","url":"https://www.youtube.com/results?search_query=Miki+Matsubara+Mayonaka+no+Door"},{"label":"Tatsuro Yamashita","url":"https://www.youtube.com/results?search_query=Tatsuro+Yamashita"}]},{"id":"cp14","kind":"text","heading":"Dismissed, then rediscovered","body":"After the 1980s many Japanese listeners dismissed city pop as cheesy and it lost mainstream appeal. In the early 2010s, blogs and Japanese reissues brought it to a global online audience. It became central to the sample-based microgenres vaporwave and future funk, sparked a revival of Indonesia's pop kreatif known as “Indonesian City Pop”, and is linked to growing interest in Showa retro.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp15","kind":"fact","big":"2020","label":"Miki Matsubara's “Mayonaka no Door (Stay with Me)”, first released in 1979, reached No. 1 on Spotify's global viral chart in December 2020.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp16","kind":"art","label":"Showa era Japan 1980s street","ratio":1.33},{"id":"cp17","kind":"fact","big":"107","label":"In 2022 Universal Music Japan reissued 107 city pop albums in limited editions.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"cp18","kind":"art","label":"Roland TR-808","ratio":1}]},"rococo":{"topic":{"title":"Rococo","display":"Rococo","description":"Ornate French style of art, architecture and decoration, 1730s onward","url":"https://en.wikipedia.org/wiki/Rococo"},"items":[{"id":"ro1","kind":"text","heading":"Born in French rooms","body":"Rococo emerged in France in the 1730s as a reaction against the Louis XIV style. It is marked by ornate detail, fluid curves, asymmetry and a smaller scale meant to create intimacy. Its visual themes were aristocratic leisure and the pastoral, often staged like theatre.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro2","kind":"art","label":"Fragonard painting","ratio":0.8},{"id":"ro3","kind":"quote","text":"a theatre of light","context":"Balthasar Neumann on the interior of the Würzburg Residence","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro4","kind":"fact","big":"1736","label":"Jean Mondon published a book of furniture and interior designs using the term rocaille, the first time it appeared in print for the style.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro5","kind":"text","heading":"Shells and pebbles","body":"The style was first known as style rocaille, from rocaille, a method of decorating grottoes and fountains with pebbles, shells and cement. Rocaille later described a motif of interlaced shells and acanthus leaves. The word “rococo” did not appear in print until 1825, as a dismissive term for outdated decoration.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro6","kind":"art","label":"Hotel de Soubise salon","ratio":1.2},{"id":"ro7","kind":"links","heading":"Fall further","links":[{"title":"Antoine Watteau","blurb":"Leading figure of the fête galante"},{"title":"François Boucher","blurb":"Madame de Pompadour's favourite painter"},{"title":"Jean-Honoré Fragonard","blurb":"Painter of The Swing, 1767"},{"title":"Madame de Pompadour","blurb":"Patron who encouraged lighter, more mobile work","live":true}]},{"id":"ro8","kind":"text","heading":"Pastels and gilt","body":"Unlike the Baroque, Rococo favoured asymmetry and lighter forms. It used pastel colours such as soft yellows, creams, pearl greys and pale blues instead of high-contrast chiaroscuro. Chinoiserie, with pagodas and dragons, and singerie, with monkeys, were common. Craftsmen worked in moulded stucco, carved wood, marquetry, japanned lacquer, ormolu and marble, with gilding set against white or pastel walls.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro9","kind":"fact","big":"1735–40","label":"The salon of the Hôtel de Soubise in Paris, designed by Germain Boffrand and Charles-Joseph Natoire, is the most prominent example of French Rococo interiors.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro10","kind":"art","label":"Meissen porcelain figure","ratio":1},{"id":"ro11","kind":"text","heading":"Smaller rooms, matching furniture","body":"Attention shifted from grand state rooms to small private rooms, often made by dividing large galleries into apartments. Furniture was scaled down and matched the carved wall panelling, a unified look known as en suite. Rooms often had boiserie and mirrors above fireplaces or opposite windows to reflect light.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro12","kind":"fact","big":"1767","label":"Jean-Honoré Fragonard painted The Swing, one of the images that most often stands for the style.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro13","kind":"art","label":"Wieskirche interior","ratio":0.75},{"id":"ro14","kind":"text","heading":"What people wore","body":"The robe à la française had a fitted bodice with a low neckline, wide panniers and heavy trims of lace, ribbon and flowers. Some panniers reached about 4.9 metres across. Watteau pleats were named after the gowns in Watteau's paintings, and the “à la turque” fashion of 1745 was popularized by Madame de Pompadour.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro15","kind":"media","heading":"Listen and watch","links":[{"label":"Variations on a Rococo Theme, Tchaikovsky","url":"https://www.youtube.com/results?search_query=Tchaikovsky+Variations+on+a+Rococo+Theme"}]},{"id":"ro16","kind":"quote","text":"ridiculous jumble of shells, dragons, reeds, palm-trees and plants","context":"Jacques-François Blondel, early 1760s","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro17","kind":"text","heading":"Out of fashion","body":"By the early 1760s Voltaire and the architect Jacques-François Blondel were criticizing the style. By 1785 Rococo had fallen out of fashion in France, replaced by the Neoclassicism of artists such as Jacques-Louis David. In Germany the late style was mocked as Zopf und Perücke, “pigtail and periwig”.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"ro18","kind":"art","label":"Amalienburg Hall of Mirrors","ratio":1.3}]},"antoine-watteau":{"topic":{"title":"Antoine Watteau","display":"Antoine Watteau","description":"French painter, 1684–1721","url":"https://en.wikipedia.org/wiki/Antoine_Watteau"},"items":[{"id":"aw1","kind":"text","heading":"The spirit of rocaille","body":"Antoine Watteau was the leading figure of the rocaille spirit and of the fête galante genre, paintings of elegant company at leisure outdoors. His best-known work is The Embarkation for Cythera (1717), now in the Louvre. He died in 1721, aged 37.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"aw2","kind":"fact","big":"1717","label":"The Embarkation for Cythera, in the Louvre.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"aw3","kind":"art","label":"Watteau fete galante","ratio":1.3},{"id":"aw4","kind":"text","heading":"Pleats named after him","body":"The “Watteau pleats” of 18th-century gowns were named after the detailed way he painted dresses.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"aw5","kind":"links","heading":"Fall further","links":[{"title":"Rococo","blurb":"The style he helped start"},{"title":"François Boucher","blurb":"Painter of The Toilet of Venus"},{"title":"Jean-Honoré Fragonard","blurb":"Painter of The Swing"}]}]},"francois-boucher":{"topic":{"title":"François Boucher","display":"François Boucher","description":"French painter, 1703–1770","url":"https://en.wikipedia.org/wiki/Fran%C3%A7ois_Boucher"},"items":[{"id":"fb1","kind":"text","heading":"The Pompadour painter","body":"François Boucher (1703–1770) was Madame de Pompadour's favourite painter. Besides canvases such as The Toilet of Venus (1746), he designed tapestries, porcelain models and theatre sets.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"fb2","kind":"fact","big":"1746","label":"The Toilet of Venus.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"fb3","kind":"art","label":"Boucher painting","ratio":0.8},{"id":"fb4","kind":"text","heading":"A “petit” style","body":"In 1750 Pompadour's brother travelled to Italy with the engraver Charles-Nicolas Cochin and the architect Soufflot. They returned preferring classical art, and Cochin criticized Boucher's “petit” style.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"fb5","kind":"links","heading":"Fall further","links":[{"title":"Rococo","blurb":"The style he defined"},{"title":"Antoine Watteau","blurb":"Leading figure before him"},{"title":"Jean-Honoré Fragonard","blurb":"Painter of The Swing"}]}]},"jean-honore-fragonard":{"topic":{"title":"Jean-Honoré Fragonard","display":"Jean-Honoré Fragonard","description":"French painter, 1732–1806","url":"https://en.wikipedia.org/wiki/Jean-Honor%C3%A9_Fragonard"},"items":[{"id":"jf1","kind":"text","heading":"The Swing","body":"Jean-Honoré Fragonard (1732–1806) painted The Swing in 1767, one of the paintings shown at the top of the Wikipedia article on Rococo.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"jf2","kind":"fact","big":"1767","label":"The Swing.","source":"https://en.wikipedia.org/wiki/Rococo"},{"id":"jf3","kind":"art","label":"Fragonard painting","ratio":0.8},{"id":"jf4","kind":"links","heading":"Fall further","links":[{"title":"Rococo","blurb":"The style he painted at its end"},{"title":"Antoine Watteau","blurb":"Leading figure of the fête galante"},{"title":"François Boucher","blurb":"Painter of The Toilet of Venus"}]}]},"mariya-takeuchi":{"topic":{"title":"Mariya Takeuchi","display":"Mariya Takeuchi","description":"Japanese singer-songwriter","url":"https://en.wikipedia.org/wiki/Mariya_Takeuchi"},"items":[{"id":"mt1","kind":"text","heading":"“Plastic Love”","body":"Mariya Takeuchi's 1984 song “Plastic Love” is the track credited with driving city pop's later international revival, which brought the genre to a wide audience outside Japan.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"mt2","kind":"fact","big":"1984","label":"“Plastic Love” released.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"mt3","kind":"media","heading":"Listen and watch","links":[{"label":"Plastic Love, Mariya Takeuchi","url":"https://www.youtube.com/results?search_query=Mariya+Takeuchi+Plastic+Love"}]},{"id":"mt4","kind":"links","heading":"Fall further","links":[{"title":"City pop","blurb":"The sound she is known for"},{"title":"Tatsuro Yamashita","blurb":"The “king” of city pop"},{"title":"Vaporwave","blurb":"Where the revival went online"}]}]},"tatsuro-yamashita":{"topic":{"title":"Tatsuro Yamashita","display":"Tatsuro Yamashita","description":"Japanese musician","url":"https://en.wikipedia.org/wiki/Tatsuro_Yamashita"},"items":[{"id":"ty1","kind":"text","heading":"The “king”","body":"Tatsuro Yamashita is often called the “king” of city pop. He was one of the musicians named in the July 1977 Record Geijutsu article that introduced the term, alongside Minako Yoshida, Takao Kisugi and Junko Ohashi.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"ty2","kind":"fact","big":"1977","label":"Named in the Record Geijutsu article that introduced “city pops” musicians.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"ty3","kind":"media","heading":"Listen and watch","links":[{"label":"Tatsuro Yamashita","url":"https://www.youtube.com/results?search_query=Tatsuro+Yamashita"}]},{"id":"ty4","kind":"links","heading":"Fall further","links":[{"title":"City pop","blurb":"The scene he is the face of"},{"title":"Mariya Takeuchi","blurb":"Singer of “Plastic Love”"}]}]},"vaporwave":{"topic":{"title":"Vaporwave","display":"Vaporwave","description":"Sample-based microgenre","url":"https://en.wikipedia.org/wiki/City_pop"},"items":[{"id":"vw1","kind":"text","heading":"Built from old samples","body":"In the early 2010s, blogs and Japanese reissues brought city pop to a global online audience. It became central to the sample-based microgenres vaporwave and future funk.","source":"https://en.wikipedia.org/wiki/City_pop"},{"id":"vw2","kind":"links","heading":"Fall further","links":[{"title":"City pop","blurb":"Where the samples came from"},{"title":"Mariya Takeuchi","blurb":"Her 1984 song drove the revival"}]}]}};</script>
+<script>
+/* Rabbit Hole front end.
+ *
+ * Flow:  lobby  ->  #t-city-pop (a themed world with an endless feed)  ->  link cards  ->  next world
+ *
+ * Data comes from /api/feed (live Wikipedia + Wikimedia Commons).
+ * If that endpoint cannot be reached, the page falls back to snapshot.json so the
+ * design can still be previewed. */
+(() => {
+  'use strict';
+
+  // ---------- small helpers ----------
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const hash32 = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+  const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const safeUrl = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && (!hosts || hosts.some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
+  const IMG_HOSTS = ['wikimedia.org', 'wikipedia.org'];
+  const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com'];
+
+  // ---------- state ----------
+  const S = {
+    themes: window.__THEMES__ || {},
+    snapshot: window.__SNAPSHOT__ || null,
+    mode: 'live',               // 'live' or 'snapshot'
+    trail: [],                  // the rabbit hole path: [{slug, title}]
+    titles: new Map(),          // slug -> display title
+    topic: null, cursor: null, loading: false, done: false, token: 0, page: 0,
+    nodes: [], cols: [], colCount: 0, seed: 1
+  };
+
+  async function loadJSON(path, fallback) {
+    try { const r = await fetch(path); if (!r.ok) throw 0; return await r.json(); } catch { return fallback; }
+  }
+
+  // ---------- data access ----------
+  async function liveFeed(title, cursor) {
+    const q = new URLSearchParams({ topic: title });
+    if (cursor) q.set('cursor', cursor);
+    const r = await fetch('/api/feed?' + q, { headers: { Accept: 'application/json' } });
+    const ct = r.headers.get('content-type') || '';
+    if (!r.ok || !ct.includes('json')) {
+      let msg = 'Feed unavailable';
+      try { msg = (await r.json()).error || msg; } catch {}
+      const e = new Error(msg); e.status = r.status; throw e;
+    }
+    return r.json();
+  }
+
+  // The preview has a short list of real items. It loops them (re-ordered) so the
+  // endless scroll can be felt even without the live endpoint.
+  function snapFeed(title, cursor) {
+    const entry = S.snapshot?.[slug(title)];
+    if (!entry) { const e = new Error('This preview only contains a few topics. The live site opens any aesthetic.'); e.status = 404; throw e; }
+    const n = Number(cursor) || 0;
+    const r = rng(hash32(title) + n * 13);
+    let items = entry.items.map(x => ({ ...x }));
+    if (n > 0) {
+      items = items.sort(() => r() - 0.5).map(x => ({ ...x, kind: x.kind === 'links' || x.kind === 'media' ? x.kind : x.kind }));
+    }
+    items = items.map((x, i) => ({ ...x, id: `${x.id}-${n}` }));
+    return Promise.resolve({ topic: entry.topic, items, next: n >= 40 ? null : String(n + 1) });
+  }
+
+  async function getFeed(title, cursor) {
+    if (S.mode === 'live') {
+      try { return await liveFeed(title, cursor); }
+      catch (e) {
+        if (e.status === 404 && /No article/.test(e.message)) throw e;
+        if (S.snapshot) { S.mode = 'snapshot'; return snapFeed(title, cursor); }
+        throw e;
+      }
+    }
+    return snapFeed(title, cursor);
+  }
+
+  // ---------- themes ----------
+  const FONT_PAIRS = [
+    ['Playfair Display', 'Lora'], ['Bebas Neue', 'Work Sans'], ['Fraunces', 'Source Serif 4'],
+    ['Space Grotesk', 'Inter'], ['Abril Fatface', 'Libre Baskerville'], ['Archivo Black', 'Archivo'],
+    ['DM Serif Display', 'DM Sans'], ['Syne', 'Karla']
+  ];
+  const clamp = (v, a, b, d) => (typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
+  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
+  const fontName = (v, d) => (typeof v === 'string' && /^[A-Za-z0-9 ]{2,60}$/.test(v) ? v : d);
+
+  // Same fields the art director (api/art-director.js) already produces.
+  function normalizeTheme(d, title) {
+    const base = deriveTheme(title);
+    if (!d) return base;
+    const t = {
+      background: hex(d.background, base.background), foreground: hex(d.foreground, base.foreground),
+      accent: hex(d.accent, base.accent), secondary: hex(d.secondary, base.secondary), surface: hex(d.surface, base.surface),
+      headingFont: fontName(d.headingFont, base.headingFont), bodyFont: fontName(d.bodyFont, base.bodyFont),
+      accentFont: fontName(d.accentFont, d.headingFont || base.accentFont),
+      borderRadius: clamp(d.borderRadius, 0, 40, 14), spacing: clamp(d.spacing, .6, 2, 1),
+      texture: d.texture || 'none', patternScale: clamp(d.patternScale, 12, 160, 48), patternOpacity: clamp(d.patternOpacity, 0, .25, .1),
+      hero: ['sunset', 'arch'].includes(d.hero) ? d.hero : 'poster',
+      density: ['airy', 'balanced', 'maximalist'].includes(d.density) ? d.density : 'balanced',
+      decorations: Array.isArray(d.decorations) ? d.decorations : [], imageTreatment: d.imageTreatment || 'natural',
+      rationale: String(d.rationale || '').slice(0, 600)
+    };
+    t.fontSpecs = Array.isArray(d.fontSpecs) ? d.fontSpecs.filter(f => /^[A-Za-z0-9+:;,@.\- ]{2,120}$/.test(f)) : [t.headingFont, t.bodyFont, t.accentFont].map(f => f.replace(/ /g, '+'));
+    return t;
+  }
+
+  // A topic with no saved design still gets a stable, distinct look.
+  function deriveTheme(title) {
+    const r = rng(hash32(title));
+    const h = Math.floor(r() * 360), h2 = (h + 150 + Math.floor(r() * 60)) % 360;
+    const pair = FONT_PAIRS[Math.floor(r() * FONT_PAIRS.length)];
+    const hsl = (hh, s, l) => `hsl(${hh} ${s}% ${l}%)`;
+    const dark = r() < .3;
+    return {
+      background: dark ? hsl(h, 28, 12) : hsl(h, 38, 91), foreground: dark ? hsl(h, 20, 92) : hsl(h, 40, 14),
+      accent: hsl(h2, 70, dark ? 62 : 40), secondary: hsl((h + 40) % 360, 60, dark ? 40 : 76), surface: dark ? hsl(h, 24, 17) : hsl(h, 40, 97),
+      headingFont: pair[0], bodyFont: pair[1], accentFont: pair[0],
+      fontSpecs: pair.map(f => f.replace(/ /g, '+')),
+      borderRadius: [4, 12, 20, 28][Math.floor(r() * 4)], spacing: 1, texture: ['none', 'dots', 'grid', 'stripes'][Math.floor(r() * 4)], patternScale: 40, patternOpacity: .08,
+      hero: 'poster', density: 'balanced', decorations: [['rules'], ['shapes'], ['labels']][Math.floor(r() * 3)], imageTreatment: 'natural',
+      rationale: ''
+    };
+  }
+
+  async function themeFor(title) {
+    const key = slug(title);
+    if (S.themes[key]) return normalizeTheme(S.themes[key], title);
+    if (S.mode === 'live') {                       // a design the art director already saved?
+      try {
+        const r = await fetch('/api/art-director?name=' + encodeURIComponent(title));
+        if (r.ok) { const j = await r.json(); if (j.design) return normalizeTheme(j.design, title); }
+      } catch {}
+    }
+    return deriveTheme(title);
+  }
+
+  const loadedFonts = new Set();
+  function loadFonts(specs) {
+    const fresh = specs.filter(s => !loadedFonts.has(s));
+    if (!fresh.length) return;
+    fresh.forEach(s => loadedFonts.add(s));
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?' + fresh.map(s => 'family=' + s).join('&') + '&display=swap';
+    document.head.appendChild(l);
+  }
+
+  function textureCss(t) {
+    const c = `color-mix(in srgb, var(--accent) ${Math.round(t.patternOpacity * 100 * 1.6)}%, transparent)`;
+    const s = t.patternScale;
+    switch (t.texture) {
+      case 'grid': return [`linear-gradient(${c} 1px, transparent 1px), linear-gradient(90deg, ${c} 1px, transparent 1px)`, `${s}px ${s}px`];
+      case 'dots': return [`radial-gradient(${c} 14%, transparent 15%)`, `${s / 2}px ${s / 2}px`];
+      case 'stripes': return [`repeating-linear-gradient(90deg, ${c} 0 ${s / 4}px, transparent ${s / 4}px ${s}px)`, 'auto'];
+      case 'diagonal': return [`repeating-linear-gradient(45deg, ${c} 0 ${s / 4}px, transparent ${s / 4}px ${s}px)`, 'auto'];
+      case 'checkerboard': return [`conic-gradient(${c} 25%, transparent 0 50%, ${c} 0 75%, transparent 0)`, `${s}px ${s}px`];
+      case 'paper': return [`radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--secondary) 28%, transparent), transparent 45%), radial-gradient(circle at 85% 70%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 40%)`, 'auto'];
+      case 'grain': return [`radial-gradient(${c} 1px, transparent 1.5px)`, '6px 6px'];
+      default: return ['none', 'auto'];
+    }
+  }
+
+  function applyTheme(el, t) {
+    const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.accentFont}", "${t.headingFont}", Georgia, serif`, radius: t.borderRadius + 'px', space: t.spacing };
+    for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
+    const [img, size] = textureCss(t);
+    el.style.backgroundImage = img; el.style.backgroundSize = size;
+    el.className = 'world ' + t.decorations.map(d => 'deco-' + d).join(' ') + ' treat-' + t.imageTreatment;
+    loadFonts(t.fontSpecs);
+  }
+
+  // ---------- generated art tile (preview mode only) ----------
+  function artTile(it, seedKey) {
+    const r = rng(hash32(seedKey + it.label));
+    const w = 400, ratio = it.ratio || 1, h = Math.round(w / ratio);
+    let shapes = '';
+    for (let i = 0; i < 6; i++) {
+      const kind = Math.floor(r() * 3), x = r() * w, y = r() * h, s = 40 + r() * 140;
+      const fill = ['var(--accent)', 'var(--secondary)', 'var(--fg)', 'var(--bg)'][Math.floor(r() * 4)];
+      const op = (0.35 + r() * 0.5).toFixed(2);
+      shapes += kind === 0 ? `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(s / 2).toFixed(0)}" fill="${fill}" opacity="${op}"/>`
+        : kind === 1 ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${s.toFixed(0)}" height="${(s / 3).toFixed(0)}" rx="${(s / 6).toFixed(0)}" fill="${fill}" opacity="${op}"/>`
+          : `<path d="M${x.toFixed(0)} ${y.toFixed(0)}q${(s / 2).toFixed(0)} ${(-s).toFixed(0)} ${s.toFixed(0)} 0z" fill="${fill}" opacity="${op}"/>`;
+    }
+    return `<figure><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Placeholder for an image: ${esc(it.label)}"><rect width="${w}" height="${h}" fill="color-mix(in srgb, var(--accent) 18%, var(--surface))"/>${shapes}</svg><figcaption>Image slot: Wikimedia Commons search “${esc(it.label)}”. Live images appear on the deployed site.</figcaption></figure>`;
+  }
+
+  // ---------- item rendering ----------
+  function renderItem(it) {
+    const el = document.createElement('article');
+    const vr = rng(hash32(it.id || JSON.stringify(it).slice(0, 40)));
+    const variant = Math.floor(vr() * 4);
+    el.className = `card k-${it.kind} v${variant}`;
+    let html = '';
+    const srcLink = it.source && safeUrl(it.source, LINK_HOSTS) ? `<a class="src" href="${esc(safeUrl(it.source, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">Wikipedia, CC BY-SA 4.0</a>` : '';
+    switch (it.kind) {
+      case 'text':
+        html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${srcLink}</div>`; break;
+      case 'quote':
+        html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? `· <a href="${esc(safeUrl(it.source, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</cite></blockquote>`; break;
+      case 'fact':
+        html = `<div class="pad"><p class="big">${esc(it.big)}</p><p>${esc(it.label)}</p>${srcLink}</div>`; break;
+      case 'image': {
+        const u = safeUrl(it.url, IMG_HOSTS), s = safeUrl(it.source, IMG_HOSTS);
+        if (!u) return null;
+        const ratio = Math.max(.6, Math.min(1.8, (it.w || 4) / (it.h || 3)));
+        html = `<figure><span class="ph" style="aspect-ratio:${ratio.toFixed(3)}"><img src="${esc(u)}" alt="${esc(it.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span><figcaption>${esc(it.title)}${it.artist ? ` · ${esc(it.artist)}` : ''} · ${esc(it.license)}${s ? ` · <a href="${esc(s)}" target="_blank" rel="noopener noreferrer">Source</a>` : ''}</figcaption></figure>`;
+        break;
+      }
+      case 'art':
+        html = artTile(it, S.topic?.title || 'x'); break;
+      case 'links':
+        html = `<div class="pad"><h3>${esc(it.heading || 'Fall further')}</h3><ul class="tiles">${(it.links || []).map(l => {
+          const slg = slug(l.title);
+          const available = S.mode === 'live' || (S.snapshot && S.snapshot[slg]);
+          const thumb = safeUrl(l.thumb, IMG_HOSTS);
+          const inner = `<span class="th">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(l.title.charAt(0))}</span><span><b>${esc(l.title)}</b><small>${esc(l.blurb || '')}${available ? '' : ' · live site only'}</small></span>${available ? '<span class="arrow">↓</span>' : ''}`;
+          return available ? `<li><a class="tile" href="#t-${slg}" data-title="${esc(l.title)}">${inner}</a></li>` : `<li><span class="tile off">${inner}</span></li>`;
+        }).join('')}</ul></div>`; break;
+      case 'media':
+        html = `<div class="pad"><h3>${esc(it.heading || 'Listen and watch')}</h3><ul class="tiles">${(it.links || []).map(l => { const u = safeUrl(l.url, LINK_HOSTS); return u ? `<li><a class="tile" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="th">▶</span><span><b>${esc(l.label)}</b><small>Search on YouTube</small></span><span class="arrow">↗</span></a></li>` : ''; }).join('')}</ul></div>`; break;
+      default: return null;
+    }
+    el.innerHTML = html;
+    return el;
+  }
+
+  // ---------- masonry with virtualization ----------
+  function columnCountFor(t) {
+    const w = innerWidth, max = t.density === 'airy' ? 2 : t.density === 'maximalist' ? 4 : 3;
+    const byWidth = w < 620 ? 1 : w < 960 ? 2 : w < 1240 ? 3 : 4;
+    return Math.max(1, Math.min(max, byWidth));
+  }
+
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const el = e.target;
+      if (e.isIntersecting && el._parked) {          // came back near the screen: restore
+        el.replaceChildren(...el._parked); el._parked = null; el.style.minHeight = '';
+      } else if (!e.isIntersecting && !el._parked && el.isConnected && el.offsetHeight > 0) {
+        el.style.minHeight = el.offsetHeight + 'px'; // far above or below: park the contents
+        el._parked = [...el.childNodes]; el.replaceChildren();
+      }
+    }
+  }, { rootMargin: '2500px 0px' });
+
+  function buildColumns(t) {
+    const feed = $('#feed');
+    feed.replaceChildren();
+    S.colCount = columnCountFor(t);
+    S.cols = Array.from({ length: S.colCount }, () => { const c = document.createElement('div'); c.className = 'col'; feed.appendChild(c); return c; });
+  }
+  function shortestCol() { return S.cols.reduce((a, c) => (c.offsetHeight < a.offsetHeight ? c : a)); }
+  function addNode(el) { shortestCol().appendChild(el); io.observe(el); }
+
+  // ---------- topic page ----------
+  async function openTopic(title, s) {
+    const token = ++S.token;
+    S.cursor = null; S.done = false; S.loading = false; S.nodes = []; S.page = 0;
+    const idx = S.trail.findIndex(x => x.slug === s);
+    if (idx >= 0) S.trail = S.trail.slice(0, idx + 1);
+    else { if (!S.viaLink) S.trail = []; S.trail.push({ slug: s, title }); }   // only links inside a feed extend the path
+    S.viaLink = false;
+    renderTrail();
+    $('#app').innerHTML = `<div class="world" id="world"><div class="wrap"><div class="hero"><p class="kicker">Falling…</p><h1>${esc(title)}</h1></div></div></div>`;
+    scrollTo(0, 0);
+
+    let first;
+    try { first = await getFeed(title, null); }
+    catch (e) { if (token === S.token) $('#app').innerHTML = `<div class="wrap lobby"><h1 style="font-size:2.4rem">Nothing down this hole</h1><p class="lede">${esc(e.message)}</p><p><a href="#">Back to the lobby</a></p></div>`; return; }
+    if (token !== S.token) return;
+
+    S.topic = first.topic;
+    S.titles.set(s, first.topic.display || first.topic.title);
+    S.trail[S.trail.findIndex(x => x.slug === s)].title = first.topic.display || first.topic.title;
+    renderTrail();
+    const theme = await themeFor(first.topic.title);
+    if (token !== S.token) return;
+    S.theme = theme;
+
+    const world = document.createElement('div'); world.id = 'world';
+    applyTheme(world, theme);
+    const orn = `<svg class="orn" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10h40m36 0h40M60 3c6 0 10 4 10 7s-4 7-10 7-10-4-10-7 4-7 10-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="60" cy="10" r="2.5" fill="currentColor"/></svg>`;
+    const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}</p><h1>${esc(first.topic.display || first.topic.title)}</h1><p>${esc(first.topic.description || '')}</p>${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
+    world.innerHTML = `<div class="wrap">${S.mode === 'snapshot' ? '<p class="notice" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live text and licensed images from Wikipedia and Wikimedia Commons, and never runs out.</p>' : ''}<header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits">Text from <a href="${esc(safeUrl(first.topic.url, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (CC BY-SA 4.0). Each image carries its own author and license in its caption. Reformatted by Rabbit Hole.</p></div>`;
+    $('#app').replaceChildren(world);
+    buildColumns(theme);
+    ingest(first, token);
+    watchSentinel(token);
+  }
+
+  function ingest(page, token) {
+    if (token !== S.token) return;
+    const known = new Set(S.nodes.map(n => n._id));
+    for (const it of page.items) {
+      if (known.has(it.id)) continue;
+      const el = renderItem(it);
+      if (!el) continue;
+      el._id = it.id; S.nodes.push(el); addNode(el);
+    }
+    S.cursor = page.next; S.page++;
+    if (!page.next) { S.done = true; const s = $('#sentinel'); if (s) s.textContent = 'You reached the bottom of this hole. Pick a door above to go deeper.'; }
+  }
+
+  let sentinelIO = null;
+  function watchSentinel(token) {
+    sentinelIO?.disconnect();
+    const el = $('#sentinel'); if (!el) return;
+    sentinelIO = new IntersectionObserver(async es => {
+      if (!es.some(e => e.isIntersecting) || S.loading || S.done || token !== S.token) return;
+      S.loading = true;
+      try {
+        const page = await getFeed(S.topic.title, S.cursor);
+        ingest(page, token);
+      } catch (e) {
+        el.innerHTML = `Could not load more (${esc(e.message)}). <button id="retry">Try again</button>`;
+        $('#retry').onclick = () => { el.textContent = 'Loading more…'; S.loading = false; sentinelIO.unobserve(el); sentinelIO.observe(el); };
+        S.loading = false; return;
+      }
+      S.loading = false;
+      // If the new content did not push the sentinel off-screen, observe again so loading continues.
+      sentinelIO.unobserve(el); sentinelIO.observe(el);
+    }, { rootMargin: '1400px 0px' });
+    sentinelIO.observe(el);
+  }
+
+  // ---------- lobby ----------
+  const SAMPLE_NAMES = ['City Pop', 'Rococo', 'Cottagecore', 'Dark Academia', 'Vaporwave', 'Art Deco', 'Gothic', 'Bauhaus', 'Y2K', 'Fairycore', 'Brutalism', 'Ukiyo-e', 'Art Nouveau', 'Baroque', 'Memphis'];
+  let directory = null;
+  async function getDirectory() {
+    if (directory) return directory;
+    try { const r = await fetch('/api/directory'); if (!r.ok) throw 0; const j = await r.json(); if (Array.isArray(j.names) && j.names.length) return (directory = j.names); } catch {}
+    return (directory = SAMPLE_NAMES);
+  }
+
+  async function lobby() {
+    ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail();
+    const feat = [['city-pop', 'City Pop', 'sunset', 'Pink-sky Japan, car stereos and city lights, 1975 to 1989.'], ['rococo', 'Rococo', 'arch', 'Shells, mirrors and powder-blue rooms of 18th-century France.']];
+    const cards = feat.map(([k, n, cls, d]) => {
+      const t = normalizeTheme(S.themes[k], n); loadFonts(t.fontSpecs);
+      return `<a class="world-card ${cls}" href="#t-${k}" data-title="${esc(n)}" style="--bg:${t.background};--fg:${t.foreground};--accent:${t.accent};--hf:'${t.headingFont}',serif;--bf:'${t.bodyFont}',serif"><h2 style="${cls === 'sunset' ? `font-family:'${t.accentFont}',cursive;text-shadow:3px 3px 0 ${t.accent}` : `font-family:'${t.accentFont}',cursive;color:${t.accent}`}">${n}</h2><p>${d}</p><span class="go">Fall in</span></a>`;
+    }).join('');
+    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a link to a person, place or sound and fall into that one instead.</p><form class="finder" id="finder"><input id="q" type="search" list="dir" placeholder="Search aesthetics or type any topic" autocomplete="off" aria-label="Search aesthetics"><button>Open</button></form><ul class="names" id="names"></ul><div class="worlds">${cards}</div></section>`;
+    const names = await getDirectory();
+    const list = $('#names'); if (!list) return;
+    const draw = (f = '') => { list.innerHTML = names.filter(n => n.toLowerCase().includes(f.toLowerCase())).slice(0, 60).map(n => `<li><a href="#t-${slug(n)}" data-title="${esc(n)}">${esc(n)}</a></li>`).join('') || '<li style="color:var(--lobby-dim)">No match in the directory. Press Open to try it anyway.</li>'; };
+    draw();
+    $('#q').oninput = e => draw(e.target.value);
+    $('#finder').onsubmit = e => { e.preventDefault(); const v = $('#q').value.trim(); if (v) { S.titles.set(slug(v), v); location.hash = '#t-' + slug(v); } };
+  }
+
+  function renderTrail() {
+    const t = $('#trail'); if (!t) return;
+    if (!S.trail.length) { t.innerHTML = ''; return; }
+    t.innerHTML = '<span class="sep">Path</span>' + S.trail.map((x, i) => (i === S.trail.length - 1 ? `<span class="here" aria-current="page">${esc(x.title)}</span>` : `<a href="#t-${x.slug}">${esc(x.title)}</a><span class="sep">›</span>`)).join('');
+  }
+
+  // ---------- routing ----------
+  function route() {
+    const h = location.hash.slice(1);
+    if (h.startsWith('t-') && h.length > 2) {
+      const s = h.slice(2);
+      const title = S.titles.get(s) || s.replace(/-/g, ' ');
+      openTopic(title, s);
+    } else lobby();
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-title]');
+    if (a) { S.titles.set(slug(a.dataset.title), a.dataset.title); S.viaLink = !!a.closest('#feed'); }
+  });
+  addEventListener('hashchange', route);
+  let resizeTimer;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!S.theme || !$('#feed') || columnCountFor(S.theme) === S.colCount) return;
+      buildColumns(S.theme);
+      for (const n of S.nodes) { if (n._parked) { n.replaceChildren(...n._parked); n._parked = null; n.style.minHeight = ''; } addNode(n); }
+    }, 200);
+  });
+
+  // ---------- boot ----------
+  (async () => {
+    if (!window.__THEMES__) S.themes = await loadJSON('themes.json', {});
+    if (!window.__SNAPSHOT__) S.snapshot = await loadJSON('snapshot.json', null);
+    loadFonts(['Bricolage+Grotesque:wght@400;600;700', 'Fraunces:ital,wght@1,500;1,600']);
+    route();
+  })();
+})();
+
+</script>

@@ -1,0 +1,389 @@
+/* Rabbit Hole front end.
+ *
+ * Flow:  lobby  ->  #t-city-pop (a themed world with an endless feed)  ->  link cards  ->  next world
+ *
+ * Data comes from /api/feed (live Wikipedia + Wikimedia Commons).
+ * If that endpoint cannot be reached, the page falls back to snapshot.json so the
+ * design can still be previewed. */
+(() => {
+  'use strict';
+
+  // ---------- small helpers ----------
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const hash32 = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+  const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+  const safeUrl = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && (!hosts || hosts.some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
+  const IMG_HOSTS = ['wikimedia.org', 'wikipedia.org'];
+  const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com'];
+
+  // ---------- state ----------
+  const S = {
+    themes: window.__THEMES__ || {},
+    snapshot: window.__SNAPSHOT__ || null,
+    mode: 'live',               // 'live' or 'snapshot'
+    trail: [],                  // the rabbit hole path: [{slug, title}]
+    titles: new Map(),          // slug -> display title
+    topic: null, cursor: null, loading: false, done: false, token: 0, page: 0,
+    nodes: [], cols: [], colCount: 0, seed: 1
+  };
+
+  async function loadJSON(path, fallback) {
+    try { const r = await fetch(path); if (!r.ok) throw 0; return await r.json(); } catch { return fallback; }
+  }
+
+  // ---------- data access ----------
+  async function liveFeed(title, cursor) {
+    const q = new URLSearchParams({ topic: title });
+    if (cursor) q.set('cursor', cursor);
+    const r = await fetch('/api/feed?' + q, { headers: { Accept: 'application/json' } });
+    const ct = r.headers.get('content-type') || '';
+    if (!r.ok || !ct.includes('json')) {
+      let msg = 'Feed unavailable';
+      try { msg = (await r.json()).error || msg; } catch {}
+      const e = new Error(msg); e.status = r.status; throw e;
+    }
+    return r.json();
+  }
+
+  // The preview has a short list of real items. It loops them (re-ordered) so the
+  // endless scroll can be felt even without the live endpoint.
+  function snapFeed(title, cursor) {
+    const entry = S.snapshot?.[slug(title)];
+    if (!entry) { const e = new Error('This preview only contains a few topics. The live site opens any aesthetic.'); e.status = 404; throw e; }
+    const n = Number(cursor) || 0;
+    const r = rng(hash32(title) + n * 13);
+    let items = entry.items.map(x => ({ ...x }));
+    if (n > 0) {
+      items = items.sort(() => r() - 0.5).map(x => ({ ...x, kind: x.kind === 'links' || x.kind === 'media' ? x.kind : x.kind }));
+    }
+    items = items.map((x, i) => ({ ...x, id: `${x.id}-${n}` }));
+    return Promise.resolve({ topic: entry.topic, items, next: n >= 40 ? null : String(n + 1) });
+  }
+
+  async function getFeed(title, cursor) {
+    if (S.mode === 'live') {
+      try { return await liveFeed(title, cursor); }
+      catch (e) {
+        if (e.status === 404 && /No article/.test(e.message)) throw e;
+        if (S.snapshot) { S.mode = 'snapshot'; return snapFeed(title, cursor); }
+        throw e;
+      }
+    }
+    return snapFeed(title, cursor);
+  }
+
+  // ---------- themes ----------
+  const FONT_PAIRS = [
+    ['Playfair Display', 'Lora'], ['Bebas Neue', 'Work Sans'], ['Fraunces', 'Source Serif 4'],
+    ['Space Grotesk', 'Inter'], ['Abril Fatface', 'Libre Baskerville'], ['Archivo Black', 'Archivo'],
+    ['DM Serif Display', 'DM Sans'], ['Syne', 'Karla']
+  ];
+  const clamp = (v, a, b, d) => (typeof v === 'number' && isFinite(v) ? Math.max(a, Math.min(b, v)) : d);
+  const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(v) ? v : d);
+  const fontName = (v, d) => (typeof v === 'string' && /^[A-Za-z0-9 ]{2,60}$/.test(v) ? v : d);
+
+  // Same fields the art director (api/art-director.js) already produces.
+  function normalizeTheme(d, title) {
+    const base = deriveTheme(title);
+    if (!d) return base;
+    const t = {
+      background: hex(d.background, base.background), foreground: hex(d.foreground, base.foreground),
+      accent: hex(d.accent, base.accent), secondary: hex(d.secondary, base.secondary), surface: hex(d.surface, base.surface),
+      headingFont: fontName(d.headingFont, base.headingFont), bodyFont: fontName(d.bodyFont, base.bodyFont),
+      accentFont: fontName(d.accentFont, d.headingFont || base.accentFont),
+      borderRadius: clamp(d.borderRadius, 0, 40, 14), spacing: clamp(d.spacing, .6, 2, 1),
+      texture: d.texture || 'none', patternScale: clamp(d.patternScale, 12, 160, 48), patternOpacity: clamp(d.patternOpacity, 0, .25, .1),
+      hero: ['sunset', 'arch'].includes(d.hero) ? d.hero : 'poster',
+      density: ['airy', 'balanced', 'maximalist'].includes(d.density) ? d.density : 'balanced',
+      decorations: Array.isArray(d.decorations) ? d.decorations : [], imageTreatment: d.imageTreatment || 'natural',
+      rationale: String(d.rationale || '').slice(0, 600)
+    };
+    t.fontSpecs = Array.isArray(d.fontSpecs) ? d.fontSpecs.filter(f => /^[A-Za-z0-9+:;,@.\- ]{2,120}$/.test(f)) : [t.headingFont, t.bodyFont, t.accentFont].map(f => f.replace(/ /g, '+'));
+    return t;
+  }
+
+  // A topic with no saved design still gets a stable, distinct look.
+  function deriveTheme(title) {
+    const r = rng(hash32(title));
+    const h = Math.floor(r() * 360), h2 = (h + 150 + Math.floor(r() * 60)) % 360;
+    const pair = FONT_PAIRS[Math.floor(r() * FONT_PAIRS.length)];
+    const hsl = (hh, s, l) => `hsl(${hh} ${s}% ${l}%)`;
+    const dark = r() < .3;
+    return {
+      background: dark ? hsl(h, 28, 12) : hsl(h, 38, 91), foreground: dark ? hsl(h, 20, 92) : hsl(h, 40, 14),
+      accent: hsl(h2, 70, dark ? 62 : 40), secondary: hsl((h + 40) % 360, 60, dark ? 40 : 76), surface: dark ? hsl(h, 24, 17) : hsl(h, 40, 97),
+      headingFont: pair[0], bodyFont: pair[1], accentFont: pair[0],
+      fontSpecs: pair.map(f => f.replace(/ /g, '+')),
+      borderRadius: [4, 12, 20, 28][Math.floor(r() * 4)], spacing: 1, texture: ['none', 'dots', 'grid', 'stripes'][Math.floor(r() * 4)], patternScale: 40, patternOpacity: .08,
+      hero: 'poster', density: 'balanced', decorations: [['rules'], ['shapes'], ['labels']][Math.floor(r() * 3)], imageTreatment: 'natural',
+      rationale: ''
+    };
+  }
+
+  async function themeFor(title) {
+    const key = slug(title);
+    if (S.themes[key]) return normalizeTheme(S.themes[key], title);
+    if (S.mode === 'live') {                       // a design the art director already saved?
+      try {
+        const r = await fetch('/api/art-director?name=' + encodeURIComponent(title));
+        if (r.ok) { const j = await r.json(); if (j.design) return normalizeTheme(j.design, title); }
+      } catch {}
+    }
+    return deriveTheme(title);
+  }
+
+  const loadedFonts = new Set();
+  function loadFonts(specs) {
+    const fresh = specs.filter(s => !loadedFonts.has(s));
+    if (!fresh.length) return;
+    fresh.forEach(s => loadedFonts.add(s));
+    const l = document.createElement('link');
+    l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?' + fresh.map(s => 'family=' + s).join('&') + '&display=swap';
+    document.head.appendChild(l);
+  }
+
+  function textureCss(t) {
+    const c = `color-mix(in srgb, var(--accent) ${Math.round(t.patternOpacity * 100 * 1.6)}%, transparent)`;
+    const s = t.patternScale;
+    switch (t.texture) {
+      case 'grid': return [`linear-gradient(${c} 1px, transparent 1px), linear-gradient(90deg, ${c} 1px, transparent 1px)`, `${s}px ${s}px`];
+      case 'dots': return [`radial-gradient(${c} 14%, transparent 15%)`, `${s / 2}px ${s / 2}px`];
+      case 'stripes': return [`repeating-linear-gradient(90deg, ${c} 0 ${s / 4}px, transparent ${s / 4}px ${s}px)`, 'auto'];
+      case 'diagonal': return [`repeating-linear-gradient(45deg, ${c} 0 ${s / 4}px, transparent ${s / 4}px ${s}px)`, 'auto'];
+      case 'checkerboard': return [`conic-gradient(${c} 25%, transparent 0 50%, ${c} 0 75%, transparent 0)`, `${s}px ${s}px`];
+      case 'paper': return [`radial-gradient(circle at 20% 30%, color-mix(in srgb, var(--secondary) 28%, transparent), transparent 45%), radial-gradient(circle at 85% 70%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 40%)`, 'auto'];
+      case 'grain': return [`radial-gradient(${c} 1px, transparent 1.5px)`, '6px 6px'];
+      default: return ['none', 'auto'];
+    }
+  }
+
+  function applyTheme(el, t) {
+    const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.accentFont}", "${t.headingFont}", Georgia, serif`, radius: t.borderRadius + 'px', space: t.spacing };
+    for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
+    const [img, size] = textureCss(t);
+    el.style.backgroundImage = img; el.style.backgroundSize = size;
+    el.className = 'world ' + t.decorations.map(d => 'deco-' + d).join(' ') + ' treat-' + t.imageTreatment;
+    loadFonts(t.fontSpecs);
+  }
+
+  // ---------- generated art tile (preview mode only) ----------
+  function artTile(it, seedKey) {
+    const r = rng(hash32(seedKey + it.label));
+    const w = 400, ratio = it.ratio || 1, h = Math.round(w / ratio);
+    let shapes = '';
+    for (let i = 0; i < 6; i++) {
+      const kind = Math.floor(r() * 3), x = r() * w, y = r() * h, s = 40 + r() * 140;
+      const fill = ['var(--accent)', 'var(--secondary)', 'var(--fg)', 'var(--bg)'][Math.floor(r() * 4)];
+      const op = (0.35 + r() * 0.5).toFixed(2);
+      shapes += kind === 0 ? `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(s / 2).toFixed(0)}" fill="${fill}" opacity="${op}"/>`
+        : kind === 1 ? `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${s.toFixed(0)}" height="${(s / 3).toFixed(0)}" rx="${(s / 6).toFixed(0)}" fill="${fill}" opacity="${op}"/>`
+          : `<path d="M${x.toFixed(0)} ${y.toFixed(0)}q${(s / 2).toFixed(0)} ${(-s).toFixed(0)} ${s.toFixed(0)} 0z" fill="${fill}" opacity="${op}"/>`;
+    }
+    return `<figure><svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Placeholder for an image: ${esc(it.label)}"><rect width="${w}" height="${h}" fill="color-mix(in srgb, var(--accent) 18%, var(--surface))"/>${shapes}</svg><figcaption>Image slot: Wikimedia Commons search “${esc(it.label)}”. Live images appear on the deployed site.</figcaption></figure>`;
+  }
+
+  // ---------- item rendering ----------
+  function renderItem(it) {
+    const el = document.createElement('article');
+    const vr = rng(hash32(it.id || JSON.stringify(it).slice(0, 40)));
+    const variant = Math.floor(vr() * 4);
+    el.className = `card k-${it.kind} v${variant}`;
+    let html = '';
+    const srcLink = it.source && safeUrl(it.source, LINK_HOSTS) ? `<a class="src" href="${esc(safeUrl(it.source, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">Wikipedia, CC BY-SA 4.0</a>` : '';
+    switch (it.kind) {
+      case 'text':
+        html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${srcLink}</div>`; break;
+      case 'quote':
+        html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? `· <a href="${esc(safeUrl(it.source, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</cite></blockquote>`; break;
+      case 'fact':
+        html = `<div class="pad"><p class="big">${esc(it.big)}</p><p>${esc(it.label)}</p>${srcLink}</div>`; break;
+      case 'image': {
+        const u = safeUrl(it.url, IMG_HOSTS), s = safeUrl(it.source, IMG_HOSTS);
+        if (!u) return null;
+        const ratio = Math.max(.6, Math.min(1.8, (it.w || 4) / (it.h || 3)));
+        html = `<figure><span class="ph" style="aspect-ratio:${ratio.toFixed(3)}"><img src="${esc(u)}" alt="${esc(it.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span><figcaption>${esc(it.title)}${it.artist ? ` · ${esc(it.artist)}` : ''} · ${esc(it.license)}${s ? ` · <a href="${esc(s)}" target="_blank" rel="noopener noreferrer">Source</a>` : ''}</figcaption></figure>`;
+        break;
+      }
+      case 'art':
+        html = artTile(it, S.topic?.title || 'x'); break;
+      case 'links':
+        html = `<div class="pad"><h3>${esc(it.heading || 'Fall further')}</h3><ul class="tiles">${(it.links || []).map(l => {
+          const slg = slug(l.title);
+          const available = S.mode === 'live' || (S.snapshot && S.snapshot[slg]);
+          const thumb = safeUrl(l.thumb, IMG_HOSTS);
+          const inner = `<span class="th">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(l.title.charAt(0))}</span><span><b>${esc(l.title)}</b><small>${esc(l.blurb || '')}${available ? '' : ' · live site only'}</small></span>${available ? '<span class="arrow">↓</span>' : ''}`;
+          return available ? `<li><a class="tile" href="#t-${slg}" data-title="${esc(l.title)}">${inner}</a></li>` : `<li><span class="tile off">${inner}</span></li>`;
+        }).join('')}</ul></div>`; break;
+      case 'media':
+        html = `<div class="pad"><h3>${esc(it.heading || 'Listen and watch')}</h3><ul class="tiles">${(it.links || []).map(l => { const u = safeUrl(l.url, LINK_HOSTS); return u ? `<li><a class="tile" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="th">▶</span><span><b>${esc(l.label)}</b><small>Search on YouTube</small></span><span class="arrow">↗</span></a></li>` : ''; }).join('')}</ul></div>`; break;
+      default: return null;
+    }
+    el.innerHTML = html;
+    return el;
+  }
+
+  // ---------- masonry with virtualization ----------
+  function columnCountFor(t) {
+    const w = innerWidth, max = t.density === 'airy' ? 2 : t.density === 'maximalist' ? 4 : 3;
+    const byWidth = w < 620 ? 1 : w < 960 ? 2 : w < 1240 ? 3 : 4;
+    return Math.max(1, Math.min(max, byWidth));
+  }
+
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const el = e.target;
+      if (e.isIntersecting && el._parked) {          // came back near the screen: restore
+        el.replaceChildren(...el._parked); el._parked = null; el.style.minHeight = '';
+      } else if (!e.isIntersecting && !el._parked && el.isConnected && el.offsetHeight > 0) {
+        el.style.minHeight = el.offsetHeight + 'px'; // far above or below: park the contents
+        el._parked = [...el.childNodes]; el.replaceChildren();
+      }
+    }
+  }, { rootMargin: '2500px 0px' });
+
+  function buildColumns(t) {
+    const feed = $('#feed');
+    feed.replaceChildren();
+    S.colCount = columnCountFor(t);
+    S.cols = Array.from({ length: S.colCount }, () => { const c = document.createElement('div'); c.className = 'col'; feed.appendChild(c); return c; });
+  }
+  function shortestCol() { return S.cols.reduce((a, c) => (c.offsetHeight < a.offsetHeight ? c : a)); }
+  function addNode(el) { shortestCol().appendChild(el); io.observe(el); }
+
+  // ---------- topic page ----------
+  async function openTopic(title, s) {
+    const token = ++S.token;
+    S.cursor = null; S.done = false; S.loading = false; S.nodes = []; S.page = 0;
+    const idx = S.trail.findIndex(x => x.slug === s);
+    if (idx >= 0) S.trail = S.trail.slice(0, idx + 1);
+    else { if (!S.viaLink) S.trail = []; S.trail.push({ slug: s, title }); }   // only links inside a feed extend the path
+    S.viaLink = false;
+    renderTrail();
+    $('#app').innerHTML = `<div class="world" id="world"><div class="wrap"><div class="hero"><p class="kicker">Falling…</p><h1>${esc(title)}</h1></div></div></div>`;
+    scrollTo(0, 0);
+
+    let first;
+    try { first = await getFeed(title, null); }
+    catch (e) { if (token === S.token) $('#app').innerHTML = `<div class="wrap lobby"><h1 style="font-size:2.4rem">Nothing down this hole</h1><p class="lede">${esc(e.message)}</p><p><a href="#">Back to the lobby</a></p></div>`; return; }
+    if (token !== S.token) return;
+
+    S.topic = first.topic;
+    S.titles.set(s, first.topic.display || first.topic.title);
+    S.trail[S.trail.findIndex(x => x.slug === s)].title = first.topic.display || first.topic.title;
+    renderTrail();
+    const theme = await themeFor(first.topic.title);
+    if (token !== S.token) return;
+    S.theme = theme;
+
+    const world = document.createElement('div'); world.id = 'world';
+    applyTheme(world, theme);
+    const orn = `<svg class="orn" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10h40m36 0h40M60 3c6 0 10 4 10 7s-4 7-10 7-10-4-10-7 4-7 10-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="60" cy="10" r="2.5" fill="currentColor"/></svg>`;
+    const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}</p><h1>${esc(first.topic.display || first.topic.title)}</h1><p>${esc(first.topic.description || '')}</p>${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
+    world.innerHTML = `<div class="wrap">${S.mode === 'snapshot' ? '<p class="notice" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live text and licensed images from Wikipedia and Wikimedia Commons, and never runs out.</p>' : ''}<header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits">Text from <a href="${esc(safeUrl(first.topic.url, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (CC BY-SA 4.0). Each image carries its own author and license in its caption. Reformatted by Rabbit Hole.</p></div>`;
+    $('#app').replaceChildren(world);
+    buildColumns(theme);
+    ingest(first, token);
+    watchSentinel(token);
+  }
+
+  function ingest(page, token) {
+    if (token !== S.token) return;
+    const known = new Set(S.nodes.map(n => n._id));
+    for (const it of page.items) {
+      if (known.has(it.id)) continue;
+      const el = renderItem(it);
+      if (!el) continue;
+      el._id = it.id; S.nodes.push(el); addNode(el);
+    }
+    S.cursor = page.next; S.page++;
+    if (!page.next) { S.done = true; const s = $('#sentinel'); if (s) s.textContent = 'You reached the bottom of this hole. Pick a door above to go deeper.'; }
+  }
+
+  let sentinelIO = null;
+  function watchSentinel(token) {
+    sentinelIO?.disconnect();
+    const el = $('#sentinel'); if (!el) return;
+    sentinelIO = new IntersectionObserver(async es => {
+      if (!es.some(e => e.isIntersecting) || S.loading || S.done || token !== S.token) return;
+      S.loading = true;
+      try {
+        const page = await getFeed(S.topic.title, S.cursor);
+        ingest(page, token);
+      } catch (e) {
+        el.innerHTML = `Could not load more (${esc(e.message)}). <button id="retry">Try again</button>`;
+        $('#retry').onclick = () => { el.textContent = 'Loading more…'; S.loading = false; sentinelIO.unobserve(el); sentinelIO.observe(el); };
+        S.loading = false; return;
+      }
+      S.loading = false;
+      // If the new content did not push the sentinel off-screen, observe again so loading continues.
+      sentinelIO.unobserve(el); sentinelIO.observe(el);
+    }, { rootMargin: '1400px 0px' });
+    sentinelIO.observe(el);
+  }
+
+  // ---------- lobby ----------
+  const SAMPLE_NAMES = ['City Pop', 'Rococo', 'Cottagecore', 'Dark Academia', 'Vaporwave', 'Art Deco', 'Gothic', 'Bauhaus', 'Y2K', 'Fairycore', 'Brutalism', 'Ukiyo-e', 'Art Nouveau', 'Baroque', 'Memphis'];
+  let directory = null;
+  async function getDirectory() {
+    if (directory) return directory;
+    try { const r = await fetch('/api/directory'); if (!r.ok) throw 0; const j = await r.json(); if (Array.isArray(j.names) && j.names.length) return (directory = j.names); } catch {}
+    return (directory = SAMPLE_NAMES);
+  }
+
+  async function lobby() {
+    ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail();
+    const feat = [['city-pop', 'City Pop', 'sunset', 'Pink-sky Japan, car stereos and city lights, 1975 to 1989.'], ['rococo', 'Rococo', 'arch', 'Shells, mirrors and powder-blue rooms of 18th-century France.']];
+    const cards = feat.map(([k, n, cls, d]) => {
+      const t = normalizeTheme(S.themes[k], n); loadFonts(t.fontSpecs);
+      return `<a class="world-card ${cls}" href="#t-${k}" data-title="${esc(n)}" style="--bg:${t.background};--fg:${t.foreground};--accent:${t.accent};--hf:'${t.headingFont}',serif;--bf:'${t.bodyFont}',serif"><h2 style="${cls === 'sunset' ? `font-family:'${t.accentFont}',cursive;text-shadow:3px 3px 0 ${t.accent}` : `font-family:'${t.accentFont}',cursive;color:${t.accent}`}">${n}</h2><p>${d}</p><span class="go">Fall in</span></a>`;
+    }).join('');
+    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a link to a person, place or sound and fall into that one instead.</p><form class="finder" id="finder"><input id="q" type="search" list="dir" placeholder="Search aesthetics or type any topic" autocomplete="off" aria-label="Search aesthetics"><button>Open</button></form><ul class="names" id="names"></ul><div class="worlds">${cards}</div></section>`;
+    const names = await getDirectory();
+    const list = $('#names'); if (!list) return;
+    const draw = (f = '') => { list.innerHTML = names.filter(n => n.toLowerCase().includes(f.toLowerCase())).slice(0, 60).map(n => `<li><a href="#t-${slug(n)}" data-title="${esc(n)}">${esc(n)}</a></li>`).join('') || '<li style="color:var(--lobby-dim)">No match in the directory. Press Open to try it anyway.</li>'; };
+    draw();
+    $('#q').oninput = e => draw(e.target.value);
+    $('#finder').onsubmit = e => { e.preventDefault(); const v = $('#q').value.trim(); if (v) { S.titles.set(slug(v), v); location.hash = '#t-' + slug(v); } };
+  }
+
+  function renderTrail() {
+    const t = $('#trail'); if (!t) return;
+    if (!S.trail.length) { t.innerHTML = ''; return; }
+    t.innerHTML = '<span class="sep">Path</span>' + S.trail.map((x, i) => (i === S.trail.length - 1 ? `<span class="here" aria-current="page">${esc(x.title)}</span>` : `<a href="#t-${x.slug}">${esc(x.title)}</a><span class="sep">›</span>`)).join('');
+  }
+
+  // ---------- routing ----------
+  function route() {
+    const h = location.hash.slice(1);
+    if (h.startsWith('t-') && h.length > 2) {
+      const s = h.slice(2);
+      const title = S.titles.get(s) || s.replace(/-/g, ' ');
+      openTopic(title, s);
+    } else lobby();
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-title]');
+    if (a) { S.titles.set(slug(a.dataset.title), a.dataset.title); S.viaLink = !!a.closest('#feed'); }
+  });
+  addEventListener('hashchange', route);
+  let resizeTimer;
+  addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (!S.theme || !$('#feed') || columnCountFor(S.theme) === S.colCount) return;
+      buildColumns(S.theme);
+      for (const n of S.nodes) { if (n._parked) { n.replaceChildren(...n._parked); n._parked = null; n.style.minHeight = ''; } addNode(n); }
+    }, 200);
+  });
+
+  // ---------- boot ----------
+  (async () => {
+    if (!window.__THEMES__) S.themes = await loadJSON('themes.json', {});
+    if (!window.__SNAPSHOT__) S.snapshot = await loadJSON('snapshot.json', null);
+    loadFonts(['Bricolage+Grotesque:wght@400;600;700', 'Fraunces:ital,wght@1,500;1,600']);
+    route();
+  })();
+})();

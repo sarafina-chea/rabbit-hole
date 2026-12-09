@@ -1,0 +1,144 @@
+{
+  "city-pop": {
+    "topic": { "title": "City pop", "display": "City Pop", "description": "Japanese pop music of the mid-1970s to 1980s", "url": "https://en.wikipedia.org/wiki/City_pop" },
+    "items": [
+      { "id": "cp1", "kind": "text", "heading": "A vibe, not a genre", "body": "City pop (シティ・ポップ) is a loosely defined form of Japanese pop that emerged in the mid-1970s and peaked in the 1980s. It began as an offshoot of Japan's Western-influenced “new music” scene. “City pop” is a Japanese-made English term that record companies and magazines began using in the late 1970s.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp2", "kind": "art", "label": "Tokyo skyline night", "ratio": 1.25 },
+      { "id": "cp3", "kind": "quote", "text": "less a strict genre term than a broad vibe classification", "context": "Rolling Stone's Jon Blistein, as quoted on Wikipedia", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp4", "kind": "fact", "big": "1977", "label": "A July 1977 Record Geijutsu article introduced Minako Yoshida, Takao Kisugi, Tatsuro Yamashita and Junko Ohashi as “city pops” musicians.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp5", "kind": "art", "label": "Yokohama Minato Mirai night", "ratio": 0.8 },
+      { "id": "cp6", "kind": "text", "heading": "The sound", "body": "Musically, city pop borrows jazz-derived techniques such as major seventh and diminished chords from American soft rock like Steely Dan and the Doobie Brothers. It blends funk, disco, R&B, AOR, soft rock, boogie, jazz fusion and tropical styles from Okinawan, Latin, Caribbean and Polynesian music. Haruomi Hosono's Tin Pan Alley fused R&B, soul and jazz fusion with Hawaiian and Okinawan flourishes, and Yellow Magic Orchestra shaped the mixing and arrangement styles central to the genre.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp7", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "Tatsuro Yamashita", "blurb": "Often called the “king” of city pop" },
+        { "title": "Mariya Takeuchi", "blurb": "Singer of “Plastic Love” (1984)" },
+        { "title": "Vaporwave", "blurb": "Sample-based microgenre fed by city pop" },
+        { "title": "Yellow Magic Orchestra", "blurb": "Shaped city pop's mixing and arrangement", "live": true }
+      ] },
+      { "id": "cp8", "kind": "fact", "big": "1975", "label": "Sugar Babe's album Songs is considered a pioneer of the sound, though the term “city pop” was not widely used yet.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp9", "kind": "art", "label": "Sony Walkman cassette", "ratio": 1 },
+      { "id": "cp10", "kind": "text", "heading": "Gadgets and bubble-era leisure", "body": "The genre was tied to Japan's 1970s and 80s technology boom and economic bubble, and to a new wealthy leisure class. It is linked to the Walkman, cassette decks, FM car stereos, and instruments such as the Casio CZ-101, Yamaha CS-80 and Roland TR-808.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp11", "kind": "fact", "big": "1984", "label": "Mariya Takeuchi's “Plastic Love” became the song that drove the later international revival.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp12", "kind": "art", "label": "Shibuya neon night", "ratio": 0.75 },
+      { "id": "cp13", "kind": "media", "heading": "Listen and watch", "links": [
+        { "label": "Plastic Love, Mariya Takeuchi", "url": "https://www.youtube.com/results?search_query=Mariya+Takeuchi+Plastic+Love" },
+        { "label": "Mayonaka no Door (Stay With Me), Miki Matsubara", "url": "https://www.youtube.com/results?search_query=Miki+Matsubara+Mayonaka+no+Door" },
+        { "label": "Tatsuro Yamashita", "url": "https://www.youtube.com/results?search_query=Tatsuro+Yamashita" }
+      ] },
+      { "id": "cp14", "kind": "text", "heading": "Dismissed, then rediscovered", "body": "After the 1980s many Japanese listeners dismissed city pop as cheesy and it lost mainstream appeal. In the early 2010s, blogs and Japanese reissues brought it to a global online audience. It became central to the sample-based microgenres vaporwave and future funk, sparked a revival of Indonesia's pop kreatif known as “Indonesian City Pop”, and is linked to growing interest in Showa retro.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp15", "kind": "fact", "big": "2020", "label": "Miki Matsubara's “Mayonaka no Door (Stay with Me)”, first released in 1979, reached No. 1 on Spotify's global viral chart in December 2020.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp16", "kind": "art", "label": "Showa era Japan 1980s street", "ratio": 1.33 },
+      { "id": "cp17", "kind": "fact", "big": "107", "label": "In 2022 Universal Music Japan reissued 107 city pop albums in limited editions.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "cp18", "kind": "art", "label": "Roland TR-808", "ratio": 1 }
+    ]
+  },
+  "rococo": {
+    "topic": { "title": "Rococo", "display": "Rococo", "description": "Ornate French style of art, architecture and decoration, 1730s onward", "url": "https://en.wikipedia.org/wiki/Rococo" },
+    "items": [
+      { "id": "ro1", "kind": "text", "heading": "Born in French rooms", "body": "Rococo emerged in France in the 1730s as a reaction against the Louis XIV style. It is marked by ornate detail, fluid curves, asymmetry and a smaller scale meant to create intimacy. Its visual themes were aristocratic leisure and the pastoral, often staged like theatre.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro2", "kind": "art", "label": "Fragonard painting", "ratio": 0.8 },
+      { "id": "ro3", "kind": "quote", "text": "a theatre of light", "context": "Balthasar Neumann on the interior of the Würzburg Residence", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro4", "kind": "fact", "big": "1736", "label": "Jean Mondon published a book of furniture and interior designs using the term rocaille, the first time it appeared in print for the style.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro5", "kind": "text", "heading": "Shells and pebbles", "body": "The style was first known as style rocaille, from rocaille, a method of decorating grottoes and fountains with pebbles, shells and cement. Rocaille later described a motif of interlaced shells and acanthus leaves. The word “rococo” did not appear in print until 1825, as a dismissive term for outdated decoration.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro6", "kind": "art", "label": "Hotel de Soubise salon", "ratio": 1.2 },
+      { "id": "ro7", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "Antoine Watteau", "blurb": "Leading figure of the fête galante" },
+        { "title": "François Boucher", "blurb": "Madame de Pompadour's favourite painter" },
+        { "title": "Jean-Honoré Fragonard", "blurb": "Painter of The Swing, 1767" },
+        { "title": "Madame de Pompadour", "blurb": "Patron who encouraged lighter, more mobile work", "live": true }
+      ] },
+      { "id": "ro8", "kind": "text", "heading": "Pastels and gilt", "body": "Unlike the Baroque, Rococo favoured asymmetry and lighter forms. It used pastel colours such as soft yellows, creams, pearl greys and pale blues instead of high-contrast chiaroscuro. Chinoiserie, with pagodas and dragons, and singerie, with monkeys, were common. Craftsmen worked in moulded stucco, carved wood, marquetry, japanned lacquer, ormolu and marble, with gilding set against white or pastel walls.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro9", "kind": "fact", "big": "1735–40", "label": "The salon of the Hôtel de Soubise in Paris, designed by Germain Boffrand and Charles-Joseph Natoire, is the most prominent example of French Rococo interiors.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro10", "kind": "art", "label": "Meissen porcelain figure", "ratio": 1 },
+      { "id": "ro11", "kind": "text", "heading": "Smaller rooms, matching furniture", "body": "Attention shifted from grand state rooms to small private rooms, often made by dividing large galleries into apartments. Furniture was scaled down and matched the carved wall panelling, a unified look known as en suite. Rooms often had boiserie and mirrors above fireplaces or opposite windows to reflect light.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro12", "kind": "fact", "big": "1767", "label": "Jean-Honoré Fragonard painted The Swing, one of the images that most often stands for the style.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro13", "kind": "art", "label": "Wieskirche interior", "ratio": 0.75 },
+      { "id": "ro14", "kind": "text", "heading": "What people wore", "body": "The robe à la française had a fitted bodice with a low neckline, wide panniers and heavy trims of lace, ribbon and flowers. Some panniers reached about 4.9 metres across. Watteau pleats were named after the gowns in Watteau's paintings, and the “à la turque” fashion of 1745 was popularized by Madame de Pompadour.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro15", "kind": "media", "heading": "Listen and watch", "links": [
+        { "label": "Variations on a Rococo Theme, Tchaikovsky", "url": "https://www.youtube.com/results?search_query=Tchaikovsky+Variations+on+a+Rococo+Theme" }
+      ] },
+      { "id": "ro16", "kind": "quote", "text": "ridiculous jumble of shells, dragons, reeds, palm-trees and plants", "context": "Jacques-François Blondel, early 1760s", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro17", "kind": "text", "heading": "Out of fashion", "body": "By the early 1760s Voltaire and the architect Jacques-François Blondel were criticizing the style. By 1785 Rococo had fallen out of fashion in France, replaced by the Neoclassicism of artists such as Jacques-Louis David. In Germany the late style was mocked as Zopf und Perücke, “pigtail and periwig”.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "ro18", "kind": "art", "label": "Amalienburg Hall of Mirrors", "ratio": 1.3 }
+    ]
+  },
+  "antoine-watteau": {
+    "topic": { "title": "Antoine Watteau", "display": "Antoine Watteau", "description": "French painter, 1684–1721", "url": "https://en.wikipedia.org/wiki/Antoine_Watteau" },
+    "items": [
+      { "id": "aw1", "kind": "text", "heading": "The spirit of rocaille", "body": "Antoine Watteau was the leading figure of the rocaille spirit and of the fête galante genre, paintings of elegant company at leisure outdoors. His best-known work is The Embarkation for Cythera (1717), now in the Louvre. He died in 1721, aged 37.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "aw2", "kind": "fact", "big": "1717", "label": "The Embarkation for Cythera, in the Louvre.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "aw3", "kind": "art", "label": "Watteau fete galante", "ratio": 1.3 },
+      { "id": "aw4", "kind": "text", "heading": "Pleats named after him", "body": "The “Watteau pleats” of 18th-century gowns were named after the detailed way he painted dresses.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "aw5", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "Rococo", "blurb": "The style he helped start" },
+        { "title": "François Boucher", "blurb": "Painter of The Toilet of Venus" },
+        { "title": "Jean-Honoré Fragonard", "blurb": "Painter of The Swing" }
+      ] }
+    ]
+  },
+  "francois-boucher": {
+    "topic": { "title": "François Boucher", "display": "François Boucher", "description": "French painter, 1703–1770", "url": "https://en.wikipedia.org/wiki/Fran%C3%A7ois_Boucher" },
+    "items": [
+      { "id": "fb1", "kind": "text", "heading": "The Pompadour painter", "body": "François Boucher (1703–1770) was Madame de Pompadour's favourite painter. Besides canvases such as The Toilet of Venus (1746), he designed tapestries, porcelain models and theatre sets.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "fb2", "kind": "fact", "big": "1746", "label": "The Toilet of Venus.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "fb3", "kind": "art", "label": "Boucher painting", "ratio": 0.8 },
+      { "id": "fb4", "kind": "text", "heading": "A “petit” style", "body": "In 1750 Pompadour's brother travelled to Italy with the engraver Charles-Nicolas Cochin and the architect Soufflot. They returned preferring classical art, and Cochin criticized Boucher's “petit” style.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "fb5", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "Rococo", "blurb": "The style he defined" },
+        { "title": "Antoine Watteau", "blurb": "Leading figure before him" },
+        { "title": "Jean-Honoré Fragonard", "blurb": "Painter of The Swing" }
+      ] }
+    ]
+  },
+  "jean-honore-fragonard": {
+    "topic": { "title": "Jean-Honoré Fragonard", "display": "Jean-Honoré Fragonard", "description": "French painter, 1732–1806", "url": "https://en.wikipedia.org/wiki/Jean-Honor%C3%A9_Fragonard" },
+    "items": [
+      { "id": "jf1", "kind": "text", "heading": "The Swing", "body": "Jean-Honoré Fragonard (1732–1806) painted The Swing in 1767, one of the paintings shown at the top of the Wikipedia article on Rococo.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "jf2", "kind": "fact", "big": "1767", "label": "The Swing.", "source": "https://en.wikipedia.org/wiki/Rococo" },
+      { "id": "jf3", "kind": "art", "label": "Fragonard painting", "ratio": 0.8 },
+      { "id": "jf4", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "Rococo", "blurb": "The style he painted at its end" },
+        { "title": "Antoine Watteau", "blurb": "Leading figure of the fête galante" },
+        { "title": "François Boucher", "blurb": "Painter of The Toilet of Venus" }
+      ] }
+    ]
+  },
+  "mariya-takeuchi": {
+    "topic": { "title": "Mariya Takeuchi", "display": "Mariya Takeuchi", "description": "Japanese singer-songwriter", "url": "https://en.wikipedia.org/wiki/Mariya_Takeuchi" },
+    "items": [
+      { "id": "mt1", "kind": "text", "heading": "“Plastic Love”", "body": "Mariya Takeuchi's 1984 song “Plastic Love” is the track credited with driving city pop's later international revival, which brought the genre to a wide audience outside Japan.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "mt2", "kind": "fact", "big": "1984", "label": "“Plastic Love” released.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "mt3", "kind": "media", "heading": "Listen and watch", "links": [
+        { "label": "Plastic Love, Mariya Takeuchi", "url": "https://www.youtube.com/results?search_query=Mariya+Takeuchi+Plastic+Love" }
+      ] },
+      { "id": "mt4", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "City pop", "blurb": "The sound she is known for" },
+        { "title": "Tatsuro Yamashita", "blurb": "The “king” of city pop" },
+        { "title": "Vaporwave", "blurb": "Where the revival went online" }
+      ] }
+    ]
+  },
+  "tatsuro-yamashita": {
+    "topic": { "title": "Tatsuro Yamashita", "display": "Tatsuro Yamashita", "description": "Japanese musician", "url": "https://en.wikipedia.org/wiki/Tatsuro_Yamashita" },
+    "items": [
+      { "id": "ty1", "kind": "text", "heading": "The “king”", "body": "Tatsuro Yamashita is often called the “king” of city pop. He was one of the musicians named in the July 1977 Record Geijutsu article that introduced the term, alongside Minako Yoshida, Takao Kisugi and Junko Ohashi.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "ty2", "kind": "fact", "big": "1977", "label": "Named in the Record Geijutsu article that introduced “city pops” musicians.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "ty3", "kind": "media", "heading": "Listen and watch", "links": [
+        { "label": "Tatsuro Yamashita", "url": "https://www.youtube.com/results?search_query=Tatsuro+Yamashita" }
+      ] },
+      { "id": "ty4", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "City pop", "blurb": "The scene he is the face of" },
+        { "title": "Mariya Takeuchi", "blurb": "Singer of “Plastic Love”" }
+      ] }
+    ]
+  },
+  "vaporwave": {
+    "topic": { "title": "Vaporwave", "display": "Vaporwave", "description": "Sample-based microgenre", "url": "https://en.wikipedia.org/wiki/City_pop" },
+    "items": [
+      { "id": "vw1", "kind": "text", "heading": "Built from old samples", "body": "In the early 2010s, blogs and Japanese reissues brought city pop to a global online audience. It became central to the sample-based microgenres vaporwave and future funk.", "source": "https://en.wikipedia.org/wiki/City_pop" },
+      { "id": "vw2", "kind": "links", "heading": "Fall further", "links": [
+        { "title": "City pop", "blurb": "Where the samples came from" },
+        { "title": "Mariya Takeuchi", "blurb": "Her 1984 song drove the revival" }
+      ] }
+    ]
+  }
+}
