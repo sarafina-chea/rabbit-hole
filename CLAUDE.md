@@ -1,0 +1,16 @@
+# Rabbit Hole: notes for Claude
+
+Start every session by reading these three files:
+
+- `docs/SPEC.md`: the founder's product specification. Every requirement is kept.
+- `docs/AUDIT-AND-PLAN.md`: the Phase 0 audit, roadmap and reasons.
+- `docs/PROGRESS.md`: what is done, verified, decided, and waiting on the founder. Update it with every pull request.
+
+## Ground rules
+
+- **The founder:** a solo founder who is not a programmer. Explain in plain words and small steps, and say plainly what was and wasn't tested.
+- **Workflow:** work on a branch and open a pull request. `main` auto-deploys to https://rabbit-hole-kappa-three.vercel.app.
+- **Spending:** no paid services, subscriptions or upgrades without approval.
+- **Production data:** don't touch it without approval and a backup. Database changes are numbered files in `supabase/migrations/`, each with an undo in `supabase/rollback/`.
+- **Secrets:** never commit keys (this repository is public), and never put the founder's personal details in code or outside requests.
+- **Honesty:** don't invent users, contributions, statistics or facts, and don't build features that only look like they work.
