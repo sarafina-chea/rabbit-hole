@@ -15,8 +15,11 @@
   const hash32 = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
   const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
   const safeUrl = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && (!hosts || hosts.some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
-  const IMG_HOSTS = ['wikimedia.org', 'wikipedia.org'];
-  const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com'];
+  // Every outside address is checked against these lists. Add a host here when
+  // adding a source, or its cards will silently disappear.
+  const IMG_HOSTS = ['wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org'];
+  const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com', 'openverse.org', 'artic.edu', 'clevelandart.org', 'apple.com', 'aesthetics.fandom.com', 'spotify.com', 'themoviedb.org'];
+  const AUDIO_HOSTS = ['itunes.apple.com'];
 
   // ---------- state ----------
   const S = {
@@ -186,37 +189,82 @@
   }
 
   // ---------- item rendering ----------
+  // Small helpers for the card markup.
+  const ext = (u, label, hosts = LINK_HOSTS) => { const s = safeUrl(u, hosts); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${label}</a>` : ''; };
+  const hole = (title, inner, cls = '') => `<a class="${cls}" href="#t-${slug(title)}" data-title="${esc(title)}">${inner}</a>`;
+  const credit = it => it.source ? `<p class="src">${ext(it.source, esc(it.credit || 'Source'))}</p>` : '';
+
   function renderItem(it) {
     const el = document.createElement('article');
-    const vr = rng(hash32(it.id || JSON.stringify(it).slice(0, 40)));
-    const variant = Math.floor(vr() * 4);
-    el.className = `card k-${it.kind} v${variant}`;
+    const r = rng(hash32(it.id || JSON.stringify(it).slice(0, 60)));
+    el.className = `card k-${it.kind} v${Math.floor(r() * 4)}`;
+    el._item = it; el._r = r();                 // a stable random number for sizing
     let html = '';
-    const srcLink = it.source && safeUrl(it.source, LINK_HOSTS) ? `<a class="src" href="${esc(safeUrl(it.source, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">Wikipedia, CC BY-SA 4.0</a>` : '';
     switch (it.kind) {
       case 'text':
-        html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${srcLink}</div>`; break;
+        if (it.lead) el.classList.add('lead');
+        html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${credit({ ...it, credit: it.credit || 'Wikipedia, CC BY-SA 4.0' })}</div>`; break;
       case 'quote':
-        html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? `· <a href="${esc(safeUrl(it.source, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</cite></blockquote>`; break;
+        html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? '· ' + ext(it.source, 'source') : ''}</cite></blockquote>`; break;
       case 'fact':
-        html = `<div class="pad"><p class="big">${esc(it.big)}</p><p>${esc(it.label)}</p>${srcLink}</div>`; break;
+        html = `<div class="pad"><p class="big">${esc(it.big)}</p><p>${esc(it.label)}</p>${credit(it)}</div>`; break;
       case 'image': {
-        const u = safeUrl(it.url, IMG_HOSTS), s = safeUrl(it.source, IMG_HOSTS);
+        const u = safeUrl(it.url, IMG_HOSTS);
         if (!u) return null;
-        const ratio = Math.max(.6, Math.min(1.8, (it.w || 4) / (it.h || 3)));
-        html = `<figure><span class="ph" style="aspect-ratio:${ratio.toFixed(3)}"><img src="${esc(u)}" alt="${esc(it.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></span><figcaption>${esc(it.title)}${it.artist ? ` · ${esc(it.artist)}` : ''} · ${esc(it.license)}${s ? ` · <a href="${esc(s)}" target="_blank" rel="noopener noreferrer">Source</a>` : ''}</figcaption></figure>`;
+        const ratio = Math.max(.5, Math.min(2.2, (it.w || 4) / (it.h || 3)));
+        el._ratio = ratio;
+        if (it.feature) el.classList.add('feature');
+        html = `<figure><button class="ph" type="button" aria-label="Open image: ${esc(it.title)}" style="aspect-ratio:${ratio.toFixed(3)}"><img src="${esc(u)}" alt="${esc(it.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button><figcaption><span class="t">${esc(it.title)}</span><span class="l">${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)} · ${ext(it.source, 'Source', [...IMG_HOSTS, ...LINK_HOSTS])}</span></figcaption></figure>`;
         break;
       }
+      case 'music': {
+        const art = safeUrl(it.art, IMG_HOSTS), audio = safeUrl(it.preview, AUDIO_HOSTS);
+        if (!audio) return null;
+        el.dataset.preview = audio;
+        const play = `<button class="play" type="button" aria-label="Play a preview of ${esc(it.title)} by ${esc(it.artist)}"><span aria-hidden="true">▶</span></button>`;
+        const meta = `<b>${esc(it.title)}</b><small>${hole(it.artist, esc(it.artist))}${it.year ? ' · ' + esc(it.year) : ''}</small>`;
+        const apple = `<p class="src">Preview ${ext(it.link, 'on Apple Music')}</p>`;
+        el.classList.add(r() < .45 ? 'cover' : 'row');
+        html = el.classList.contains('cover')
+          ? `<div class="art">${art ? `<img src="${esc(art)}" alt="Album cover: ${esc(it.album || it.title)}" loading="lazy">` : ''}${play}</div><div class="pad">${meta}${apple}</div>`
+          : `<div class="pad"><div class="line">${art ? `<img src="${esc(art)}" alt="" loading="lazy">` : ''}<div class="meta">${meta}</div>${play}</div>${apple}</div>`;
+        break;
+      }
+      case 'embed': {
+        const src = it.provider === 'spotify' && /^[A-Za-z0-9]{10,30}$/.test(it.id) ? `https://open.spotify.com/embed/playlist/${it.id}?utm_source=generator` : '';
+        if (!src) return null;
+        html = `<div class="pad"><h3>${esc(it.heading || 'Playlist')}</h3><iframe title="${esc(it.heading || 'Playlist')}" src="${esc(src)}" height="352" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>`;
+        break;
+      }
+      case 'video': {
+        const thumb = safeUrl(it.thumb, IMG_HOSTS);
+        if (it.provider !== 'youtube' || !/^[\w-]{11}$/.test(it.id || '')) return null;
+        el.dataset.video = it.id;
+        html = `<button class="ph vid" type="button" aria-label="Play video: ${esc(it.title)}" style="aspect-ratio:16/9">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ''}<span class="big-play" aria-hidden="true">▶</span></button><div class="pad"><b>${esc(it.title)}</b><p class="src">${esc(it.channel || '')} · ${ext(it.source, 'YouTube')}</p></div>`;
+        break;
+      }
+      case 'chips':
+        if (it.swatch) el.classList.add('swatches');
+        html = `<div class="pad"><h3>${esc(it.heading)}</h3><ul class="chips">${(it.chips || []).map(c => {
+          const dots = it.swatch ? c.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2 && CSS.supports('color', w)).slice(0, 5).map(w => `<i style="background:${w}"></i>`).join('') : '';
+          return `<li>${hole(c.split(' · ')[0], dots + esc(c))}</li>`;
+        }).join('')}</ul>${credit(it)}</div>`; break;
+      case 'screen':
+        html = `<div class="pad"><h3>${esc(it.heading || 'On screen')}</h3><ul class="screen">${(it.items || []).map(s => {
+          const poster = safeUrl(s.poster, IMG_HOSTS);
+          return `<li>${hole(s.title, `${poster ? `<img src="${esc(poster)}" alt="Poster: ${esc(s.title)}" loading="lazy">` : `<span class="noposter">${esc(s.title.charAt(0))}</span>`}<span><b>${esc(s.title)}</b><small>${esc([s.year, { film: 'Film', tv: 'TV', anime: 'Anime' }[s.type]].filter(Boolean).join(' · '))}</small></span>`)}</li>`;
+        }).join('')}</ul>${(it.items || []).some(s => s.poster) ? '<p class="src">Posters from TMDB</p>' : ''}</div>`; break;
       case 'art':
         html = artTile(it, S.topic?.title || 'x'); break;
       case 'links':
+        if (it.style) el.classList.add('s-' + it.style);
         html = `<div class="pad"><h3>${esc(it.heading || 'Fall further')}</h3><ul class="tiles">${(it.links || []).map(l => {
           const slg = slug(l.title);
           const available = S.mode === 'live' || (S.snapshot && S.snapshot[slg]);
           const thumb = safeUrl(l.thumb, IMG_HOSTS);
           const inner = `<span class="th">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : esc(l.title.charAt(0))}</span><span><b>${esc(l.title)}</b><small>${esc(l.blurb || '')}${available ? '' : ' · live site only'}</small></span>${available ? '<span class="arrow">↓</span>' : ''}`;
           return available ? `<li><a class="tile" href="#t-${slg}" data-title="${esc(l.title)}">${inner}</a></li>` : `<li><span class="tile off">${inner}</span></li>`;
-        }).join('')}</ul></div>`; break;
+        }).join('')}</ul>${(it.links || []).some(l => l.thumb) ? '<p class="src">Photos: Wikimedia Commons, via Wikipedia</p>' : ''}</div>`; break;
       case 'media':
         html = `<div class="pad"><h3>${esc(it.heading || 'Listen and watch')}</h3><ul class="tiles">${(it.links || []).map(l => { const u = safeUrl(l.url, LINK_HOSTS); return u ? `<li><a class="tile" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="th">▶</span><span><b>${esc(l.label)}</b><small>Search on YouTube</small></span><span class="arrow">↗</span></a></li>` : ''; }).join('')}</ul></div>`; break;
       default: return null;
@@ -225,11 +273,41 @@
     return el;
   }
 
-  // ---------- masonry with virtualization ----------
+  // ---------- sizes: some things big, some small ----------
+  // Columns are about 250px wide and fill the whole screen. Each card spans 1 to
+  // 3 columns, chosen from what it is and a stable random number, so the page has
+  // rhythm instead of a grid of equal tiles.
+  function spanFor(el) {
+    const it = el._item, c = S.colCount, r = el._r;
+    const wide = c >= 3 ? 2 : c, huge = c >= 5 ? 3 : wide;
+    switch (it.kind) {
+      case 'image': {
+        const ratio = el._ratio || 1;
+        el.classList.toggle('crop', false);
+        if (it.feature) return ratio > 1.25 ? huge : wide;
+        if (c <= 2) return 1;
+        if ((it.hi || it.art) && ratio >= 1.15 && r < .38) return r < .08 ? huge : wide;
+        if (it.art && ratio < .9 && r < .22 && c >= 4) return wide;   // a tall painting, shown large
+        if (r > .82 && ratio > .8 && ratio < 1.7) el.classList.add('crop'); // a small square
+        return 1;
+      }
+      case 'text': return c <= 2 ? c : el.classList.contains('lead') ? wide : (it.body || '').length > 420 && c >= 5 && r < .35 ? 2 : 1;
+      case 'quote': return c >= 4 ? 2 : c <= 2 ? c : 1;
+      case 'music': return el.classList.contains('cover') ? (c >= 5 && r < .12 ? 2 : 1) : (c <= 2 ? c : 1);
+      case 'embed': case 'video': return wide;
+      case 'chips': return c <= 2 ? c : (it.chips || []).length > 12 && c >= 4 ? 2 : 1;
+      case 'screen': return c <= 2 ? c : (it.items || []).some(s => s.poster) && c >= 4 ? 2 : 1;
+      default: return c <= 2 ? c : 1;
+    }
+  }
+
+  // ---------- masonry grid with virtualization ----------
+  const ROW = 6;                                     // grid rows are 6px; a card spans as many as it needs
+  const gap = () => parseFloat(getComputedStyle($('#feed')).columnGap) || 16;
   function columnCountFor(t) {
-    const w = innerWidth, max = t.density === 'airy' ? 2 : t.density === 'maximalist' ? 4 : 3;
-    const byWidth = w < 620 ? 1 : w < 960 ? 2 : w < 1240 ? 3 : 4;
-    return Math.max(1, Math.min(max, byWidth));
+    const feed = $('#feed'), w = feed ? feed.clientWidth : innerWidth - 32;
+    const min = t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
+    return Math.max(w < 520 ? 2 : 1, Math.floor((w + 16) / (min + 16)));
   }
 
   const io = new IntersectionObserver(entries => {
@@ -237,31 +315,95 @@
       const el = e.target;
       if (e.isIntersecting && el._parked) {          // came back near the screen: restore
         el.replaceChildren(...el._parked); el._parked = null; el.style.minHeight = '';
-      } else if (!e.isIntersecting && !el._parked && el.isConnected && el.offsetHeight > 0) {
+      } else if (!e.isIntersecting && !el._parked && el.isConnected && el.offsetHeight > 0 && !el.querySelector('iframe, audio')) {
         el.style.minHeight = el.offsetHeight + 'px'; // far above or below: park the contents
         el._parked = [...el.childNodes]; el.replaceChildren();
       }
     }
-  }, { rootMargin: '2500px 0px' });
+  }, { rootMargin: '3000px 0px' });
 
-  function buildColumns(t) {
+  function setupGrid(t) {
     const feed = $('#feed');
-    feed.replaceChildren();
     S.colCount = columnCountFor(t);
-    S.cols = Array.from({ length: S.colCount }, () => { const c = document.createElement('div'); c.className = 'col'; feed.appendChild(c); return c; });
+    feed.style.setProperty('--cols', S.colCount);
   }
-  function shortestCol() { return S.cols.reduce((a, c) => (c.offsetHeight < a.offsetHeight ? c : a)); }
-  function addNode(el) { shortestCol().appendChild(el); io.observe(el); }
+  // Measure every card first, then set all heights (one layout pass, not one per card).
+  function layout(els) {
+    const g = gap();
+    for (const el of els) el.style.gridColumn = 'span ' + spanFor(el);
+    const hs = els.map(el => el.getBoundingClientRect().height);
+    els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); });
+  }
+  // A card's height can change after it is placed (the theme's fonts arrive, a
+  // video opens): re-measure it whenever that happens so nothing overlaps.
+  const sizeWatch = new ResizeObserver(entries => {
+    const g = gap();
+    for (const e of entries) {
+      const el = e.target, h = e.borderBoxSize?.[0]?.blockSize ?? el.getBoundingClientRect().height;
+      if (!h || el._parked) continue;
+      const span = 'span ' + Math.max(1, Math.ceil((h + g) / ROW));
+      if (el.style.gridRowEnd !== span) el.style.gridRowEnd = span;
+    }
+  });
+  function addNodes(els) {
+    const feed = $('#feed');
+    for (const el of els) feed.appendChild(el);
+    layout(els);
+    els.forEach(el => { io.observe(el); sizeWatch.observe(el); });
+  }
+  function relayoutAll() {
+    if (!$('#feed') || !S.theme) return;
+    for (const n of S.nodes) if (n._parked) { n.replaceChildren(...n._parked); n._parked = null; n.style.minHeight = ''; }
+    setupGrid(S.theme);
+    layout(S.nodes);
+  }
+
+  // ---------- viewer, music and video ----------
+  const audio = new Audio();
+  let playing = null;
+  audio.addEventListener('ended', () => { playing?.classList.remove('on'); playing = null; });
+  function togglePlay(card) {
+    if (playing === card) { audio.pause(); card.classList.remove('on'); playing = null; return; }
+    playing?.classList.remove('on');
+    audio.src = card.dataset.preview; audio.play().catch(() => {});
+    card.classList.add('on'); playing = card;
+  }
+
+  function openViewer(it) {
+    let d = $('#viewer');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'viewer';
+      d.addEventListener('click', e => { if (e.target === d || e.target.closest('.x')) d.close(); });
+      document.body.appendChild(d);
+    }
+    const u = safeUrl(it.url, IMG_HOSTS);
+    d.innerHTML = `<button class="x" type="button" aria-label="Close">×</button><img src="${esc(u)}" alt="${esc(it.title)}"><div class="info"><b>${esc(it.title)}</b><span>${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)}${it.via ? ' · ' + esc(it.via) : ''} · ${ext(it.source, 'Source and full credit', [...IMG_HOSTS, ...LINK_HOSTS])}</span>${it.about && S.mode === 'live' ? `<span>${hole(it.about, 'Fall into “' + esc(it.about) + '” ↓', 'fall')}</span>` : ''}</div>`;
+    d.showModal();
+  }
+
+  document.addEventListener('click', e => {
+    const card = e.target.closest('.card');
+    if (!card) return;
+    if (e.target.closest('.play')) { togglePlay(card); return; }
+    if (e.target.closest('.vid') && card.dataset.video) {
+      const box = e.target.closest('.vid');
+      box.outerHTML = `<iframe title="Video" src="https://www.youtube-nocookie.com/embed/${card.dataset.video}?autoplay=1&rel=0" style="aspect-ratio:16/9" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`;
+      return;
+    }
+    if (e.target.closest('.k-image .ph') && card._item) openViewer(card._item);
+  });
 
   // ---------- topic page ----------
   async function openTopic(title, s) {
     const token = ++S.token;
     S.cursor = null; S.done = false; S.loading = false; S.nodes = []; S.page = 0;
+    audio.pause(); playing = null;
     const idx = S.trail.findIndex(x => x.slug === s);
     if (idx >= 0) S.trail = S.trail.slice(0, idx + 1);
     else { if (!S.viaLink) S.trail = []; S.trail.push({ slug: s, title }); }   // only links inside a feed extend the path
     S.viaLink = false;
     renderTrail();
+    $('#viewer')?.close?.();
     $('#app').innerHTML = `<div class="world" id="world"><div class="wrap"><div class="hero"><p class="kicker">Falling…</p><h1>${esc(title)}</h1></div></div></div>`;
     scrollTo(0, 0);
 
@@ -274,30 +416,36 @@
     S.titles.set(s, first.topic.display || first.topic.title);
     S.trail[S.trail.findIndex(x => x.slug === s)].title = first.topic.display || first.topic.title;
     renderTrail();
-    const theme = await themeFor(first.topic.title);
+    const theme = await themeFor(first.topic.display || first.topic.title);
     if (token !== S.token) return;
     S.theme = theme;
 
+    const t = first.topic;
+    const fromWiki = t.source === 'aesthetics-wiki';
     const world = document.createElement('div'); world.id = 'world';
     applyTheme(world, theme);
     const orn = `<svg class="orn" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10h40m36 0h40M60 3c6 0 10 4 10 7s-4 7-10 7-10-4-10-7 4-7 10-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="60" cy="10" r="2.5" fill="currentColor"/></svg>`;
-    const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}</p><h1>${esc(first.topic.display || first.topic.title)}</h1><p>${esc(first.topic.description || '')}</p>${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
-    world.innerHTML = `<div class="wrap">${S.mode === 'snapshot' ? '<p class="notice" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live text and licensed images from Wikipedia and Wikimedia Commons, and never runs out.</p>' : ''}<header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits">Text from <a href="${esc(safeUrl(first.topic.url, LINK_HOSTS))}" target="_blank" rel="noopener noreferrer">Wikipedia</a> (CC BY-SA 4.0). Each image carries its own author and license in its caption. Reformatted by Rabbit Hole.</p></div>`;
+    const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}${t.decade ? ' · ' + esc(t.decade) : ''}</p><h1>${esc(t.display || t.title)}</h1><p>${esc(t.description || '')}</p>${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
+    const textSource = fromWiki ? `${ext(t.url, 'the Aesthetics Wiki')} (CC BY-SA 3.0)` : `${ext(t.url, 'Wikipedia')} (CC BY-SA 4.0)`;
+    world.innerHTML = `${S.mode === 'snapshot' ? '<p class="notice wrap" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live from the Aesthetics Wiki, museums, Wikimedia Commons, Openverse and Apple Music, and never runs out.</p>' : ''}<div class="wrap"><header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header></div><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits wrap">Text from ${textSource}, shortened. Each picture carries its own author and license; open it for the full credit. Song previews courtesy of Apple Music. Reformatted by Rabbit Hole.</p>`;
     $('#app').replaceChildren(world);
-    buildColumns(theme);
+    setupGrid(theme);
     ingest(first, token);
     watchSentinel(token);
+    document.fonts?.ready.then(() => { if (token === S.token) layout(S.nodes); });
   }
 
   function ingest(page, token) {
     if (token !== S.token) return;
     const known = new Set(S.nodes.map(n => n._id));
+    const fresh = [];
     for (const it of page.items) {
       if (known.has(it.id)) continue;
       const el = renderItem(it);
       if (!el) continue;
-      el._id = it.id; S.nodes.push(el); addNode(el);
+      el._id = it.id; S.nodes.push(el); fresh.push(el);
     }
+    addNodes(fresh);
     S.cursor = page.next; S.page++;
     if (!page.next) { S.done = true; const s = $('#sentinel'); if (s) s.textContent = 'You reached the bottom of this hole. Pick a door above to go deeper.'; }
   }
@@ -320,7 +468,7 @@
       S.loading = false;
       // If the new content did not push the sentinel off-screen, observe again so loading continues.
       sentinelIO.unobserve(el); sentinelIO.observe(el);
-    }, { rootMargin: '1400px 0px' });
+    }, { rootMargin: '1600px 0px' });
     sentinelIO.observe(el);
   }
 
@@ -366,17 +514,14 @@
   }
   document.addEventListener('click', e => {
     const a = e.target.closest('a[data-title]');
-    if (a) { S.titles.set(slug(a.dataset.title), a.dataset.title); S.viaLink = !!a.closest('#feed'); }
+    if (a) { S.titles.set(slug(a.dataset.title), a.dataset.title); S.viaLink = !!a.closest('#feed, #viewer'); }
   });
   addEventListener('hashchange', route);
   let resizeTimer;
+  let lastWidth = innerWidth;
   addEventListener('resize', () => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => {
-      if (!S.theme || !$('#feed') || columnCountFor(S.theme) === S.colCount) return;
-      buildColumns(S.theme);
-      for (const n of S.nodes) { if (n._parked) { n.replaceChildren(...n._parked); n._parked = null; n.style.minHeight = ''; } addNode(n); }
-    }, 200);
+    resizeTimer = setTimeout(() => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; relayoutAll(); } }, 200);
   });
 
   // ---------- boot ----------

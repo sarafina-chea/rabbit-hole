@@ -3,18 +3,20 @@
     "display": "City Pop",
     "wiki": "City pop",
     "imageQueries": [
-      "Tokyo skyline night",
-      "Yokohama Minato Mirai night",
+      "Tokyo night 1980s",
       "Shibuya neon night",
       "Sony Walkman cassette",
       "Showa era Japan 1980s street",
-      "Roland TR-808",
-      "Japan vinyl record city lights"
+      "Yokohama Minato Mirai night",
+      "Japanese car 1980s",
+      "swimming pool palm trees",
+      "Waikiki beach sunset"
     ],
-    "media": [
-      { "label": "Plastic Love, Mariya Takeuchi", "q": "Mariya Takeuchi Plastic Love" },
-      { "label": "Mayonaka no Door (Stay With Me), Miki Matsubara", "q": "Miki Matsubara Mayonaka no Door" },
-      { "label": "Tatsuro Yamashita", "q": "Tatsuro Yamashita" }
+    "songs": [
+      { "title": "Plastic Love", "artist": "Mariya Takeuchi" },
+      { "title": "Mayonaka no Door", "artist": "Miki Matsubara" },
+      { "title": "Ride on Time", "artist": "Tatsuro Yamashita" },
+      { "title": "Midnight Pretenders", "artist": "Tomoko Aran" }
     ]
   },
   "rococo": {
@@ -30,8 +32,13 @@
       "Wieskirche interior",
       "Amalienburg Hall of Mirrors"
     ],
-    "media": [
-      { "label": "Variations on a Rococo Theme, Tchaikovsky", "q": "Tchaikovsky Variations on a Rococo Theme" }
-    ]
+    "museumQueries": ["Rococo", "Fragonard", "Boucher", "Watteau", "Meissen porcelain", "Sèvres porcelain", "Rococo furniture"],
+    "songs": [
+      { "title": "Variations on a Rococo Theme", "artist": "Tchaikovsky" },
+      { "title": "Les Barricades Mystérieuses", "artist": "Couperin" },
+      { "title": "Les Sauvages", "artist": "Rameau" },
+      { "title": "Minuet", "artist": "Boccherini" }
+    ],
+    "artists": ["Jean-Philippe Rameau", "François Couperin", "Carl Philipp Emanuel Bach", "Luigi Boccherini", "Giovanni Battista Pergolesi", "Domenico Scarlatti"]
   }
 }
