@@ -10,6 +10,11 @@
 
 begin;
 
+-- The website never needs to empty, reference or trigger on these tables; the live project
+-- grants those by default (seen in the 2026-12-11 check), so take them away.
+revoke truncate, references, trigger on public.profiles, public.site_settings, public.user_roles,
+  public.invites, public.audit_log from anon, authenticated;
+
 -- Tables: who may even try (RLS then filters rows).
 grant select on public.profiles      to anon, authenticated;          -- public profiles; RLS hides private ones
 grant update (username, display_name, bio, website, avatar_path, cover_path, is_public, onboarded_at)
