@@ -29,6 +29,8 @@ To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -
 
 `pages.test.js` (migration 0006) covers richer aesthetic pages: featuring and hiding cards, Studio's Pages tab (intro, facts, related), what visitors see, filters and Discover's editorial share. It also needs internet access.
 
+`phase6.test.js` (migration 0012) covers following people, recognition in Studio, notifications (each kind, the bell, settings, privacy) and the data export.
+
 `phase5.test.js` (migration 0011) covers trust levels, suggested edits, Studio → Edits, earlier page versions and adding a contribution to a collection.
 
 `reactions.test.js` (migration 0010) covers Appreciate, New to me, private notes on saves and contributors' private totals.

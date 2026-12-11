@@ -189,7 +189,11 @@
       box.dataset.only = b.dataset.only;
     });
     box.addEventListener('click', onFeedClick);
+    // People you follow (js/people.js): their newest posts, above the aesthetics you follow.
+    const people = mode === 'following' && signed ? await window.RH_PEOPLE?.followingStrip(box.closest('.shelfwrap')) || 0 : 0;
+    if (my !== run) return;
     if (mode === 'following' && !following().length) {
+      if (people) { $('#dmore').innerHTML = 'Follow aesthetics too (press <b>Follow</b> on any rabbit hole) and more will show up here.'; return; }
       $('#dmore').innerHTML = signed ? 'You don’t follow any aesthetics yet. Open any rabbit hole and press <b>Follow</b>, or <a href="#welcome">pick a few now</a>.' : '<a href="#signin">Sign in</a> to follow aesthetics.';
       return;
     }

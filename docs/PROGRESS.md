@@ -21,7 +21,9 @@ pull request as the work it describes.
 | 5: Reports and copyright | ✅ Built and tested locally (migration 0009): report button on cards and item pages, copyright notice form (no account needed), Studio → Reports, disputes, strikes. |
 | 5: Trust levels, suggested edits, add to a collection | ✅ Built and tested locally (migration 0011). **Phase 5 is complete.** |
 | Brand refresh (pause between phases) | ✅ Built and checked locally: the founder's logo kit, colours and type across the site and Studio; aesthetic worlds unchanged. See `docs/BRAND.md`. |
-| 6–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
+| 6 (first part): Follow people, recognition, notifications | ✅ Built and tested locally (migration 0012). |
+| 6 (still to do) | Open Archives (requests for real gaps, recommended to people with matching interests); optional weekly email digest (needs a Brevo key in Vercel; the founder decides) |
+| 7–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -58,6 +60,13 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Phase 6, first part.**
+  - **Following people is private:** nobody sees who follows them and there are no follower counts (the spec). Only public profiles can be followed.
+  - **Recognition is always chosen by the founder:** founding contributor once per person, featured contributor per aesthetic, each with a public reason. Nothing is automatic, and there are no points, levels or leaderboards.
+  - **Impact notifications** count *different people* per post per day (saves, Appreciate, New to me), never name them, and don't grow if someone takes a reaction back and gives it again.
+  - **No email yet:** notifications are on the site only. A weekly email digest needs a Brevo key in Vercel and a schedule, so it waits for the founder's go-ahead rather than adding a switch that does nothing.
+  - **Bug found and fixed:** on shared posts, Save, Appreciate and New to me could show as already pressed for everyone. Fixed, and a check was added.
 
 - 2026-12-11: **Brand refresh** (founder's Brand Guide v1.0 and logo kit).
   - **Look:** light paper pages with ink text, a periwinkle top bar and home splash, deep periwinkle buttons and links, custard for Contribute and highlights.
@@ -149,6 +158,16 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0012 (follow people, recognition, notifications):** applied, undone and reapplied locally. New `phase6.test.js`: 40/40 pass. It covers:
+  - **Notifications:** going live, change requests and not publishing (with the founder's message); accepted edits; recognition; daily impact notes that count different people, name nobody and don't inflate; the bell's count and clearing it; turning a kind off; privacy (others can't read them, nobody can write or rewrite them).
+  - **Following people:** Follow and unfollow from a profile and Settings; no following yourself or private profiles; nobody can see who follows them; Discover → Following shows their posts.
+  - **Recognition:** given and removed in Studio; founding only once; members can't give it; shown on profiles and aesthetic pages; hidden when a profile is private.
+  - **Other:** the data export includes the new data; a visitor's Save and reaction buttons start switched off (bug fix).
+  - **Other suites still pass:** phase5 43/43, reactions 22/22, reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, safety 31/31, Library 59/59, accounts 69/69.
+  - **Accessibility:** axe finds no problems on Notifications, Settings, profiles, Discover → Following or Studio → Recognition.
+  - **Known issue (not from this change):** some aesthetic themes have low-contrast buttons, for example Cottagecore's white text on teal. The brand guide asks for a safe fallback when a theme fails contrast, which is still to do.
+  - **Not tested:** the live site.
 
 - **2026-12-11, brand refresh:** checked on a local copy.
   - **Tests:** all suites still pass (phase5 43/43, reactions 22/22, reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, safety 31/31, Library 59/59, accounts 69/69).

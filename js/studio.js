@@ -62,7 +62,61 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, edits, switches, invites, members, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, reports, edits, switches, invites, members, recognition, discoveries, pages, aesthetics, log };
+
+  // ---------- Recognition (migration 0012) ----------
+  // Founding contributors (once per person) and featured contributors for an aesthetic, each
+  // with a short public reason. Always chosen by a person, never automatic (the spec).
+  const slugOf = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  async function recognition(arg, msg = '') {
+    const { data: rows, error } = await sb.from('recognitions').select('*').order('created_at', { ascending: false }).limit(500);
+    if (error) return show('<h1>Recognition</h1><p class="muted">Run migration 0012 to switch this on.</p>');
+    const ids = [...new Set(rows.map(r => r.user_id))];
+    const people = ids.length ? must(await sb.from('profiles').select('id, username, display_name').in('id', ids)) : [];
+    const who = id => people.find(p => p.id === id);
+    show(`<h1>Recognition</h1>
+      <p class="muted">Name people for the quality of what they share, not how much. <b>Founding contributor</b> can be given once per person; <b>featured contributor</b> is for one aesthetic. The reason is shown publicly on their profile, and they get a notification.</p>
+      <form class="stack box wide" id="rform">
+        <label>Username <input type="text" name="username" required pattern="@?[a-z0-9_]{3,30}" placeholder="e.g. mae_s"></label>
+        <fieldset><legend>Recognition</legend>
+          <label class="inline"><input type="radio" name="kind" value="featured" checked> Featured contributor for an aesthetic</label>
+          <label class="inline"><input type="radio" name="kind" value="founding"> Founding contributor of Rabbit Hole</label></fieldset>
+        <label id="raes">Aesthetic <input type="text" name="aesthetic" placeholder="e.g. Cottagecore"></label>
+        <label>Reason (shown publicly, 5–300 characters) <textarea name="reason" rows="2" maxlength="300" required></textarea></label>
+        <div><button type="submit">Give recognition</button></div>
+        <p class="say" role="status" aria-live="polite">${esc(msg)}</p>
+      </form>
+      <h2>Given so far</h2>
+      ${rows.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Recognition</th><th>Reason</th><th>Given</th><th></th></tr></thead><tbody>${rows.map(r => { const p = who(r.user_id); return `<tr>
+        <td>${p ? `<a href="/#u-${esc(p.username)}">@${esc(p.username)}</a>` : '<span class="muted">(no username)</span>'}</td>
+        <td>${r.kind === 'founding' ? 'Founding contributor' : 'Featured · ' + esc(r.aesthetic_title)}</td><td>${esc(r.reason)}</td>
+        <td>${esc(new Date(r.created_at).toLocaleDateString())}</td><td><button type="button" class="quiet" data-del="${esc(r.id)}">Remove</button></td></tr>`; }).join('')}</tbody></table></div>`
+        : '<p class="muted">Nobody yet.</p>'}`);
+    if (msg) $('#rform .say').className = 'say ok';
+    const f = $('#rform');
+    const sync = () => { $('#raes').hidden = f.kind.value !== 'featured'; };
+    f.querySelectorAll('[name=kind]').forEach(i => i.onchange = sync); sync();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const out = f.querySelector('.say');
+      const name = f.username.value.trim().replace(/^@/, '').toLowerCase();
+      const { data: p } = await sb.from('profiles').select('id, username').eq('username', name).maybeSingle();
+      if (!p) return say(out, 'No member has that username.');
+      const kind = f.kind.value, title = f.aesthetic.value.trim(), reason = f.reason.value.trim();
+      if (reason.length < 5) return say(out, 'Write a short reason (at least 5 characters).');
+      if (kind === 'featured' && !slugOf(title)) return say(out, 'Which aesthetic?');
+      const row = { user_id: p.id, kind, reason, awarded_by: me.id, ...(kind === 'featured' ? { aesthetic: slugOf(title), aesthetic_title: title } : {}) };
+      const { error: err } = await sb.from('recognitions').insert(row);
+      if (err) return say(out, /duplicate|unique/i.test(err.message) ? (kind === 'founding' ? '@' + p.username + ' is already a founding contributor.' : '@' + p.username + ' is already featured for ' + title + '.') : err.message);
+      recognition(null, 'Done. @' + p.username + ' will see it on their profile and in their notifications.');
+    };
+    main.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      if (!confirm('Remove this recognition? It disappears from their profile.')) return;
+      const { error: err } = await sb.from('recognitions').delete().eq('id', b.dataset.del);
+      if (err) return alert(err.message);
+      recognition(null, 'Removed.');
+    });
+  }
   function route() {
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
@@ -85,6 +139,7 @@
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
         ${s.reports_open != null ? stat(s.reports_open, 'reports waiting for a decision') : ''}
         ${s.suggestions_pending != null ? stat(s.suggestions_pending, 'suggested edits waiting') : ''}
+        ${s.recognitions != null ? stat(s.recognitions, 'recognitions given') : ''}${s.member_follows != null ? stat(s.member_follows, 'members following members') : ''}
         ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}

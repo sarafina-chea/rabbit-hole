@@ -135,6 +135,7 @@
       const c = document.createElement('a'); c.className = 'pcontrib'; c.href = '#contribute/' + slug; c.textContent = '+ Contribute to this aesthetic';
       const e = document.createElement('a'); e.className = 'psuggest'; e.href = '#suggest/' + slug; e.textContent = 'Suggest an edit';
       world.querySelector('header.hero')?.append(c, e);
+      window.RH_PEOPLE?.featured(world.querySelector('header.hero'), slug);
     });
     let data = null;
     try { const r = await fetch('/api/rh?action=page&slug=' + encodeURIComponent(slug)); if (r.ok) data = await r.json(); } catch {}
