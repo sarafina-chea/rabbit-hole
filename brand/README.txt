@@ -1,0 +1,2 @@
+Rabbit Hole logo kit v1
+Reconstruction of approved screenshot geometry. Wordmark uses outlined Noto Serif Bold (OFL), a substitute for Georgia which was unavailable. No font files required. All SVGs are vector. Transparent assets in wordmark, logomark, horizontal, stacked. Color-lockups and app-icons have intentional backgrounds. Default digital: ink on periwinkle; expressive custard on periwinkle is logo-only, not functional text or icons. Check contrast on actual surfaces. No trademark clearance or small-size user testing performed.

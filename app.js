@@ -663,7 +663,7 @@
   async function lobby() {
     const token = ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail(); audio.pause();
     loadFonts(HEADING_FONTS);
-    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a person, a song or a related aesthetic and fall into that one instead.</p>${finder()}<p class="dlink-home"><a href="#discover">Or let Rabbit Hole mix them for you: open Discover →</a></p>
+    $('#app').innerHTML = `<section class="lobby wrap"><div class="splash"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a person, a song or a related aesthetic and fall into that one instead.</p>${finder()}<p class="dlink-home"><a href="#discover">Or let Rabbit Hole mix them for you: open Discover →</a></p></div>
       <div class="shelf-head"><h2>Today's rabbit holes</h2><a class="more" href="#all">Browse all aesthetics →</a></div>
       <div id="picks"><ul class="tgrid">${Array.from({ length: 12 }, () => '<li class="tcard ghost"></li>').join('')}</ul></div>
       <p class="browse"><a class="btn" href="#all" id="browse-all">Browse all aesthetics, A to Z →</a></p></section>`;
@@ -768,7 +768,7 @@
   (async () => {
     if (!window.__THEMES__) S.themes = await loadJSON('themes.json', {});
     if (!window.__SNAPSHOT__) S.snapshot = await loadJSON('snapshot.json', null);
-    loadFonts(['Bricolage+Grotesque:wght@400;600;700', 'Fraunces:ital,wght@1,500;1,600']);
+    loadFonts(['Bricolage+Grotesque:wght@400;600;700', 'Fraunces:opsz,wght@9..144,500;9..144,600']);
     route();
   })();
 })();

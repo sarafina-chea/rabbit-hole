@@ -109,7 +109,7 @@
       const v = r.value, label = LABELS[r.key] || r.key;
       let input;
       if (typeof v === 'boolean') input = `<label class="inline"><input type="checkbox" name="v" ${v ? 'checked' : ''}> On</label>`;
-      else if (typeof v === 'number') input = `<label class="inline"><input type="number" name="v" value="${v}" min="0" max="1000" class="w7"></label>`;
+      else if (typeof v === 'number') input = `<label class="inline"><input type="number" name="v" value="${v}" min="0" max="1000" class="w7" aria-label="${esc(label)}"></label>`;
       else input = Object.entries(v).map(([k, n]) => `<label class="inline">${esc(k)} <input type="number" name="w_${esc(k)}" value="${n}" min="0" max="100" class="w5"></label>`).join(' ');
       el.innerHTML = `<div><b>${esc(label)}</b><small>${esc(r.key)}</small>${r.description ? `<span class="muted">${esc(r.description)}</span>` : ''}
         <div class="say" role="status" aria-live="polite"></div></div><div>${input} <button type="submit" class="quiet">Save</button></div>`;

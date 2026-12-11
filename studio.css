@@ -1,18 +1,26 @@
 /* Rabbit Hole Studio: a plain, efficient admin interface (spec §31 allows conventional). */
-:root { color-scheme: light; --fg: #1d1724; --dim: #625a6b; --line: #ddd6e3; --bg: #faf8fb; --accent: #6b2fa3; --bad: #a3261b; --good: #1f6e3a; }
+:root { color-scheme: light;
+  /* Rabbit Hole brand (Brand Guide v1.0), the same roles as style.css. */
+  --periwinkle: #9299DE; --custard: #EED36D; --deep-periwinkle: #353D83; --deep-red: #A73530;
+  --ink: #242129; --paper: #FAF8F0; --muted-ink: #595661; --pale-periwinkle: #E8E9F8;
+  --fg: var(--ink); --dim: var(--muted-ink); --line: #e3dfd4; --control-line: #7a7682; --bg: var(--paper);
+  --accent: var(--deep-periwinkle); --bad: var(--deep-red); --good: var(--deep-periwinkle); }
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--fg); background: var(--bg); }
 a { color: var(--accent); }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 20px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 2; }
-.mark { font: italic 600 1.2rem Georgia, serif; color: var(--fg); text-decoration: none; }
-.tag { background: var(--fg); color: #fff; font-size: .75rem; padding: 2px 8px; border-radius: 4px; letter-spacing: .05em; text-transform: uppercase; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; box-shadow: 0 0 0 2px #fff; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 20px; background: var(--periwinkle); position: sticky; top: 0; z-index: 2; }
+.mark { display: inline-flex; border-radius: 4px; }
+.mark img { display: block; height: 36px; width: auto; }
+.tag { background: var(--ink); color: #fff; font-size: .75rem; padding: 2px 8px; border-radius: 4px; letter-spacing: .05em; text-transform: uppercase; }
 #tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-#tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--fg); }
-#tabs a[aria-current] { background: #efe7f6; color: var(--accent); font-weight: 600; }
-#who { margin-left: auto; color: var(--dim); font-size: .9rem; }
+#tabs a { padding: 6px 12px; border-radius: 6px; text-decoration: none; color: var(--ink); font-weight: 600; }
+#tabs a:hover { text-decoration: underline; text-underline-offset: 3px; }
+#tabs a[aria-current] { background: #fff; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
+#who { margin-left: auto; color: var(--ink); font-size: .9rem; }
 main { max-width: 1100px; margin: 0 auto; padding: 24px 20px 80px; }
-main:focus { outline: none; }
+main:focus, [tabindex="-1"]:focus { outline: none; box-shadow: none; }
+input[type=radio], input[type=checkbox] { accent-color: var(--accent); width: 20px; height: 20px; margin: 2px; }
 h1 { font-size: 1.6rem; margin: 0 0 6px; }
 h2 { font-size: 1.15rem; margin: 28px 0 10px; }
 .muted { color: var(--dim); }
@@ -22,23 +30,26 @@ h2 { font-size: 1.15rem; margin: 28px 0 10px; }
 .stat span { color: var(--dim); font-size: .9rem; }
 table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { background: #f3eff6; font-size: .85rem; }
+th { background: var(--pale-periwinkle); font-size: .85rem; }
 .scroll { overflow-x: auto; }
 form.row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin: 10px 0 16px; }
 label { display: grid; gap: 4px; font-size: .9rem; font-weight: 600; }
 label.inline { display: flex; align-items: center; gap: 8px; font-weight: 400; }
 input, select, textarea, button { font: inherit; }
-input[type=text], input[type=number], input[type=search], select { padding: 7px 9px; border: 1px solid #b9b0c2; border-radius: 6px; background: #fff; }
+input[type=text], input[type=number], input[type=search], select, textarea { padding: 7px 9px; border: 1px solid var(--control-line); border-radius: 6px; background: #fff; }
 button { padding: 7px 14px; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer; }
-button.quiet { background: #fff; color: var(--accent); }
+button.quiet { background: #fff; color: var(--ink); border-color: var(--ink); }
+button.quiet:hover { background: var(--pale-periwinkle); }
+button.danger { background: var(--deep-red); border-color: var(--deep-red); }
 button:disabled { opacity: .5; cursor: default; }
 .say { font-weight: 600; min-height: 1.3em; margin: 6px 0; }
 .say.error { color: var(--bad); } .say.ok { color: var(--good); }
+.say.error::before { content: "⚠\FE0E  "; } .say.ok::before { content: "✓ "; }
 .switch { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; }
 .switch small { display: block; color: var(--dim); font-family: ui-monospace, monospace; }
 code { font-family: ui-monospace, monospace; font-size: .9em; }
-.pill { display: inline-block; font-size: .8rem; padding: 1px 8px; border-radius: 99px; background: #efe7f6; }
-.pill.bad { background: #fbe3df; color: var(--bad); }
+.pill { display: inline-block; font-size: .8rem; padding: 1px 8px; border-radius: 4px; background: var(--pale-periwinkle); }
+.pill.bad { background: #f6dedb; color: var(--bad); }
 .box { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px; max-width: 460px; }
 .w5 { width: 5em; } .w6 { width: 6em; } .w7 { width: 7em; } .w8 { width: 8em; }
 
@@ -62,5 +73,5 @@ article.sub dd { margin: 0; overflow-wrap: anywhere; }
 article.sub .flags ul { margin: .3rem 0; }
 article.sub .decide { display: grid; gap: .4rem; margin-top: .6rem; }
 article.sub textarea { width: 100%; font: inherit; }
-.pill { display: inline-block; font-size: .75rem; font-weight: 700; padding: .1em .55em; border-radius: 99px; background: #0001; vertical-align: middle; }
+.pill { display: inline-block; font-size: .75rem; font-weight: 700; padding: .1em .55em; border-radius: 4px; background: var(--pale-periwinkle); vertical-align: middle; }
 @media (max-width: 700px) { article.sub { grid-template-columns: 1fr; } }
