@@ -18,6 +18,7 @@
 // license is unclear. Vercel caches every response at the edge.
 
 const seeds = require('./data/aesthetics.json');
+const capture = require('./_capture.js');
 
 const FANDOM = 'https://aesthetics.fandom.com/api.php';
 const FANDOM_PAGE = 'https://aesthetics.fandom.com/wiki/';
@@ -777,7 +778,8 @@ async function buildPage(input, cursorText) {
       title: p.title, display: topic, description: p.description, url: p.url, source: p.source, credit: p.credit,
       decade: p.decade.replace(/\s*[(,;].*$/, '').trim(), colours: p.colours.slice(0, 6)
     },
-    items: items.filter(Boolean).map((it, i) => ({ id: `${slug(p.title)}-${cur.p}-${i}`, ...it })),
+    // Savable cards carry a seal (api/_capture.js) so they can be stored exactly as shown.
+    items: items.filter(Boolean).map((it, i) => ({ id: `${slug(p.title)}-${cur.p}-${i}`, ...capture.sign(it, slug(p.title)) })),
     next,
     partial: failed.length > 0 // some sources failed: cache briefly so the full page arrives soon
   };

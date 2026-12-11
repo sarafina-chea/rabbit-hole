@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, switches, invites, members, log };
+  const VIEWS = { overview, switches, invites, members, discoveries, log };
   function route() {
     const k = location.hash.slice(1) || 'overview';
     const view = VIEWS[k] || overview;
@@ -82,11 +82,13 @@
       </div>
       <h2>Archive</h2><div class="grid">
         ${stat(s.aesthetics_imported, 'wiki articles imported')}${stat(s.saved_themes, 'saved aesthetic themes')}
+        ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
       </div>
+      ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}</div>` : ''}
       <h2>Infrastructure</h2><div class="grid">
         ${stat(fmtBytes(s.database_bytes), 'database size')}${stat(fmtBytes(s.storage_bytes), 'file storage used')}
       </div>
-      <p class="muted">Discoveries, submissions, reports and copyright requests appear here once those features exist. For bandwidth and billing, see the Vercel and Supabase dashboards: Studio can’t read them.</p>`);
+      <p class="muted">Submissions, reports and copyright requests appear here once those features exist. For bandwidth and billing, see the Vercel and Supabase dashboards: Studio can’t read them.</p>`);
   }
 
   const LABELS = {
@@ -182,6 +184,33 @@
       const tr = b.closest('tr');
       const { error } = await sb.rpc('set_user_role', { target: tr.dataset.id, new_role: tr.querySelector('[name=role]').value });
       say($('#msay'), error ? error.message : 'Saved.', !error);
+    });
+  }
+
+  // Discoveries are stored once, the first time someone saves them. Taking one down hides it
+  // everywhere at once (feeds of saves, collections, profiles); it is never deleted, so it can be restored.
+  const STATUS = { published: 'Published', quarantined: 'Held for review', removed: 'Taken down' };
+  async function discoveries(search = '', only = '') {
+    let q = sb.from('discoveries').select('id, title, kind, creator, source_url, source_name, license, rights_status, status, created_at').order('created_at', { ascending: false }).limit(100);
+    if (search) q = q.or(`title.ilike.*${search.replace(/[,()*%]/g, ' ')}*,creator.ilike.*${search.replace(/[,()*%]/g, ' ')}*`);
+    if (only) q = q.eq('status', only);
+    const rows = must(await q);
+    show(`<h1>Discoveries</h1><p class="muted">Everything members have saved, newest first (up to 100). Taking something down hides it from every Library, collection and profile straight away; it is kept, so you can put it back. Each change is recorded in the activity log.</p>
+      <form class="row" id="fd" role="search"><label>Search title or creator<input type="search" name="q" value="${esc(search)}"></label>
+        <label>Show<select name="only"><option value="">All</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <button type="submit">Search</button></form>
+      <p class="say" id="dsay" role="status" aria-live="polite"></p>
+      <div class="scroll"><table><thead><tr><th>Discovery</th><th>Rights</th><th>Status</th><th></th></tr></thead><tbody>
+      ${rows.map(r => `<tr data-id="${esc(r.id)}"><td><a href="/#d-${esc(r.id)}" target="_blank" rel="noopener">${esc(r.title)}</a><br><span class="muted">${esc(r.kind.replace(/_/g, ' '))}${r.creator ? ' · ' + esc(r.creator) : ''} · ${esc(r.source_name || '')} · ${when(r.created_at)}</span></td>
+        <td>${esc(r.license || '')}<br><span class="muted">${esc(r.rights_status.replace(/_/g, ' '))}</span></td>
+        <td><select name="status" aria-label="Status of ${esc(r.title)}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
+        <td><button class="quiet save" type="button">Save</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing here yet.</td></tr>'}
+      </tbody></table></div>`);
+    $('#fd').onsubmit = e => { e.preventDefault(); discoveries(e.target.q.value.trim(), e.target.only.value); };
+    main.querySelectorAll('.save').forEach(b => b.onclick = async () => {
+      const tr = b.closest('tr');
+      const { error } = await sb.from('discoveries').update({ status: tr.querySelector('[name=status]').value }).eq('id', tr.dataset.id);
+      say($('#dsay'), error ? error.message : 'Saved.', !error);
     });
   }
 

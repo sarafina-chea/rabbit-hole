@@ -12,7 +12,8 @@ pull request as the work it describes.
 | 1a. Safety (backups, RLS on existing tables, headers, lock `/api/wiki`) | 🔨 Security headers + `/api/wiki` lock built and tested (pull request #5). RLS waits on migration 0001 (needs the inventory result + a backup) |
 | 1b. Accounts | ✅ Built and tested locally (pull request #5). Goes live once the founder completes `docs/SETUP-ACCOUNTS.md` |
 | 1c. Studio shell | ✅ Built and tested locally (Overview, Switches, Invites, Members, Activity log) |
-| 2–8 | Not started |
+| 2–4 (first slice): saves, Library, collections, discovery pages, richer profiles | ✅ Built and tested locally (this pull request, migration 0003). Goes live once the founder runs 0003. |
+| 2–8 (the rest) | Not started: Discover/Explore redesign, contributions, moderation queue, creators, copyright requests |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -29,6 +30,8 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
+**Status 2026-12-11 (later):** accounts work and the founder is admin. Next: run `supabase/migrations/0003_discoveries_and_library.sql` (see SETUP step 9) after this pull request is merged.
+
 **Status 2026-12-11:** the founder ran 0001 and signed up, but saving the profile failed. Fix: run `supabase/migrations/0002_explicit_grants.sql`. **Then** follow the rest of `docs/SETUP-ACCOUNTS.md` (backup, inventory, migration, Brevo, Supabase settings, publishable key, admin account).
 
 1. Run `supabase/inventory.sql` in the Supabase SQL editor (read-only) and send the result.
@@ -41,6 +44,13 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Sealed saving.** Feed cards are signed by the server (`api/_capture.js`, a key derived from the secret key). A save sends the card back; the server checks the seal before storing it, so nobody can save made-up pictures, links or license claims. Each discovery is stored once (by fingerprint) and linked to the aesthetic it was found in.
+- 2026-12-11: **Saving is private.** Saves are visible only to their owner, and discovery pages don't name who saved something ("Found by Rabbit Hole"). Naming creators and finders comes with contributions (Phase 5).
+- 2026-12-11: **Rights are recorded honestly.** Aesthetics Wiki pictures are saved as "rights unclear" (they can be saved and collected, shown with their source, but not used as profile pictures). Museum pictures are public domain, Commons/Openverse openly licensed, songs and videos "plays from the original service".
+- 2026-12-11: **Profile pictures and covers come from your saved, openly licensed pictures** (enforced by the database) instead of uploads, until uploads get moderation in Phase 5.
+- 2026-12-11: **Collections are private by default.** Limits per account (200 collections, 1,000 items each, 5,000 saves) keep the free database safe.
+- 2026-12-11: **Takedowns hide, never delete.** Studio's Discoveries tab can hold or take down a discovery; it disappears from every Library, collection and profile at once and can be restored. Every change is in the activity log.
 
 - 2026-12-11: **Migration 0002 (explicit grants).** The real project is "secure by default": new tables and functions aren't automatically usable by `anon` or `authenticated`. Migration 0001 relied on automatic grants, so saving a profile failed with "permission denied for table profiles". From now on, **every migration grants its own permissions explicitly**, and local tests run with automatic grants switched off, as in production.
 
@@ -56,6 +66,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0003 (library):** applied, undone and reapplied locally with production-like permissions. New browser test `library.test.js`: 59/59 checks pass (saving from a live Cottagecore feed, tampered/forged saves refused, dedupe, Library search, collections, privacy between two members and a visitor, discovery pages, profile favorites/pictures, takedown and restore in Studio, export). The accounts test still passes 69/69. Found and fixed while testing: a bug in the limits check in 0003 (would have broken every save), and a timing issue that could hide the "email confirmed" message and break the two-step panel. **Not tested:** real museum, Apple and Spotify pictures (this test machine can't reach them), and the live Supabase project.
 
 - **2026-12-11, migration 0002:** reproduced the founder's error by switching off automatic grants locally. After 0002 (run twice, to prove it's safe to repeat), all 69 browser checks pass again. The raw wiki imports are now refused outright with 403 instead of returning an empty list.
 - **2026-12-11, accounts and Studio (69 browser checks, all passing).** Tested against a local copy of Supabase's real login server (GoTrue 2.177), its database interface (PostgREST 12.2) and Postgres 16, with migration 0001, the real `vercel.json` security rules and a mail catcher. Covered:

@@ -270,6 +270,7 @@
       default: return null;
     }
     el.innerHTML = html;
+    window.RH_LIBRARY?.decorate(el, it);          // the Save button (js/library.js)
     return el;
   }
 
@@ -337,10 +338,11 @@
   // A card's height can change after it is placed (the theme's fonts arrive, a
   // video opens): re-measure it whenever that happens so nothing overlaps.
   const sizeWatch = new ResizeObserver(entries => {
-    const g = gap();
+    const g0 = gap();
     for (const e of entries) {
       const el = e.target, h = e.borderBoxSize?.[0]?.blockSize ?? el.getBoundingClientRect().height;
       if (!h || el._parked) continue;
+      const g = (el.parentElement && el.parentElement.id !== 'feed' && parseFloat(getComputedStyle(el.parentElement).columnGap)) || g0;
       const span = 'span ' + Math.max(1, Math.ceil((h + g) / ROW));
       if (el.style.gridRowEnd !== span) el.style.gridRowEnd = span;
     }
@@ -351,6 +353,25 @@
     layout(els);
     els.forEach(el => { io.observe(el); sizeWatch.observe(el); });
   }
+  // Draw a list of cards in any box (Library, collections, discovery pages) with the
+  // same look and sizing as the feeds. Returns the card elements.
+  function mountCards(box, items, opts = {}) {
+    box.classList.add('feed');
+    const w = box.clientWidth || innerWidth - 32;
+    const cols = opts.cols || Math.max(w < 520 ? 2 : 1, Math.floor((w + 14) / 266));
+    box.style.setProperty('--cols', cols);
+    const els = items.map(renderItem).filter(Boolean);
+    for (const el of els) box.appendChild(el);
+    const keep = S.colCount; S.colCount = cols;
+    for (const el of els) el.style.gridColumn = 'span ' + Math.min(cols, spanFor(el));
+    S.colCount = keep;
+    const g = parseFloat(getComputedStyle(box).columnGap) || 14;
+    const hs = els.map(el => el.getBoundingClientRect().height);
+    els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); sizeWatch.observe(el); });
+    return els;
+  }
+  window.RH_APP = { renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug };
+
   function relayoutAll() {
     if (!$('#feed') || !S.theme) return;
     for (const n of S.nodes) if (n._parked) { n.replaceChildren(...n._parked); n._parked = null; n.style.minHeight = ''; }
