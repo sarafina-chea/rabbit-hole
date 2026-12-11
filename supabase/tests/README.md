@@ -26,6 +26,8 @@ To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -
 `discover.test.js` (migration 0004) covers Discover for visitors and members, the welcome step, Follow, "Not for me" with undo, the Following and Newly saved feeds, feed settings (personalization off, reset), privacy between members, and Studio numbers. It also needs internet access.
 
 `safety.test.js` (migration 0005) covers the safety filter: blocked aesthetics refused everywhere (feed, lists, picks, saving), content notes, and Studio's Aesthetics tab. It restarts the local test server (`server3.js`) to skip the 5-minute cache of Studio decisions; set `RH_SERVER_DIR` to the folder that holds it. It also needs internet access.
+
+`pages.test.js` (migration 0006) covers richer aesthetic pages: featuring and hiding cards, Studio's Pages tab (intro, facts, related), what visitors see, filters and Discover's editorial share. It also needs internet access.
 - **After applying a migration, restart PostgREST** (or run `notify pgrst, 'reload schema'`), or the new tables answer "not found". Supabase does this by itself.
 
 Notes:

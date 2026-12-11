@@ -15,7 +15,8 @@ pull request as the work it describes.
 | 2–4 (first slice): saves, Library, collections, discovery pages, richer profiles | ✅ Built and tested locally (this pull request, migration 0003). Goes live once the founder runs 0003. |
 | 3–4 (second slice): Discover feed, Follow, welcome step, feed settings | ✅ Built and tested locally (this pull request, migration 0004). Goes live once the founder runs 0004. |
 | Safety and picture quality | ✅ Built and tested locally (this pull request, migration 0005). The filter works as soon as it's merged; 0005 adds Studio's Aesthetics tab. |
-| 2–4 (still to do) | Aesthetic pages mixing stored discoveries with the live feed, filters by relationship, Studio tools to feature items and fix aesthetic facts, notes on saved items, Appreciate / New to Me |
+| 2–4 (third slice): richer aesthetic pages, Studio Pages tab | ✅ Built and tested locally (migration 0006). |
+| 2–4 (still to do) | Notes on saved items, Appreciate / New to Me |
 | 5–8 | Not started: contributions, moderation queue, copyright requests, rewards, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
@@ -33,7 +34,9 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
-**Status 2026-12-11 (latest):** after the safety pull request is merged, run `supabase/migrations/0005_aesthetic_rules.sql` (SETUP step 11), then look over **Studio → Aesthetics**: the automatic list may be wrong both ways.
+**Status 2026-12-11 (pages):** after the pages pull request is merged, run `supabase/migrations/0006_aesthetic_pages.sql` (SETUP step 12).
+
+**Status 2026-12-11 (safety):** after the safety pull request is merged, run `supabase/migrations/0005_aesthetic_rules.sql` (SETUP step 11), then look over **Studio → Aesthetics**: the automatic list may be wrong both ways.
 
 **Status 2026-12-11 (later):** 0003 is live. Next: run `supabase/migrations/0004_follows_and_interests.sql` (SETUP step 10) after the Discover pull request is merged.
 
@@ -49,6 +52,12 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Aesthetic pages mix in saved finds.** Finds that members saved from an aesthetic come back on its page: featured ones first, the rest two per page, each labelled with how it relates (historical origin, modern take…). Filter buttons: pictures, music and video, words, saved finds, and by relationship.
+- 2026-12-11: **The founder edits pages in Studio → Pages** (migration 0006): introduction, decade, facts and related aesthetics. Every fact is marked **documented** (a source is required, enforced by the database) or **interpretation**, as the spec asks. Corrections sit on top of the wiki and can be reset.
+- 2026-12-11: **Feature and Hide happen on the page itself.** Admins see ★ Feature and Hide here on each card. Featuring a live card stores it as a discovery first (sealed, like saving). Hiding a live picture lists its address for that page only. The server checks admin rights, including two-step sign-in, through the database. Featured finds become Discover's editorial share (until now always empty).
+- 2026-12-11: **Studio shows outside pictures** (its security rules now allow https images, scripts are still locked down) so thumbnails appear in Pages and, later, the review queue.
+- 2026-12-11: **Fixed:** Met Museum pictures (added in the safety pull request) were dropped by the browser because the Met wasn't on its list of allowed picture sources.
 
 - 2026-12-11: **Safety filter for aesthetics.** The founder found "Nazi Chic" on the site. Each aesthetic's name and opening paragraph are now checked against written rules (`api/_safety.js`):
   - **Blocked** (never listed, opened, suggested or saved): hate and extremism, glorifying terrorism or real violence, sexualising minors, misogynist hate movements. Currently 10, including Nazi Chic, Fashwave, Hyperborean, Terrorwave, Nymphet and Incelcore.
@@ -86,6 +95,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0006 (pages):** applied, undone and reapplied locally. New `pages.test.js`: 32/32 pass. It covers members refused (no buttons; server and database refuse feature, hide and page edits); the admin featuring and hiding on the page, stored and logged with who did it; Studio intro, decade, facts (a documented fact without a source refused), related; what visitors see (intro and labels, notes card, related row, featured near the top, hidden picture gone, filters); Discover showing the featured find "featured by Rabbit Hole"; and undo from Studio (show again, unfeature, reset). Discover 39/39, Library 59/59 and safety 31/31 still pass. Found and fixed while testing: featuring a card that was already a saved find made it vanish. **Not tested:** the live Supabase project.
 
 - **2026-12-11, safety filter and migration 0005:** applied, undone and reapplied locally. New `safety.test.js`: 31/31 pass. It covers blocked feeds refused, blocked and sensitive aesthetics left out of the A–Z list, welcome lists and today's picks; the "Not available" page; the content note shown once per visit; members unable to read or write the rules; Studio blocking Cottagecore and clearing Heroin Chic, logged, reaching the feed, directory and site; and saving refused for a now-blocked aesthetic. Discover 39/39 and Library 59/59 still pass. Accounts 68/69: the one failure expected exactly one "account deleted" log entry and found two, because an earlier interrupted test run had also deleted an account (log entries can't be removed). Checked by hand: the Afrofuturism feed's pictures are all on topic over three pages. **Not tested:** the live Supabase project; the Wikipedia article pictures and the Met (Wikipedia and Commons rate-limited the test machine, though the Wikipedia article lookup was confirmed for Afrofuturism and Cottagecore).
 

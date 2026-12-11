@@ -520,3 +520,30 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 .tcard .label small.cnote { color: var(--fg); opacity: .8; border: 1px solid currentColor; border-radius: 4px; padding: 0 .35em; justify-self: start; width: max-content; }
 .cnote-gate .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; }
 .cnote-gate .btn { cursor: pointer; }
+
+/* Aesthetic pages: filters, saved finds, the founder's notes (js/pages.js) */
+.pfilter { margin-top: .4rem; margin-bottom: .6rem; flex-wrap: wrap; }
+.pfilter .prel { display: inline-flex; gap: .4em; align-items: center; font-size: .9rem; margin-left: .4rem; }
+#feed[data-only="image"] .card:not(.k-image),
+#feed[data-only="media"] .card:not(.k-music):not(.k-video):not(.k-embed),
+#feed[data-only="words"] .card:not(.k-text):not(.k-fact):not(.k-quote):not(.k-notes):not(.k-chips),
+#feed[data-only="stored"] .card:not(.stored) { display: none; }
+#feed[data-rel]:not([data-rel=""]) .card:not([data-rel]) { display: none; }
+#feed[data-rel="historical_origin"] .card[data-rel]:not([data-rel="historical_origin"]),
+#feed[data-rel="cultural_context"] .card[data-rel]:not([data-rel="cultural_context"]),
+#feed[data-rel="influence"] .card[data-rel]:not([data-rel="influence"]),
+#feed[data-rel="modern_interpretation"] .card[data-rel]:not([data-rel="modern_interpretation"]),
+#feed[data-rel="personal_expression"] .card[data-rel]:not([data-rel="personal_expression"]),
+#feed[data-rel="adjacent_reference"] .card[data-rel]:not([data-rel="adjacent_reference"]) { display: none; }
+.card .pbadge { margin: 0; padding: .35rem .7rem; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; background: var(--accent, #333); color: var(--bg, #fff); }
+.card { position: relative; }
+.card .adm { position: absolute; top: .4rem; right: .4rem; display: flex; gap: .3rem; z-index: 3; opacity: 0; transition: opacity .15s; }
+.card:hover .adm, .card:focus-within .adm { opacity: 1; }
+.card .adm button { font: 600 .75rem/1 system-ui, sans-serif; padding: .4em .6em; border-radius: 6px; border: 1px solid #0003; background: #fffe; color: #111; cursor: pointer; }
+@media (hover: none) { .card .adm { opacity: 1; } }
+.facts { list-style: none; padding: 0; margin: 0; display: grid; gap: .6rem; }
+.facts li { line-height: 1.45; }
+.fk { display: inline-block; font: 700 .66rem/1.6 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 0 .45em; border-radius: 4px; border: 1px solid currentColor; vertical-align: .12em; }
+.fk.doc { opacity: .95; } .fk.int { opacity: .7; border-style: dashed; }
+.fsrc { font-size: .85em; }
+.hero .pedit { display: inline-block; margin-top: .6rem; font-size: .85rem; }
