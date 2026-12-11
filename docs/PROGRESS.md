@@ -150,6 +150,13 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, brand refresh:** checked on a local copy.
+  - **Tests:** all suites still pass (phase5 43/43, reactions 22/22, reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, safety 31/31, Library 59/59, accounts 69/69).
+  - **Automated accessibility (axe-core):** no violations on the home page, All rabbit holes, Sign in, Join, Discover, Library, Contribute, Settings, Suggest an edit, and Studio's Overview, Members and Switches.
+  - **By eye:** keyboard focus; a 320px phone and 200% text (no sideways scrolling); light, dark and Rococo aesthetic pages; the save and report boxes.
+  - **Not tested:** the live site, real phones and screen readers. Automated checks alone don't prove WCAG compliance.
+  - **Left as it was:** `preview.html` (the offline sample page) still uses the old colours.
+
 - **2026-12-11, migration 0011 (trust and suggested edits):** applied, undone and reapplied locally. New `phase5.test.js`: 43/43 pass. It covers:
   - **Trust:** levels rise after enough published posts and drop after a takedown; a hand-set level stays put until "Back to automatic"; the daily limit shown matches the level.
   - **Suggested edits:** every kind can be sent; a documented fact needs a source; too-short introductions and unknown related aesthetics are refused; members can withdraw; others can't read them; only admins can accept or decline; declining needs a message; accepted edits change the page and credit the member; closed contributions stop members but not the founder.
