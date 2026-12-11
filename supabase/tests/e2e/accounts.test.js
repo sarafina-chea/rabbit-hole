@@ -70,7 +70,7 @@ async function watch(page, label, bag) {
   await A.click('#fp button[type=submit]'); await A.waitForTimeout(400);
   check('non-https website refused', /https/.test(await A.locator('#fp .say').textContent()));
   await A.fill('[name=website]', 'https://alex.example/portfolio'); await A.click('#fp button[type=submit]'); await A.waitForTimeout(800);
-  check('profile saved', (await A.locator('#fp .say').textContent()) === 'Saved.');
+  check('profile saved', (await A.locator('#fp .say').textContent()) .startsWith('Saved.') && /pick your interests/.test(await A.locator('#fp .say').textContent()));
   check('nav shows @username', (await A.locator('#acct').textContent()) === '@rabbit_fan');
   check('database: profile stored', sql("select username||'|'||display_name||'|'||website from public.profiles where username='rabbit_fan'") === 'rabbit_fan|Alex|https://alex.example/portfolio');
   await A.goto(BASE + '/#u-rabbit_fan'); await A.waitForSelector('.acct.profile');

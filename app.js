@@ -361,6 +361,7 @@
     const cols = opts.cols || Math.max(w < 520 ? 2 : 1, Math.floor((w + 14) / 266));
     box.style.setProperty('--cols', cols);
     const els = items.map(renderItem).filter(Boolean);
+    if (opts.each) els.forEach(el => opts.each(el, el._item));   // e.g. Discover adds "why you see this"
     for (const el of els) box.appendChild(el);
     const keep = S.colCount; S.colCount = cols;
     for (const el of els) el.style.gridColumn = 'span ' + Math.min(cols, spanFor(el));
@@ -370,7 +371,7 @@
     els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); sizeWatch.observe(el); });
     return els;
   }
-  window.RH_APP = { renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug };
+  window.RH_APP = { renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, loadFonts, HEADING_FONTS: () => HEADING_FONTS };
 
   function relayoutAll() {
     if (!$('#feed') || !S.theme) return;
@@ -453,6 +454,7 @@
     const textSource = fromWiki ? `${ext(t.url, 'the Aesthetics Wiki')} (CC BY-SA 3.0)` : `${ext(t.url, 'Wikipedia')} (CC BY-SA 4.0)`;
     world.innerHTML = `${S.mode === 'snapshot' ? '<p class="notice wrap" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live from the Aesthetics Wiki, museums, Wikimedia Commons, Openverse and Apple Music, and never runs out.</p>' : ''}<div class="wrap"><header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header></div><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits wrap">Text from ${textSource}, shortened. Each picture carries its own author and license; open it for the full credit. Song previews courtesy of Apple Music. Reformatted by Rabbit Hole.</p>`;
     $('#app').replaceChildren(world);
+    window.RH_DISCOVER?.topicHeader(world.querySelector('header.hero'), t.display || t.title);
     setupGrid(theme);
     ingest(first, token);
     watchSentinel(token);
@@ -565,7 +567,7 @@
   async function lobby() {
     const token = ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail(); audio.pause();
     loadFonts(HEADING_FONTS);
-    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a person, a song or a related aesthetic and fall into that one instead.</p>${finder()}
+    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a person, a song or a related aesthetic and fall into that one instead.</p>${finder()}<p class="dlink-home"><a href="#discover">Or let Rabbit Hole mix them for you: open Discover →</a></p>
       <div class="shelf-head"><h2>Today's rabbit holes</h2><a class="more" href="#all">Browse all aesthetics →</a></div>
       <div id="picks"><ul class="tgrid">${Array.from({ length: 12 }, () => '<li class="tcard ghost"></li>').join('')}</ul></div>
       <p class="browse"><a class="btn" href="#all" id="browse-all">Browse all aesthetics, A to Z →</a></p></section>`;

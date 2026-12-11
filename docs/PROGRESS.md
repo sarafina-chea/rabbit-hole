@@ -13,7 +13,9 @@ pull request as the work it describes.
 | 1b. Accounts | ✅ Built and tested locally (pull request #5). Goes live once the founder completes `docs/SETUP-ACCOUNTS.md` |
 | 1c. Studio shell | ✅ Built and tested locally (Overview, Switches, Invites, Members, Activity log) |
 | 2–4 (first slice): saves, Library, collections, discovery pages, richer profiles | ✅ Built and tested locally (this pull request, migration 0003). Goes live once the founder runs 0003. |
-| 2–8 (the rest) | Not started: Discover/Explore redesign, contributions, moderation queue, creators, copyright requests |
+| 3–4 (second slice): Discover feed, Follow, welcome step, feed settings | ✅ Built and tested locally (this pull request, migration 0004). Goes live once the founder runs 0004. |
+| 2–4 (still to do) | Aesthetic pages mixing stored discoveries with the live feed, filters by relationship, Studio tools to feature items and fix aesthetic facts, notes on saved items, Appreciate / New to Me |
+| 5–8 | Not started: contributions, moderation queue, copyright requests, rewards, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -30,7 +32,7 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
-**Status 2026-12-11 (later):** accounts work and the founder is admin. Next: run `supabase/migrations/0003_discoveries_and_library.sql` (see SETUP step 9) after this pull request is merged.
+**Status 2026-12-11 (later):** 0003 is live. Next: run `supabase/migrations/0004_follows_and_interests.sql` (SETUP step 10) after the Discover pull request is merged.
 
 **Status 2026-12-11:** the founder ran 0001 and signed up, but saving the profile failed. Fix: run `supabase/migrations/0002_explicit_grants.sql`. **Then** follow the rest of `docs/SETUP-ACCOUNTS.md` (backup, inventory, migration, Brevo, Supabase settings, publishable key, admin account).
 
@@ -44,6 +46,11 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Discover is built from lanes in the founder's proportions** (Studio → Switches → Discover feed balance): interests (follows and chosen interests), adjacent (aesthetics sharing Aesthetics Wiki categories with what you follow or love), new, editorial, unexpected. A lane with nothing real in it (editorial, for now) gives its share to the others; nothing is padded. Every card says why it's there.
+- 2026-12-11: **Interests come from the Aesthetics Wiki's own categories** (e.g. Fashion, Architectural Styles, Music Genres). The wiki has no photography category, so "Photography" from the spec isn't offered yet, rather than offering a choice that does nothing. Subcultures and Nature were added because the wiki has them.
+- 2026-12-11: **Follows, "not for me" marks and interests are private.** Personalization can be switched off and reset (reset keeps follows, which you chose on purpose). The welcome step is optional and only suggested, never forced. Visitors get Discover without signing in.
+- 2026-12-11: **Following members** (not just aesthetics) waits for Phase 5, when members contribute things worth following. No follower counts anywhere, as the spec asks.
 
 - 2026-12-11: **Sealed saving.** Feed cards are signed by the server (`api/_capture.js`, a key derived from the secret key). A save sends the card back; the server checks the seal before storing it, so nobody can save made-up pictures, links or license claims. Each discovery is stored once (by fingerprint) and linked to the aesthetic it was found in.
 - 2026-12-11: **Saving is private.** Saves are visible only to their owner, and discovery pages don't name who saved something ("Found by Rabbit Hole"). Naming creators and finders comes with contributions (Phase 5).
@@ -66,6 +73,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0004 (Discover):** applied, undone and reapplied locally. New `discover.test.js`: 39/39 pass, using live Aesthetics Wiki data. Library 59/59 and accounts 69/69 still pass (the accounts test now expects the welcome hint after the first profile save). Found and fixed while testing: interest buttons on the welcome page ignored clicks until the lists had loaded. **Not tested:** the live Supabase project, and pictures from Apple, museums and Spotify (unreachable from the test machine).
 
 - **2026-12-11, migration 0003 (library):** applied, undone and reapplied locally with production-like permissions. New browser test `library.test.js`: 59/59 checks pass (saving from a live Cottagecore feed, tampered/forged saves refused, dedupe, Library search, collections, privacy between two members and a visitor, discovery pages, profile favorites/pictures, takedown and restore in Studio, export). The accounts test still passes 69/69. Found and fixed while testing: a bug in the limits check in 0003 (would have broken every save), and a timing issue that could hide the "email confirmed" message and break the two-step panel. **Not tested:** real museum, Apple and Spotify pictures (this test machine can't reach them), and the live Supabase project.
 

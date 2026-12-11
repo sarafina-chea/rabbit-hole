@@ -348,7 +348,7 @@
     if (h.startsWith('d-')) return discoveryPage(h.slice(2));
   }
 
-  window.RH_LIBRARY = { decorate, loadSaved, markAll, openSaveBox, drawTiles };
+  window.RH_LIBRARY = { decorate, loadSaved, markAll, openSaveBox, drawTiles, asCard, toast };
   window.RH_EXTRA_ROUTES = {
     match: h => h === 'library' || (/^[cd]-/.test(h) && UUID.test(h.slice(2))),
     render

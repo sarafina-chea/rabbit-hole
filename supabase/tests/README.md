@@ -23,6 +23,7 @@ Nothing here touches the real database. It's all run in the cloud sandbox.
 To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -g) node accounts.test.js`). It walks through sign-up, confirmation, profile, sign-in and out, password reset, privacy, attempts to get around the interface, admin with two-step sign-in, Studio, export and deletion.
 
 `library.test.js` (migration 0003) covers the Save button, sealed saves and refused forgeries, dedupe, the Library, collections (private by default, public, reorder, cover), discovery pages, profile favorites and pictures (openly licensed only), takedowns from Studio, and what other members and visitors can and can't see. It clears the library tables first, so run it only against a test database. It needs the live feed APIs (Wikipedia, Aesthetics Wiki), so it needs internet access.
+`discover.test.js` (migration 0004) covers Discover for visitors and members, the welcome step, Follow, "Not for me" with undo, the Following and Newly saved feeds, feed settings (personalization off, reset), privacy between members, and Studio numbers. It also needs internet access.
 - **After applying a migration, restart PostgREST** (or run `notify pgrst, 'reload schema'`), or the new tables answer "not found". Supabase does this by itself.
 
 Notes:
