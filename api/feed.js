@@ -11,11 +11,12 @@
 // Vercel caches every response at the edge, so a page that has been visited once
 // costs nothing to serve again.
 
-const seeds = require('../data/aesthetics.json');
+const seeds = require('./data/aesthetics.json');
 
 const WIKI = 'https://en.wikipedia.org/w/api.php';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
-const UA = 'RabbitHole/2.0 (editorial discovery prototype; sarafina@umich.edu)';
+// Wikimedia asks for a contact in the User-Agent. Set CONTACT_EMAIL in Vercel's settings.
+const UA = 'RabbitHole/2.0 (editorial discovery prototype' + (process.env.CONTACT_EMAIL ? '; ' + process.env.CONTACT_EMAIL : '') + ')';
 
 const SKIP_SECTIONS = /^(see also|references|external links|further reading|notes|sources|bibliography|citations|footnotes|gallery|footnotes and references)$/i;
 const BAD_IMAGE_TITLE = /logo|flag|\bmap\b|icon|diagram|coat of arms|signature|screenshot|\bscan\b|\bpage \d|cover|stamp|chart|graph|\.svg|\.gif|\.tif/i;
@@ -47,7 +48,10 @@ async function api(base, params) {
 
 const stripHtml = s =>
   String(s || '')
+    // Commons hides machine-readable Wikidata codes in invisible spans; drop them.
+    .replace(/<(span|div)[^>]*display:\s*none[^>]*>[\s\S]*?<\/\1>/gi, '')
     .replace(/<[^>]*>/g, '')
+    .replace(/(label|title|desc) QS:[^,\s]+(,"[^"]*")?/g, '')
     .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
     .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ').trim();
@@ -221,11 +225,25 @@ function decodeCursor(c) {
   } catch { return { p: 0, t: 0, q: 0, o: 0, l: 0 }; }
 }
 
+// Every source is optional: if one is down or refuses us (Wikimedia answers
+// "429 too many requests" to busy cloud servers), the page is built from the
+// others instead of failing as a whole. Failures are logged and counted.
+async function soft(label, work, fallback, failed) {
+  try { return await work(); } catch (e) {
+    console.warn('feed: ' + label + ' failed: ' + e.message);
+    failed.push(label);
+    return fallback;
+  }
+}
+
 async function buildPage(input, cursorText) {
   const cur = cursorText ? decodeCursor(cursorText) : { p: 0, t: 0, q: 0, o: 0, l: 0 };
-  const title = await remember('title:' + input.toLowerCase(), 60 * 60 * 1000, () => resolveTitle(input));
-  const seed = seedFor(input) || seedFor(title);
-  const article = await getArticle(title);
+  const failed = [];
+  const seed0 = seedFor(input);
+  const title = await soft('title', () => remember('title:' + input.toLowerCase(), 60 * 60 * 1000, () => resolveTitle(input)), seed0?.wiki || input, failed);
+  const seed = seed0 || seedFor(title);
+  const article = await soft('article', () => getArticle(title),
+    { title, description: '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')), text: [], quotes: [], facts: [], plain: '' }, failed);
 
   // Text: quotes and facts are woven in between paragraphs.
   const textish = [];
@@ -243,7 +261,8 @@ async function buildPage(input, cursorText) {
   const images = [];
   let guard = 0;
   while (images.length < PAGE_IMAGES && guard++ < queries.length * 2) {
-    const res = await getImages(queries[q % queries.length], o);
+    const res = await soft('images', () => getImages(queries[q % queries.length], o), { items: [], next: null }, failed);
+    if (failed.includes('images')) break; // Commons refused: don't hammer it, try again on the next visit
     const seen = new Set(images.map(i => i.url));
     images.push(...res.items.filter(i => !seen.has(i.url)).slice(0, PAGE_IMAGES - images.length));
     if (res.next == null || !res.items.length) { q++; o = 0; } else { o = res.next; }
@@ -251,13 +270,13 @@ async function buildPage(input, cursorText) {
   }
 
   // Related topics: four new rabbit holes per page.
-  const links = await getLinks(title, article.plain);
+  const links = article.plain ? await soft('links', () => getLinks(title, article.plain), [], failed) : [];
   const extras = [];
   if (links.length) {
     const start = (cur.l * PAGE_LINKS) % links.length;
     const picks = [];
     for (let i = 0; i < Math.min(PAGE_LINKS, links.length); i++) picks.push(links[(start + i) % links.length]);
-    extras.push({ kind: 'links', heading: 'Fall further', links: await describe(picks) });
+    extras.push({ kind: 'links', heading: 'Fall further', links: await soft('describe', () => describe(picks), picks.map(t => ({ title: t, blurb: '', thumb: null })), failed) });
   }
   if (cur.p === 0 && seed?.media?.length) {
     extras.push({ kind: 'media', heading: 'Listen and watch', links: seed.media.map(m => ({ label: m.label, url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m.q) })) });
@@ -267,9 +286,13 @@ async function buildPage(input, cursorText) {
   const more = images.length > 0 || cur.t + PAGE_TEXT < pool.length || links.length > 0;
   const next = more && cur.p < 400 ? encodeCursor({ p: cur.p + 1, t: cur.t + PAGE_TEXT, q, o, l: cur.l + 1 }) : null;
 
+  if (failed.length && !images.length && !textish.length) { // only hand-set cards left: say so instead of ending the feed
+    throw Object.assign(Error('Sources are busy (' + [...new Set(failed)].join(', ') + '). Try again in a minute.'), { status: 503 });
+  }
   return {
     topic: { title, display: seed?.display || title, description: article.description, url: article.url },
-    items, next
+    items, next,
+    partial: failed.length > 0 // some sources failed: cache briefly so the full page arrives soon
   };
 }
 
@@ -284,11 +307,12 @@ module.exports = async (req, res) => {
   const cursor = typeof req.query.cursor === 'string' && req.query.cursor.length < 400 ? req.query.cursor : '';
   try {
     const page = await buildPage(topic.trim(), cursor);
-    res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800');
+    res.setHeader('Cache-Control', page.partial ? 's-maxage=300' : 's-maxage=86400, stale-while-revalidate=604800');
     return res.status(200).json(page);
   } catch (e) {
     console.error('feed:', e.message);
+    res.setHeader('Cache-Control', 'no-store');
     return res.status(e.status || 502).json({ error: e.message });
   }
 };
-module.exports._test = { buildPage, getArticle, stripHtml };
+module.exports._test = { buildPage, getArticle, getImages, getLinks, stripHtml };
