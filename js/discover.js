@@ -94,6 +94,9 @@
 
   // ---------- planning a page of Discover ----------
   const plan = { near: null, cursors: new Map(), editorial: null };
+  // Finds the founder featured on aesthetic pages (Studio, or ★ Feature on a page).
+  let editorialP = null;
+  const editorial = () => (editorialP ||= fetch('/api/rh?action=editorial').then(r => r.ok ? r.json() : { items: [] }).then(j => j.items || []).catch(() => []));
   async function lanes(mode) {
     const names = await APP().getDirectory();
     const hiddenSet = new Set(hidden().map(m => m.aesthetic));
@@ -113,7 +116,13 @@
       interests: personal ? { list: [...fol, ...mine.map(x => x[0])].filter(ok), why: t => fol.includes(t) ? 'you follow it' : 'you like ' + INTERESTS[interestTitles.get(t)].toLowerCase() } : null,
       adjacent: personal ? { list: (plan.near || []).map(n => n.title).filter(ok), why: t => 'near ' + ((plan.near || []).find(n => n.title === t)?.via || 'what you follow') } : null,
       new: { list: names.filter(n => ok(n) && !seen.has(n) && !fol.includes(n)), why: () => 'something new to you' },
-      editorial: null,   // no editorial discoveries exist yet; this share goes to the other lanes
+      // Featured finds, grouped by the aesthetic they were featured on. Empty until something is featured.
+      editorial: mode === 'foryou' ? await (async () => {
+        const left = (await editorial()).filter(d => !plan.usedEditorial?.has(d.id));
+        const byTitle = new Map();
+        for (const d of left) { const t = names.find(n => slug(n) === d.aesthetic) || d.aesthetic.replace(/-/g, ' '); if (ok(t) || fol.includes(t)) byTitle.set(t, d.aesthetic); }
+        return byTitle.size ? { list: [...byTitle.keys()], why: () => 'featured by Rabbit Hole', slugOf: t => byTitle.get(t) } : null;
+      })() : null,
       unexpected: { list: (personal && M.interests.length ? elsewhere : names).filter(ok), why: () => 'a surprise' }
     };
   }
@@ -136,6 +145,13 @@
   }
   // A few good items from one aesthetic: pictures first, then a song, video or fact.
   async function itemsFor(pick) {
+    if (pick.lane === 'editorial') {
+      plan.usedEditorial ||= new Set();
+      const s = slug(pick.title);
+      const take = (await editorial()).filter(d => d.aesthetic === s && !plan.usedEditorial.has(d.id)).slice(0, 2);
+      take.forEach(d => plan.usedEditorial.add(d.id));
+      return take.map(d => ({ ...window.RH_LIBRARY.asCard(d), id: 'de-' + d.id, _from: { title: pick.title, why: pick.why } }));
+    }
     const cur = plan.cursors.get(pick.title) || null;
     const page = await APP().liveFeed(pick.title, cur);
     plan.cursors.set(pick.title, page.next || false);

@@ -41,3 +41,12 @@ code { font-family: ui-monospace, monospace; font-size: .9em; }
 .pill.bad { background: #fbe3df; color: var(--bad); }
 .box { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px; max-width: 460px; }
 .w5 { width: 5em; } .w6 { width: 6em; } .w7 { width: 7em; } .w8 { width: 8em; }
+
+/* Pages editor */
+form.stack { display: grid; gap: .9rem; max-width: 52rem; }
+form.stack label, form.stack fieldset { display: grid; gap: .3rem; }
+form.stack textarea { width: 100%; font: inherit; }
+.facts-edit { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.facts-edit li { display: grid; grid-template-columns: 1fr; gap: .3rem; padding: .6rem; border: 1px solid #0002; border-radius: 8px; }
+img.thumb { width: 56px; height: 56px; object-fit: cover; vertical-align: middle; border-radius: 4px; }
+.hidden-media { list-style: none; padding: 0; display: grid; gap: .5rem; }

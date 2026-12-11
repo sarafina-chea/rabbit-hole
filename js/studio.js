@@ -62,12 +62,12 @@
     });
   }
 
-  const VIEWS = { overview, switches, invites, members, discoveries, aesthetics, log };
+  const VIEWS = { overview, switches, invites, members, discoveries, pages, aesthetics, log };
   function route() {
-    const k = location.hash.slice(1) || 'overview';
+    const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
     document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (VIEWS[k] ? k : 'overview')));
-    view().catch(e => show(`<h1>Something went wrong</h1><p class="say error">${esc(e.message || e)}</p>`));
+    (k === 'pages' && arg ? pageEditor(decodeURIComponent(arg)) : view()).catch(e => show(`<h1>Something went wrong</h1><p class="say error">${esc(e.message || e)}</p>`));
   }
   const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 
@@ -211,6 +211,111 @@
       const tr = b.closest('tr');
       const { error } = await sb.from('discoveries').update({ status: tr.querySelector('[name=status]').value }).eq('id', tr.dataset.id);
       say($('#dsay'), error ? error.message : 'Saved.', !error);
+    });
+  }
+
+  // ---------- Pages: the founder's corrections for one aesthetic page (migration 0006) ----------
+  const slugify = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  let dirNames = null;
+  const directoryNames = async () => (dirNames ||= await fetch('/api/directory').then(r => r.ok ? r.json() : {}).then(d => d.names || []).catch(() => []));
+  const KIND = { documented: 'Documented (needs a source)', interpretation: 'Interpretation (opinion or modern reading)' };
+  const REL = { historical_origin: 'Historical origin', cultural_context: 'Cultural context', influence: 'Influence', modern_interpretation: 'Modern take', personal_expression: 'Personal expression', adjacent_reference: 'Nearby reference' };
+
+  async function pages() {
+    const rows = await sb.from('aesthetic_pages').select('aesthetic, title, facts, related, hidden_media, intro, updated_at').order('updated_at', { ascending: false });
+    if (rows.error) return show(`<h1>Pages</h1><p class="say error">The pages table isn’t there yet. Run <code>supabase/migrations/0006_aesthetic_pages.sql</code> in the Supabase SQL Editor (see docs/SETUP-ACCOUNTS.md, step 12), then reload.</p><p class="muted">(${esc(rows.error.message)})</p>`);
+    const feat = await sb.from('discovery_aesthetics').select('aesthetic').eq('featured', true);
+    const counts = {}; for (const f of feat.data || []) counts[f.aesthetic] = (counts[f.aesthetic] || 0) + 1;
+    show(`<h1>Pages</h1><p class="muted">Correct and enrich any aesthetic page: its introduction and decade, facts marked <b>documented</b> (with a source) or <b>interpretation</b>, related aesthetics, hidden pictures and featured finds. Changes show on the site within about 2 minutes. You can also press <b>★ Feature</b> or <b>Hide here</b> on any card while browsing a page.</p>
+      <form class="row" id="fp" role="search"><label>Aesthetic<input name="t" list="plist" required autocomplete="off" placeholder="e.g. Cottagecore"></label><datalist id="plist"></datalist><button type="submit">Open</button></form>
+      <h2>Edited pages (${rows.data.length})</h2>
+      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Facts</th><th>Related</th><th>Hidden pictures</th><th>Featured</th><th>Last change</th></tr></thead><tbody>
+      ${rows.data.map(r => `<tr><td><a href="#pages/${esc(r.aesthetic)}">${esc(r.title)}</a></td><td>${r.facts.length}${r.intro ? ' + intro' : ''}</td><td>${r.related.length}</td><td>${r.hidden_media.length}</td><td>${counts[r.aesthetic] || 0}</td><td>${when(r.updated_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">None yet.</td></tr>'}
+      </tbody></table></div>`);
+    directoryNames().then(n => { if ($('#plist')) $('#plist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+    $('#fp').onsubmit = async e => {
+      e.preventDefault();
+      const v = e.target.t.value.trim(), names = await directoryNames();
+      const exact = names.find(n => n.toLowerCase() === v.toLowerCase()) || v;
+      location.hash = '#pages/' + slugify(exact);
+    };
+  }
+
+  async function pageEditor(slug) {
+    if (!/^[a-z0-9-]{1,120}$/.test(slug)) return pages();
+    const names = await directoryNames();
+    const [pg, links] = await Promise.all([
+      sb.from('aesthetic_pages').select('*').eq('aesthetic', slug).maybeSingle(),
+      sb.from('discovery_aesthetics').select('discovery_id, relationship, featured, hidden, discoveries(id, title, kind, media_url, source_name, status)').eq('aesthetic', slug).order('featured', { ascending: false }).limit(200)
+    ]);
+    if (pg.error) return show(`<h1>Pages</h1><p class="say error">${esc(pg.error.message)}</p><p>Has migration 0006 been run?</p>`);
+    const p = pg.data || { title: names.find(n => slugify(n) === slug) || slug.replace(/-/g, ' '), intro: '', intro_kind: null, intro_source: '', decade: '', facts: [], related: [], hidden_media: [] };
+    const factRow = (f = {}) => `<li class="fact"><textarea name="ftext" maxlength="600" rows="2" aria-label="Fact">${esc(f.text || '')}</textarea>
+      <select name="fkind" aria-label="Kind of fact">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === (f.kind || 'documented') ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <input name="fsrc" type="url" maxlength="500" placeholder="https://… source" value="${esc(f.source || '')}" aria-label="Source"><button type="button" class="quiet fdel">Remove</button></li>`;
+    const finds = (links.data || []).filter(l => l.discoveries);
+    show(`<p><a href="#pages">← All pages</a> · <a href="/#t-${esc(slug)}" target="_blank" rel="noopener">Open the page ↗</a></p>
+      <h1>${esc(p.title)}</h1>
+      <p class="say" id="psay" role="status" aria-live="polite"></p>
+      <form id="fpage" class="stack">
+        <label>Name shown on the page<input name="title" required maxlength="200" value="${esc(p.title)}"></label>
+        <fieldset><legend>Introduction (replaces the wiki’s first line; leave empty to keep it)</legend>
+          <textarea name="intro" maxlength="2000" rows="3">${esc(p.intro || '')}</textarea>
+          <label>This is<select name="intro_kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === (p.intro_kind || 'interpretation') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label>Source<input name="intro_source" type="url" maxlength="500" placeholder="https://…" value="${esc(p.intro_source || '')}"></label></fieldset>
+        <label>Decade or period (replaces the wiki’s)<input name="decade" maxlength="80" value="${esc(p.decade || '')}" placeholder="e.g. 1970s–1980s"></label>
+        <fieldset><legend>Facts (shown as “Notes from Rabbit Hole” near the top)</legend><ul class="facts-edit" id="facts">${p.facts.map(factRow).join('')}</ul>
+          <button type="button" class="quiet" id="fadd">Add a fact</button></fieldset>
+        <label>Related aesthetics (one per line, exact names; shown as a row of links)<textarea name="related" rows="4">${esc(p.related.join('\n'))}</textarea></label>
+        <p><button type="submit">Save page</button> ${pg.data ? '<button type="button" class="quiet" id="preset">Reset to the wiki version</button>' : ''}</p>
+      </form>
+      <h2>Saved finds on this page (${finds.length})</h2>
+      <p class="muted">Featured finds open the page and appear in Discover. Hidden ones disappear from this page only.</p>
+      <div class="scroll"><table><thead><tr><th>Find</th><th>How it relates</th><th></th></tr></thead><tbody>
+      ${finds.map(l => `<tr data-id="${esc(l.discovery_id)}"><td>${l.discoveries.media_url ? `<img class="thumb" src="${esc(l.discoveries.media_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"> ` : ''}<a href="/#d-${esc(l.discovery_id)}" target="_blank" rel="noopener">${esc(l.discoveries.title)}</a><br><span class="muted">${esc(l.discoveries.kind.replace(/_/g, ' '))} · ${esc(l.discoveries.source_name || '')}${l.discoveries.status !== 'published' ? ' · <b>taken down</b>' : ''}</span></td>
+        <td>${esc(REL[l.relationship] || l.relationship)}</td>
+        <td><button type="button" class="quiet tog" data-f="featured" data-v="${!l.featured}">${l.featured ? 'Unfeature' : '★ Feature'}</button> <button type="button" class="quiet tog" data-f="hidden" data-v="${!l.hidden}">${l.hidden ? 'Show again' : 'Hide here'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing saved from this aesthetic yet.</td></tr>'}
+      </tbody></table></div>
+      <h2>Hidden pictures (${p.hidden_media.length})</h2>
+      <ul class="hidden-media">${p.hidden_media.map(u => `<li><img class="thumb" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"> <code>${esc(u.slice(0, 90))}</code> <button type="button" class="quiet unhide" data-u="${esc(u)}">Show again</button></li>`).join('') || '<li class="muted">None. Press “Hide here” on a picture while browsing the page.</li>'}</ul>`);
+
+    const f = $('#fpage');
+    $('#fadd').onclick = () => $('#facts').insertAdjacentHTML('beforeend', factRow());
+    $('#facts').onclick = e => { if (e.target.closest('.fdel')) e.target.closest('li').remove(); };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const facts = [...f.querySelectorAll('li.fact')].map(li => ({ text: li.querySelector('[name=ftext]').value.trim(), kind: li.querySelector('[name=fkind]').value, source: li.querySelector('[name=fsrc]').value.trim() || undefined })).filter(x => x.text);
+      const bad = facts.find(x => x.kind === 'documented' && !x.source) || facts.find(x => x.source && !/^https:\/\//.test(x.source));
+      if (bad) return say($('#psay'), `“${bad.text.slice(0, 50)}…” needs a source starting with https:// (or mark it as an interpretation).`, false);
+      const intro = f.intro.value.trim();
+      if (intro && f.intro_kind.value === 'documented' && !/^https:\/\//.test(f.intro_source.value.trim())) return say($('#psay'), 'A documented introduction needs a source starting with https://.', false);
+      const related = [...new Set(f.related.value.split('\n').map(t => t.trim()).filter(Boolean))].map(t => names.find(n => n.toLowerCase() === t.toLowerCase()) || t);
+      const unknown = related.filter(t => names.length && !names.includes(t));
+      const row = { aesthetic: slug, title: f.title.value.trim(), intro: intro || null, intro_kind: intro ? f.intro_kind.value : null, intro_source: intro && f.intro_source.value.trim() ? f.intro_source.value.trim() : null,
+        decade: f.decade.value.trim() || null, facts, related: related.slice(0, 24), hidden_media: p.hidden_media };
+      const { error } = await sb.from('aesthetic_pages').upsert(row, { onConflict: 'aesthetic' });
+      if (error) return say($('#psay'), error.message, false);
+      await pageEditor(slug);
+      say($('#psay'), 'Saved. The page updates within about 2 minutes.' + (unknown.length ? ` Note: ${unknown.join(', ')} ${unknown.length > 1 ? 'aren’t' : 'isn’t'} in the aesthetics list, so ${unknown.length > 1 ? 'those links open' : 'that link opens'} a search-style page.` : ''), true);
+    };
+    $('#preset')?.addEventListener('click', async () => {
+      if (!confirm('Remove all your changes to this page (intro, facts, related, hidden pictures)? Featured finds stay featured.')) return;
+      const { error } = await sb.from('aesthetic_pages').delete().eq('aesthetic', slug);
+      if (error) return say($('#psay'), error.message, false);
+      await pageEditor(slug); say($('#psay'), 'Back to the wiki version.', true);
+    });
+    main.querySelectorAll('.tog').forEach(b => b.onclick = async () => {
+      const id = b.closest('tr').dataset.id;
+      const v = b.dataset.v === 'true', patch = { [b.dataset.f]: v };
+      if (b.dataset.f === 'hidden' && v) patch.featured = false;
+      const { error } = await sb.from('discovery_aesthetics').update(patch).eq('discovery_id', id).eq('aesthetic', slug);
+      if (error) return say($('#psay'), error.message, false);
+      await pageEditor(slug); say($('#psay'), 'Saved.', true);
+    });
+    main.querySelectorAll('.unhide').forEach(b => b.onclick = async () => {
+      const { error } = await sb.from('aesthetic_pages').update({ hidden_media: p.hidden_media.filter(u => u !== b.dataset.u) }).eq('aesthetic', slug);
+      if (error) return say($('#psay'), error.message, false);
+      await pageEditor(slug); say($('#psay'), 'That picture will show again.', true);
     });
   }
 

@@ -130,6 +130,16 @@ A decision reaches the whole site within about 15 minutes.
 
 **Undo:** `supabase/rollback/0005_aesthetic_rules.sql`. That deletes your Studio decisions only; the automatic filter keeps working.
 
+## 12. Turn on page editing (2 minutes)
+
+Same as step 9, with `supabase/migrations/0006_aesthetic_pages.sql`: a **new, empty** SQL tab, paste, **Run**, and look for **Success. No rows returned.**
+
+Then:
+- **Studio → Pages** lets you correct an aesthetic's introduction and decade, add facts (marked *documented*, with a source, or *interpretation*), and choose related aesthetics.
+- On any aesthetic page, while signed in as admin, each card has **★ Feature** and **Hide here** buttons. Featured finds open the page and fill Discover's editorial share.
+
+**Undo:** `supabase/rollback/0006_aesthetic_pages.sql`. That deletes your page corrections, hidden pictures and featured marks. Saved finds stay.
+
 ---
 
 ### Emergency switches (Studio, then Switches)

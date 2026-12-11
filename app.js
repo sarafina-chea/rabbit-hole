@@ -17,8 +17,8 @@
   const safeUrl = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && (!hosts || hosts.some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
   // Every outside address is checked against these lists. Add a host here when
   // adding a source, or its cards will silently disappear.
-  const IMG_HOSTS = ['static.wikia.nocookie.net', 'wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org'];
-  const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com', 'openverse.org', 'artic.edu', 'clevelandart.org', 'apple.com', 'aesthetics.fandom.com', 'spotify.com', 'themoviedb.org'];
+  const IMG_HOSTS = ['static.wikia.nocookie.net', 'wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org', 'metmuseum.org'];
+  const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com', 'openverse.org', 'artic.edu', 'clevelandart.org', 'apple.com', 'aesthetics.fandom.com', 'spotify.com', 'themoviedb.org', 'metmuseum.org'];
   const AUDIO_HOSTS = ['itunes.apple.com'];
 
   // ---------- state ----------
@@ -205,6 +205,9 @@
       case 'text':
         if (it.lead) el.classList.add('lead');
         html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${credit({ ...it, credit: it.credit || 'Wikipedia, CC BY-SA 4.0' })}</div>`; break;
+      case 'notes':   // the founder's facts for this aesthetic (js/pages.js)
+        html = `<div class="pad"><h3>${esc(it.heading || 'Notes from Rabbit Hole')}</h3><ul class="facts">${(it.facts || []).map(f =>
+          `<li><span class="fk ${f.kind === 'documented' ? 'doc' : 'int'}">${f.kind === 'documented' ? 'Documented' : 'Interpretation'}</span> ${esc(f.text)}${f.source && safeUrl(f.source) ? ` <a class="fsrc" href="${esc(safeUrl(f.source))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</li>`).join('')}</ul></div>`; break;
       case 'quote':
         html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? '· ' + ext(it.source, 'source') : ''}</cite></blockquote>`; break;
       case 'fact':
@@ -297,6 +300,7 @@
       case 'quote': return c >= 4 ? 2 : c <= 2 ? c : 1;
       case 'music': return el.classList.contains('cover') ? (c >= 5 && r < .12 ? 2 : 1) : (c <= 2 ? c : 1);
       case 'embed': case 'video': return wide;
+      case 'notes': return c <= 2 ? c : 2;
       case 'chips': return c <= 2 ? c : (it.chips || []).length > 12 && c >= 4 ? 2 : 1;
       case 'screen': return c <= 2 ? c : (it.items || []).some(s => s.poster) && c >= 4 ? 2 : 1;
       default: return c <= 2 ? c : 1;
@@ -354,6 +358,28 @@
     layout(els);
     els.forEach(el => { io.observe(el); sizeWatch.observe(el); });
   }
+  // Add cards to the open aesthetic page (js/pages.js): at the top (after the opening card) or the end.
+  function addToFeed(items, { top = false, token } = {}) {
+    const feed = $('#feed');
+    if (!feed || (token !== undefined && token !== S.token)) return [];
+    const els = [];
+    for (const it of items) {
+      if (S.nodes.some(n => n._id === it.id)) continue;
+      const el = renderItem(it); if (!el) continue;
+      el._id = it.id; els.push(el);
+    }
+    if (!els.length) return els;
+    if (top) {
+      const lead = S.nodes[0]?.classList.contains('lead') ? S.nodes[0] : null;
+      const ref = lead ? lead.nextSibling : feed.firstChild;
+      for (const el of els) feed.insertBefore(el, ref);
+      S.nodes.splice(lead ? 1 : 0, 0, ...els);
+    } else { for (const el of els) feed.appendChild(el); S.nodes.push(...els); }
+    layout(els); els.forEach(el => { io.observe(el); sizeWatch.observe(el); });
+    return els;
+  }
+  function removeFromFeed(el) { el.remove(); S.nodes = S.nodes.filter(n => n !== el); }
+
   // Draw a list of cards in any box (Library, collections, discovery pages) with the
   // same look and sizing as the feeds. Returns the card elements.
   function mountCards(box, items, opts = {}) {
@@ -372,7 +398,7 @@
     els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); sizeWatch.observe(el); });
     return els;
   }
-  window.RH_APP = { renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS };
+  window.RH_APP = { addToFeed, removeFromFeed, feedNodes: () => S.nodes, token: () => S.token, renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS };
 
   function relayoutAll() {
     if (!$('#feed') || !S.theme) return;
@@ -481,6 +507,7 @@
     window.RH_DISCOVER?.topicHeader(world.querySelector('header.hero'), t.display || t.title);
     setupGrid(theme);
     ingest(first, token);
+    window.RH_PAGES?.open(world, t, s, token);   // founder's notes, saved finds, filters (js/pages.js)
     watchSentinel(token);
     document.fonts?.ready.then(() => { if (token === S.token) layout(S.nodes); });
   }
@@ -493,6 +520,7 @@
     const fresh = [];
     for (const it of page.items) {
       if (known.has(it.id)) continue;
+      if (window.RH_PAGES && !window.RH_PAGES.allow(it)) continue;   // hidden by the founder
       const src = it.kind === 'image' ? String(it.image || it.full || it.url || '').replace(/\/\d+px-/, '/') : '';
       if (src && seen.has(src)) continue;
       const el = renderItem(it);
@@ -501,6 +529,7 @@
     }
     addNodes(fresh);
     S.cursor = page.next; S.page++;
+    window.RH_PAGES?.onPage(token);
     if (!page.next) { S.done = true; const s = $('#sentinel'); if (s) s.textContent = 'You reached the bottom of this hole. Pick a door above to go deeper.'; }
   }
 
