@@ -428,7 +428,7 @@
     els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); sizeWatch.observe(el); });
     return els;
   }
-  window.RH_APP = { addToFeed, removeFromFeed, feedNodes: () => S.nodes, token: () => S.token, renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS };
+  window.RH_APP = { addToFeed, removeFromFeed, feedNodes: () => S.nodes, token: () => S.token, renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS, walk: (s, i) => walk(s, i) };
 
   function relayoutAll() {
     if (!$('#feed') || !S.theme) return;
@@ -731,8 +731,16 @@
 
   function renderTrail() {
     const t = $('#trail'); if (!t) return;
-    if (!S.trail.length) { t.innerHTML = ''; return; }
+    if (!S.trail.length) { t.innerHTML = ''; window.RH_TRAILS?.onPath([]); return; }
     t.innerHTML = '<span class="sep">Path</span>' + S.trail.map((x, i) => (i === S.trail.length - 1 ? `<span class="here" aria-current="page">${esc(x.title)}</span>` : `<a href="#t-${x.slug}">${esc(x.title)}</a><span class="sep">›</span>`)).join('');
+    window.RH_TRAILS?.onPath(S.trail);   // Rabbit Trails (js/trails.js): history and "Save trail"
+  }
+  // Walk a saved trail: open step i with the steps before it already on the path.
+  function walk(steps, i) {
+    steps.forEach(x => S.titles.set(x.slug, x.title));
+    const target = '#t-' + steps[i].slug;
+    S.trail = steps.slice(0, i).map(x => ({ ...x })); S.viaLink = true;   // the next openTopic adds step i
+    if (location.hash === target) route(); else location.hash = target;
   }
 
   // ---------- routing ----------

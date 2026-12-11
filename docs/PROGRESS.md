@@ -24,7 +24,9 @@ pull request as the work it describes.
 | 6 (first part): Follow people, recognition, notifications | ✅ Built and tested locally (migration 0012). |
 | 6 (second part): Open Archives | ✅ Built and tested locally (migration 0013). |
 | 6 (optional) | Weekly email digest: needs a Brevo key in Vercel and a schedule. Waiting for the founder to decide. |
-| 7–8 | Not started: Rabbit Trails, For You, relationship map; then the beta |
+| 7 (first part): Rabbit Trails | ✅ Built and tested locally (migration 0014). |
+| 7 (still to do) | Aesthetic DNA, typed relationships and the map; editorial sections |
+| 8 | Not started: the beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -40,6 +42,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (Rabbit Trails):** after the Trails pull request is merged (after Open Archives), run `supabase/migrations/0014_rabbit_trails.sql` (SETUP step 20).
 
 **Status 2026-12-11 (Open Archives):** after the Open Archives pull request is merged, run `supabase/migrations/0013_open_archives.sql` (SETUP step 19). Then post a first request in Studio → Open Archives. Decide whether you want a weekly email digest (it needs a Brevo key in Vercel).
 
@@ -64,6 +68,11 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Phase 7, Rabbit Trails.**
+  - **What counts as a trail:** following links inside a rabbit hole extends the path, as before. Opening an aesthetic any other way (search, the lobby) starts a new one. A single aesthetic isn't a trail.
+  - **History is private:** it's on by default and members can switch it off. With it off, the database refuses to store paths, even if a browser tries. It can be cleared and is never shown on profiles. The newest 100 paths are kept, so it can't grow without limit.
+  - **Sharing is by choice:** saved trails are private until shared. A shared trail opens for anyone with its link. It names its maker only if their profile is public, and it's listed on the profile only then.
+  - **Not included:** reporting a shared trail. A trail is only aesthetic names, plus a title and note written by its maker. If shared trails are misused, a report button can be added the same way as for posts.
 - 2026-12-11: **Phase 6, Open Archives.**
   - **Only real gaps:** Studio suggests aesthetics that members follow and that have few published discoveries. There are no countdowns, "X people are looking" figures or made-up urgency. "Most wanted" is the only priority label shown publicly.
   - **Recommendations are private and simple:** a request shows first for a member when it matches an interest they chose or an aesthetic they follow, and the page says which. Nothing shows if personalising is off. Only up to three appear on Discover, and only when something matches.
@@ -166,6 +175,14 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0014 (Rabbit Trails):** applied, undone and reapplied locally. New `trails.test.js`: 29/29 pass. It covers:
+  - **History:** paths build as you follow links. History stays private, can be switched off (the database refuses new paths while it's off) and cleared.
+  - **Trails:** saving with a suggested name, renaming, sharing, walking (later steps keep the path before them), deleting, the profile listing, private profiles not named, and the data export.
+  - **Bug fixed during testing:** opening a later step of a trail lost the earlier steps and showed an error.
+  - **Other suites still pass:** pages 32/32, Discover 39/39, Library 59/59, reactions 22/22, phase6 40/40, accounts 69/69.
+  - **Accessibility:** axe finds no problems on Your trails, a shared trail, the save dialog or a profile with trails.
+  - **Not tested:** the live site.
 
 - **2026-12-11, migration 0013 (Open Archives):** applied, undone and reapplied locally. New `archives.test.js`: 39/39 pass. It covers:
   - **Studio:** suggesting gaps, posting, priorities, closing, reopening and deleting requests, and the overview counts.

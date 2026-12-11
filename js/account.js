@@ -277,6 +277,7 @@
       <section class="panel" aria-labelledby="h-data"><h2 id="h-data">Your data</h2>
         <p>Download everything Rabbit Hole stores about you as a file.</p>
         <p><button class="btn quiet" type="button" id="export">Download my data</button></p>
+        <p>Your path history (the trails you take between aesthetics) is private. You can switch it off or clear it on <a href="#trails">Your trails</a>.</p>
         <form class="aform danger" id="fdel" novalidate>
           <h3>Delete account</h3>
           <p>This removes your account, profile and private data for good. It can’t be undone.</p>
@@ -426,7 +427,7 @@
 
   async function exportData(sb) {
     const user = A.session.user;
-    const [p, r, f, sv, cs, mk, rx, sub, sg, mf, nt, rc] = await Promise.all([
+    const [p, r, f, sv, cs, mk, rx, sub, sg, mf, nt, rc, tr, th] = await Promise.all([
       sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       sb.from('user_roles').select('role, restricted, suspended, updated_at').eq('user_id', user.id).maybeSingle(),
       sb.auth.mfa.listFactors(),
@@ -438,7 +439,9 @@
       sb.from('page_suggestions').select('*').eq('user_id', user.id).limit(5000),
       sb.from('member_follows').select('followee, created_at').eq('follower', user.id),
       sb.from('notifications').select('kind, title, body, link, created_at, read_at').eq('user_id', user.id),
-      sb.from('recognitions').select('kind, aesthetic, aesthetic_title, reason, created_at').eq('user_id', user.id)
+      sb.from('recognitions').select('kind, aesthetic, aesthetic_title, reason, created_at').eq('user_id', user.id),
+      sb.from('trails').select('title, note, steps, is_public, created_at, updated_at').eq('owner', user.id),
+      sb.from('trail_history').select('steps, started_at, updated_at').eq('user_id', user.id)
     ]);
     const out = {
       exported_at: new Date().toISOString(),
@@ -448,6 +451,7 @@
       followed_and_hidden_aesthetics: mk.data || [],
       appreciated_and_new_to_me: rx.data || [], contributions: sub.data || [], suggested_edits: sg.data || [],
       people_you_follow: mf.data || [], notifications: nt.data || [], recognition: rc.data || [],
+      trails: tr.data || [], path_history: th.data || [],
       two_step_sign_in: (f.data?.all || []).map(x => ({ type: x.factor_type, status: x.status, created_at: x.created_at }))
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
@@ -499,6 +503,8 @@
     if (contrib?.length && window.RH_LIBRARY && window.RH_APP) { $('#pcontribs').hidden = false; window.RH_APP.mountCards($('#pcontrib'), contrib.map(window.RH_LIBRARY.asCard)); }
     // Recognition and the Follow button (js/people.js, migration 0012).
     await window.RH_PEOPLE?.profile(p, box, sb, mine);
+    // Shared Rabbit Trails (js/trails.js, migration 0014).
+    await window.RH_TRAILS?.profile(p, box, sb);
   }
 
   // ---------- routing (called by app.js) ----------
