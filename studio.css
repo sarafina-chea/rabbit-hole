@@ -79,3 +79,6 @@ article.sub textarea { width: 100%; font: inherit; }
 .oareq { margin: 0 0 14px; }
 .oareq h3 { margin: 0 0 4px; }
 .oareq h4 { margin: 10px 0 4px; }
+.clist-admin { padding-left: 1.2em; } .clist-admin li { margin: 0 0 10px; }
+.facts-edit li.dna { display: grid; grid-template-columns: 11rem 1fr 11rem 1fr auto; gap: 6px; align-items: center; }
+@media (max-width: 800px) { .facts-edit li.dna { grid-template-columns: 1fr; } }

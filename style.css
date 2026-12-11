@@ -801,3 +801,29 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .tdlg::backdrop { background: rgb(36 33 41 / .45); }
 .tdlg h2 { margin-top: 0; }
 .ptrails { margin-top: var(--s5); }
+
+/* Aesthetic DNA and connections (js/connections.js, migration 0015) */
+.hero .pmap, .hero .pconnect { display: inline-block; margin: .6rem 1.2rem 0 0; font-size: .85rem; }
+.dna { margin: 0; display: grid; gap: .35rem; }
+.dna dt { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-top: .5rem; opacity: .8; }
+.dna dd { margin: 0; line-height: 1.45; }
+.fk.ed { opacity: .7; border-style: dotted; }
+.cmap { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s2); margin: var(--s3) 0 var(--s5); }
+.cmap svg { display: block; width: 100%; height: auto; max-height: 72vh; }
+.cmap .cedge { stroke: var(--control-line); stroke-width: 1; }
+.cmap .cedge.near { stroke: var(--deep-periwinkle); stroke-width: 2; }
+.cmap .cedge.k-influence { stroke-dasharray: 6 4; }
+.cmap .cnode circle { fill: var(--periwinkle); stroke: var(--ink); stroke-width: 1.5; }
+.cmap .cnode.main circle { fill: var(--custard); stroke-width: 2; }
+.cmap .cnode.outer circle { fill: var(--pale-periwinkle); }
+.cmap .cnode text { font: 600 13px/1 "Bricolage Grotesque", system-ui, sans-serif; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.cmap .cnode.main text { font-size: 16px; font-weight: 700; }
+.cmap .cnode.outer text { font-size: 11px; fill: var(--muted-ink); }
+.cmap .cnode:hover circle, .cmap .cnode:focus circle { stroke: var(--deep-red); stroke-width: 3; }
+.cmap .cnode:focus { outline: none; }
+.cmap .cnode:focus text { text-decoration: underline; }
+.clist { list-style: none; margin: 0 0 var(--s5); padding: 0; display: grid; gap: var(--s3); }
+.clist li { border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface); padding: var(--s3) var(--s4); }
+.clist p { margin: 0 0 var(--s1); }
+.cmap svg { margin: 0 auto; }
+.cmap .clabel { font: 500 11px/1 "Bricolage Grotesque", system-ui, sans-serif; fill: var(--muted-ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }

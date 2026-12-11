@@ -252,3 +252,14 @@ What it adds:
 
 **Undo:** `supabase/rollback/0014_rabbit_trails.sql`. It deletes every saved trail and all path history.
 
+## 21. Turn on Aesthetic DNA, connections and the map (1 minute)
+
+Run `supabase/migrations/0015_dna_and_connections.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **Aesthetic DNA:** in **Studio → Pages**, open an aesthetic and use **Add to the DNA**. Each entry is one part of what the aesthetic is made of (colour palette, typography, motifs, materials, textures, silhouettes, architecture, periods, artists, designers, influences, music). Mark each one **Documented** (needs a source), **Interpretation** or **Editorial suggestion**. The page shows it as an "Aesthetic DNA" card near the top. Page history keeps earlier versions, as for facts.
+- **Connections:** typed links between two aesthetics, each with a short explanation (for example Victorian → Cottagecore, influence). Add them in **Studio → Connections**. Members can suggest them with **Suggest a connection** on any aesthetic page. Suggestions wait in Studio → Connections, where you accept them or decline with a message, and the member gets a notification either way. Published connections show on both aesthetics' pages.
+- **The map:** **See the map** on any aesthetic page shows it in the middle, its connections around it and theirs one step further out. Each line is labelled with how they're connected. A plain list sits underneath for anyone who can't use the drawing.
+
+**Undo:** `supabase/rollback/0015_dna_and_connections.sql`. It deletes every connection and suggestion, and every page's DNA. The rest of each page is kept.
+
