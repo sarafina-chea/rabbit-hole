@@ -81,6 +81,7 @@ const base = { relationship: 'personal_expression', declaration: true };
   await A.fill('#aes', 'cottagecore'); await A.click('#aesadd');
   await A.click('#cf button[type=submit]'); await wait(600);
   check('the form asks for the confirmation tick first', /tick the box/.test(await A.locator('#cf .say').textContent()));
+  await A.check('#cf [name=rights_basis][value=own_work]'); await A.selectOption('#cf [name=own_license]', 'CC BY 4.0');
   await A.check('#cf [name=declaration]');
   await A.screenshot({ path: SHOTS + '/contribute-form.png', fullPage: true });
   await A.click('#cf button[type=submit]'); await A.waitForSelector('text=Sent for review', { timeout: 15000 });
@@ -102,6 +103,12 @@ const base = { relationship: 'personal_expression', declaration: true };
   check('the same picture twice is refused', same.http === 400 && /already sent/.test(same.error), same.error);
   const fake = await call(A, 'submit', { ...base, kind: 'upload', title: 'Not a picture', rights_basis: 'own_work', license: 'CC0 1.0', aesthetics: ['Cottagecore'], file: { data: Buffer.from('<svg onload=alert(1)>').toString('base64'), type: 'image/png' } });
   check('a file that isn’t really a picture is refused (whatever it claims)', fake.http === 400 && /isn’t a JPEG, PNG or WebP/.test(fake.error), fake.error);
+  // A picture someone found (here on Pinterest), with no license and no creator named: accepted for review.
+  // Sent with two-step sign-in required: the admin role can still post (only reviewing needs it).
+  sql("update public.site_settings set value='true' where key='admin_requires_mfa'");
+  const found = await call(A, 'submit', { ...base, kind: 'upload', title: 'MCM living room', rights_basis: 'found', url: 'https://www.pinterest.com/pin/123456789/', aesthetics: ['Cottagecore'], file: { data: pics.png, type: 'image/png' } });
+  sql("update public.site_settings set value='false' where key='admin_requires_mfa'");
+  check('a found picture needs no license or creator, and the admin can post without two-step sign-in', found.http === 200 && found.status === 'pending', JSON.stringify(found.problems || found.error));
   const short = await call(A, 'submit', { ...base, kind: 'link', title: 'Short', url: 'https://bit.ly/abc', aesthetics: ['Vaporwave'] });
   check('shortened links are refused', short.http === 400 && /shortened/.test(short.error));
   const local = await call(A, 'submit', { ...base, kind: 'link', title: 'Local', url: 'https://localhost/admin', aesthetics: ['Vaporwave'] });
@@ -152,7 +159,7 @@ const base = { relationship: 'personal_expression', declaration: true };
   // 6. Studio → Review.
   await go(A, '/studio.html#review'); await A.waitForSelector('article.sub', { timeout: 15000 });
   const cards = await A.locator('article.sub').count();
-  check('the queue lists what’s waiting', cards === 5, cards);
+  check('the queue lists what’s waiting', cards === 6, cards);
   await A.waitForSelector(`article.sub[data-id="${up[0]}"] .subpic img`, { timeout: 10000 });
   check('pending pictures show through a short-lived private link', /\/object\/sign\//.test(await A.locator(`article.sub[data-id="${up[0]}"] .subpic img`).getAttribute('src')));
   check('the reviewer sees the automatic check’s notes', /look at it before publishing/.test(await A.locator(`article.sub[data-id="${up[0]}"] .flags`).textContent()));
@@ -163,6 +170,9 @@ const base = { relationship: 'personal_expression', declaration: true };
   const pub = sql(`select s.status||'|'||d.origin||'|'||d.rights_status||'|'||d.kind||'|'||(d.discovered_by='${adminId}')||'|'||(d.data->>'by')||'|'||d.license from public.submissions s join public.discoveries d on d.id=s.discovery_id where s.id='${up[0]}'`).split('|');
   check('publishing creates a credited community discovery with its license', pub.join('|') === 'published|community|open_license|original_work|true|founder_c|CC BY 4.0', pub.join('|'));
   check('the picture moved to the public bucket and left the private one', fs.existsSync(path.join(STORE, 'contrib-public', upPath)) && !fs.existsSync(path.join(STORE, 'contrib-pending', upPath)));
+  const fid = sql("select id from public.submissions where title='MCM living room'");
+  const fpub = await call(A, 'review', { id: fid, decision: 'publish' });
+  check('a published found picture is marked rights unknown and credits its source', fpub.http === 200 && sql(`select d.rights_status||'|'||coalesce(d.license,'')||'|'||(d.data->>'source') from public.submissions s join public.discoveries d on d.id=s.discovery_id where s.id='${fid}'`) === 'unknown||https://www.pinterest.com/pin/123456789/');
   check('the internal note was saved', sql(`select note from public.submission_notes where submission_id='${up[0]}'`) === 'Nice test photo.');
   // Ask for changes on the member's link; not accept the knowledge (message required).
   await A.locator(`article.sub[data-id="${link[0]}"] button[data-d=changes]`).click(); await wait(800);
@@ -201,7 +211,7 @@ const base = { relationship: 'personal_expression', declaration: true };
   await go(V, '/#d-' + spot); await V.waitForSelector('.card.k-embed iframe', { timeout: 15000 });
   check('a Spotify album plays from Spotify’s own player', /open\.spotify\.com\/embed\/album\/5cEzR8V8EWnHkB0HBxT9Fz/.test(await V.locator('.card.k-embed iframe').getAttribute('src')));
   await go(V, '/#u-founder_c'); await V.waitForSelector('#pcontribs:not([hidden]) .card', { timeout: 15000 });
-  check('the contributor’s profile lists their contributions', (await V.locator('#pcontrib .card').count()) === 1);
+  check('the contributor’s profile lists their contributions', (await V.locator('#pcontrib .card').count()) === 2);
   await V.screenshot({ path: SHOTS + '/profile-contributions.png', fullPage: true });
 
   // 9. Taking one down hides it everywhere.

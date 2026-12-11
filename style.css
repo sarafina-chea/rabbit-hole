@@ -576,7 +576,7 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 .cform[data-kind="knowledge"] .only-upload, .cform[data-kind="knowledge"] .only-link, .cform[data-kind="knowledge"] .only-found, .cform[data-kind="knowledge"] .not-knowledge,
 .cform[data-kind="upload"][data-rights="own_work"] .only-found, .cform[data-kind="upload"][data-rights="own_work"] .only-open,
 .cform[data-kind="upload"][data-rights="public_domain"] .only-own, .cform[data-kind="upload"][data-rights="public_domain"] .only-open,
-.cform[data-kind="upload"][data-rights="open_license"] .only-own { display: none; }
+.cform[data-kind="upload"][data-rights="open_license"] .only-own, .cform[data-kind="upload"][data-rights="found"] .only-own { display: none; }
 .cform[data-kind="link"] .only-link, .cform[data-kind="upload"]:not([data-rights="own_work"]) .only-found { display: grid; }
 .say.warn { background: #fff4d6; color: #4a3500; }
 .sublist { list-style: none; padding: 0; display: grid; gap: .9rem; }

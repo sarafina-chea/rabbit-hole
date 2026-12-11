@@ -57,6 +57,9 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Pictures people found don't need a license** (founder's decision: "it's never on the social media user"). As on other sharing sites, a picture can be marked "I found it", with where it's from and who made it as **optional** credit. These are published with rights "unknown", so they're never offered as profile pictures. Every picture is still reviewed by a person. Protection for copyright owners moves to a **takedown route** (report and remove), which is the next Phase 5 item. Migration 0008.
+- 2026-12-11: **Admins can post without two-step sign-in.** Posting isn't a privileged action. Reviewing in Studio still needs two-step sign-in.
+
 - 2026-12-11: **Contribute, first slice.** Three kinds, as on most sharing sites: **a picture** (uploaded), **a link** (YouTube and Spotify play in their own official players; other links open the original site), and **knowledge** (history, a fact or a correction, which needs at least one source). Each is linked to 1–5 aesthetics and says how it relates.
 - 2026-12-11: **Everything is screened on the server, then a person decides.** The tables can't be written from a browser, so screening can't be skipped. The automatic checks:
   - **Account:** email confirmed, username chosen, not restricted, contributions open (admins can always try), and the daily limit (3 for new members, as the spec suggests).
