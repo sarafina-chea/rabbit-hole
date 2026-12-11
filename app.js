@@ -620,6 +620,9 @@
   function route() {
     const h = location.hash.slice(1);
     $('#viewer')?.open && $('#viewer').close();
+    // Account pages (#signin, #settings, #u-name ...) live in js/account.js.
+    const ext = window.RH_ROUTES;
+    if (ext && ext.match(h)) { ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail(); audio.pause(); ext.render(h); return; }
     if (h.startsWith('t-') && h.length > 2) {
       const s = h.slice(2);
       const title = S.titles.get(s) || s.replace(/-/g, ' ');
