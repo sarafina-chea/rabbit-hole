@@ -4,7 +4,11 @@
 //   POST ?action=dispute    a contributor disputes a copyright takedown of their post, once
 //   POST ?action=resolve    admins: take it down, keep it, or put it back
 //
-// What's reported is always a stored discovery. A live feed card is stored first (it must
+// Members can also report members' own public things: a shared trail, a public collection or a
+// public profile (migration 0017). Taking one of those down makes it private and locks it until
+// the founder puts it back; the owner gets a notification (from the database).
+//
+// Otherwise what's reported is a stored discovery. A live feed card is stored first (it must
 // carry the server's seal, so nobody can report made-up cards). Taking something down sets
 // the discovery's status to "removed", which hides it everywhere at once (migration 0003);
 // a contributed picture also leaves the public storage bucket.
@@ -41,6 +45,20 @@ async function handle(action, req, res, h) {
     }
     return null;
   }
+  // A member's own public thing: which one, and who owns it.
+  const MEMBER_THINGS = {
+    trail: { col: 'trail_id', table: 'trails', sel: 'id,owner,is_public,taken_down_at', owner: t => t.owner, label: 'trail' },
+    collection: { col: 'collection_id', table: 'collections', sel: 'id,owner,is_public,taken_down_at', owner: t => t.owner, label: 'collection' },
+    profile: { col: 'profile_id', table: 'profiles', sel: 'id,username,is_public,taken_down_at', owner: t => t.id, label: 'profile' }
+  };
+  const subjectOf = () => Object.keys(MEMBER_THINGS).find(k => typeof body[MEMBER_THINGS[k].col] === 'string' && ID.test(body[MEMBER_THINGS[k].col]));
+  async function memberThing(kind, id) {
+    const m = MEMBER_THINGS[kind];
+    return (await db(`/rest/v1/${m.table}?select=${m.sel}&id=eq.${id}`)).data?.[0] || null;
+  }
+  const lockThing = (kind, id, down) => db(`/rest/v1/${MEMBER_THINGS[kind].table}?id=eq.${id}`, { method: 'PATCH',
+    body: down ? { taken_down_at: new Date().toISOString(), is_public: false } : { taken_down_at: null, is_public: true } });
+
   const hole = typeof body.hole === 'string' && /^[a-z0-9-]{1,120}$/.test(body.hole) ? body.hole : null;
 
   // ----- a member's report -----
@@ -55,6 +73,23 @@ async function handle(action, req, res, h) {
     if (['other', 'misinformation'].includes(reason) && details.length < 5) return res.status(400).json({ error: 'Please say a little about what’s wrong.' });
     const today = await db(`/rest/v1/reports?select=id&reporter_id=eq.${user.id}&created_at=gte.${since}`);
     if ((today.data || []).length >= MEMBER_DAILY) return res.status(429).json({ error: 'You’ve sent a lot of reports today. Please try again tomorrow.' });
+    const kind = subjectOf();
+    if (kind) {
+      const m = MEMBER_THINGS[kind], id = body[m.col];
+      const t = await memberThing(kind, id);
+      if (!t || (!t.is_public && !t.taken_down_at) || (kind === 'profile' && !t.username)) return res.status(400).json({ error: 'This can’t be reported. Reload the page and try again.' });
+      if (m.owner(t) === user.id) return res.status(400).json({ error: `You can’t report your own ${m.label}.` });
+      if (t.taken_down_at) return res.json({ ok: true, already: 'removed' });
+      if (['wrong_aesthetic'].includes(reason)) return res.status(400).json({ error: 'Choose what’s wrong with it.' });
+      const mine = await db(`/rest/v1/reports?select=id&${m.col}=eq.${id}&reporter_id=eq.${user.id}&status=eq.open`);
+      if ((mine.data || []).length) return res.status(409).json({ error: 'You’ve already reported this. Thank you, it’s waiting for review.' });
+      const ins = await db('/rest/v1/reports', { method: 'POST', prefer: 'return=minimal', body: { kind: 'report', subject: kind, [m.col]: id, reason, details: details || null, reporter_id: user.id, target_user: m.owner(t) } });
+      if (!ins.ok) { console.error('report', ins.status, ins.data?.message); return res.status(502).json({ error: 'Couldn’t send the report. Please try again.' }); }
+      const open = await db(`/rest/v1/reports?select=reporter_id&${m.col}=eq.${id}&status=eq.open`);
+      let hidden = false;
+      if (new Set((open.data || []).map(r => r.reporter_id).filter(Boolean)).size >= HIDE_AFTER) { await lockThing(kind, id, true); hidden = true; }
+      return res.json({ ok: true, hidden });
+    }
     const d = await target();
     if (!d) return res.status(400).json({ error: 'This can’t be reported. Reload the page and try again.' });
     if (d.status === 'removed') return res.json({ ok: true, already: 'removed' });
@@ -131,6 +166,31 @@ async function handle(action, req, res, h) {
     const rep = id && (await db('/rest/v1/reports?select=*&id=eq.' + id)).data?.[0];
     if (!rep) return res.status(404).json({ error: 'Not found' });
     const decision = String(body.decision || ''), note = clean(body.note, 1000) || null, message = clean(body.message, 1000);
+    if (rep.subject && rep.subject !== 'discovery') {
+      const m = MEMBER_THINGS[rep.subject], id = rep[m.col];
+      const t = await memberThing(rep.subject, id);
+      if (!t) return res.status(404).json({ error: 'The reported item no longer exists.' });
+      const closeAll = (status, filter) => db(`/rest/v1/reports?${m.col}=eq.${id}&status=in.(${filter})`, { method: 'PATCH', body: { status, decision_note: note, resolved_by: user.id, resolved_at: new Date().toISOString() } });
+      if (decision === 'remove') {
+        if (rep.status !== 'open') return res.status(409).json({ error: 'This report was already decided.' });
+        if (!t.taken_down_at) await lockThing(rep.subject, id, true);
+        await closeAll('removed', 'open');
+        return res.json({ ok: true });
+      }
+      if (decision === 'keep') {
+        if (rep.status !== 'open') return res.status(409).json({ error: 'This report was already decided.' });
+        await closeAll('kept', 'open');
+        if (t.taken_down_at) await lockThing(rep.subject, id, false);
+        return res.json({ ok: true });
+      }
+      if (decision === 'restore') {
+        if (rep.status !== 'removed') return res.status(409).json({ error: 'Only taken-down items can be put back.' });
+        await lockThing(rep.subject, id, false);
+        await closeAll('restored', 'removed');
+        return res.json({ ok: true });
+      }
+      return res.status(400).json({ error: 'Unknown decision' });
+    }
     const d = (await db('/rest/v1/discoveries?select=id,status,origin,discovered_by,fingerprint&id=eq.' + rep.discovery_id)).data?.[0];
     if (!d) return res.status(404).json({ error: 'The reported item no longer exists.' });
     const sub = /^sub:/.test(d.fingerprint || '') ? (await db('/rest/v1/submissions?select=id,user_id,status,file_path,file_type,kind&discovery_id=eq.' + d.id)).data?.[0] : null;

@@ -27,7 +27,8 @@ pull request as the work it describes.
 | 7 (first part): Rabbit Trails | ✅ Built and tested locally (migration 0014). |
 | 7 (second part): Aesthetic DNA, connections, map | ✅ Built and tested locally (migration 0015). |
 | 7 (last part): Editorial sections | ✅ Built and tested locally (migration 0016). **Phase 7 is complete.** |
-| 8 | Not started: the beta |
+| Fixes before the beta | ✅ Built and tested locally (migration 0017): readable text on every aesthetic's theme colours, and reporting for shared trails, public collections and profiles. |
+| 8 | In progress: the beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -43,6 +44,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (fixes before the beta):** after that pull request is merged, run `supabase/migrations/0017_member_reports.sql` (SETUP step 23).
 
 **Status 2026-12-11 (editorial):** after that pull request is merged (last of the four), run `supabase/migrations/0016_editorial.sql` (SETUP step 22). Then pick a Discovery of the Week in Studio → Editorial.
 
@@ -73,6 +76,10 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Readable colours inside each aesthetic's theme.** Several themes had accent colours that white text barely showed on (for example Cottagecore's turquoise), and the theme's accent was also used as text on pale backgrounds. Each theme keeps its own colours. When a theme is drawn, the site picks a readable text colour for its accent from the theme's own colours. Where the accent is used as text, or behind text, it uses a slightly deeper or lighter shade of the same accent. Faint credit and subtitle text was made a little stronger. No global colours are brought into the worlds.
+- 2026-12-11: **Members' own public things can be reported** (the spec's "reporting everywhere"): shared trails, public collections and profiles.
+  - **Take down** makes it private and locks it, rather than deleting it, so nothing a member made is lost and **Put it back** undoes it exactly.
+  - Admins can see a member's trail only once it has been reported; otherwise trails stay private to their owner, even from admins.
 - 2026-12-11: **Phase 7, editorial sections.**
   - **The six sections are the spec's:** Discovery of the Week, Through Their Eyes, Forgotten Worlds, Sounds from the Rabbit Hole, From the Archives and Hidden Gems. Each section only takes the kinds of thing that fit it; for example, Forgotten Worlds takes aesthetics.
   - **Picked by a person, never by a formula** (the spec allows signal-based nominations later, with the founder having the final say). Each pick can carry a note in the founder's words.
@@ -193,6 +200,17 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0017 and theme colours (fixes before the beta):** applied, undone and reapplied locally.
+  - **Reporting test:** new `member-reports.test.js`, 41/41. It covers:
+    - who sees the button, and that visitors must sign in;
+    - no reporting your own things or private things, and no duplicates;
+    - the three-report hide, and the owner's notification;
+    - the lock: the owner can't re-share or clear it, but can still edit;
+    - Studio's Keep, Take down and Put back for a trail, a collection and a profile;
+    - members can't decide reports.
+  - **Regression suites:** reports 41, trails 29, library 59, phase6 40, pages 32, editorial 23 and accounts 69. All pass.
+  - **Accessibility (axe):** before the fix, Cottagecore had 10 contrast problems and many other themes had a few. Afterwards, two random sweeps of 40 aesthetic pages each, plus about 20 named ones (Rococo, Dark Academia, Vaporwave, Y2K, Barbiecore, Witchcore, Halloween and others), show 0 problems.
+  - **Not tested:** the live site. Themes saved by the art director that weren't sampled could still have a weak spot; the same automatic fix applies to them.
 - **2026-12-11, migration 0016 (editorial sections):** applied, undone and reapplied locally. New `editorial.test.js`: 23/23 pass.
   - **Bug found and fixed after merging:** the home page's "From the editors" block loaded the sign-in library for every visitor, and the accounts suite caught it. Picks are public, so they're now read with a plain request.
   - **Whole regression run:** phase6 40, phase5 43, contribute 59, pages 32, discover 39, reactions 22, reports 41, safety 31, library 59, archives 39, trails 29, connections 31, editorial 23 and accounts 69. All pass.

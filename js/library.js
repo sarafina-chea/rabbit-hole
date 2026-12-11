@@ -295,7 +295,8 @@
         }).join('') || '<li class="muted">Nothing here yet. Press Save on anything in a rabbit hole and tick this collection.</li>'}</ol>
         <p><button type="button" class="btn danger" id="cdel">Delete this collection</button> <small class="muted">The discoveries stay in your Library.</small></p>
       </details>` : ''}
-      ${c.is_public ? `<p><button type="button" class="btn quiet" id="share">Copy link to share</button></p>` : ''}
+      ${mine && c.taken_down_at ? '<p class="say error">This collection was made private after a report, so it can’t be made public again for now. Write to us if you think that’s a mistake.</p>' : ''}
+      ${c.is_public ? `<p><button type="button" class="btn quiet" id="share">Copy link to share</button>${!mine ? ' ' + (window.RH_REPORTS?.thingButton('collection', c.id, c.title) || '') : ''}</p>` : ''}
       <div class="shelfwrap"><div id="shelf"></div></div>
       ${!list.length ? '<p class="empty">This collection is empty.</p>' : ''}`);
     $('#app .acct').classList.add('library');

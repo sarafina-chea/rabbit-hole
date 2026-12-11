@@ -32,7 +32,9 @@
     return j;
   };
   // What a report is about: a stored discovery, or a sealed live card (the server stores it first).
-  const targetOf = it => it._discId ? { discovery_id: it._discId, hole: it.hole || null } : { item: it, hole: it.hole || null };
+  // Members' own public things (migration 0017): a shared trail, a public collection, a profile.
+  const THING_COL = { trail: 'trail_id', collection: 'collection_id', profile: 'profile_id' };
+  const targetOf = it => it._subject ? { [THING_COL[it._subject]]: it._id } : it._discId ? { discovery_id: it._discId, hole: it.hole || null } : { item: it, hole: it.hole || null };
   const titleOf = it => it.title || it.heading || it.big || it.q || 'this';
   const KEEP = 'rh-report-target';
 
@@ -62,11 +64,12 @@
     }
     d.onclose = () => opener?.focus?.();
     const signedIn = !!ACC()?.session;
-    const copyrightLink = `<p class="crlink">Is this <b>your</b> work, shared without your permission? <a href="#copyright" id="gocr">Send a copyright notice</a> (no account needed).</p>`;
+    const reasons = it._subject ? REASONS.filter(([k]) => k !== 'wrong_aesthetic') : REASONS;
+    const copyrightLink = it._subject ? '' : `<p class="crlink">Is this <b>your</b> work, shared without your permission? <a href="#copyright" id="gocr">Send a copyright notice</a> (no account needed).</p>`;
     d.innerHTML = `<form method="dialog" class="sbox rbox">
       <h2 id="reportbox-h">Report</h2><p class="what">${esc(titleOf(it))}</p>
       ${signedIn ? `<fieldset><legend>What’s wrong with it?</legend>
-        ${REASONS.map(([k, t, h]) => `<label class="opt"><input type="radio" name="reason" value="${k}"> <span><b>${esc(t)}</b><small>${esc(h)}</small></span></label>`).join('')}
+        ${reasons.map(([k, t, h]) => `<label class="opt"><input type="radio" name="reason" value="${k}"> <span><b>${esc(t)}</b><small>${esc(h)}</small></span></label>`).join('')}
       </fieldset>
       <label class="field"><span>Anything else we should know? (optional)</span><textarea name="details" rows="3" maxlength="2000"></textarea></label>
       <p class="muted small">Reports are private: the person who shared it isn’t told who reported it. The founder reviews every report.</p>`
@@ -77,7 +80,7 @@
     </form>`;
     const f = d.querySelector('form');
     const say = (m, ok) => { const o = d.querySelector('.say'); o.textContent = m; o.className = 'say ' + (ok ? 'ok' : 'error'); };
-    d.querySelector('#gocr').onclick = () => { sessionStorage.setItem(KEEP, JSON.stringify({ ...targetOf(it), title: titleOf(it) })); d.close(); };
+    if (d.querySelector('#gocr')) d.querySelector('#gocr').onclick = () => { sessionStorage.setItem(KEEP, JSON.stringify({ ...targetOf(it), title: titleOf(it) })); d.close(); };
     d.querySelector('#gosignin')?.addEventListener('click', () => d.close());
     f.addEventListener('change', () => say(''));
     f.onsubmit = async e => {
@@ -153,5 +156,13 @@
     match: h => mine(h) || !!prev?.match(h),
     render: h => mine(h) ? copyrightPage(h.slice(10) || null) : prev.render(h)
   };
-  window.RH_REPORTS = { decorate, open, api };
+  // A "Report" button for a member's public trail, collection or profile.
+  const thingButton = (kind, id, title) => THING_COL[kind] && ID.test(id) ? `<button type="button" class="btn quiet rthing" data-rk="${kind}" data-rid="${esc(id)}" data-rt="${esc(title)}" aria-label="Report this ${kind}: ${esc(title)}">${FLAG} Report</button>` : '';
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.rthing'); if (!b) return;
+    e.preventDefault();
+    open({ _subject: b.dataset.rk, _id: b.dataset.rid, title: b.dataset.rt }, b);
+  });
+
+  window.RH_REPORTS = { decorate, open, api, thingButton };
 })();

@@ -282,3 +282,17 @@ What it adds:
 
 **Undo:** `supabase/rollback/0016_editorial.sql`. It deletes every pick. The finds, aesthetics, collections and members themselves are not touched.
 
+
+## 23. Turn on reporting for trails, collections and profiles (1 minute)
+
+Run `supabase/migrations/0017_member_reports.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **A Report button** on shared trails, public collections and other members' profiles. It works like the one on cards: members choose what's wrong, and visitors are asked to sign in first.
+- **Studio → Reports** lists these together with reports about finds, marked **Shared trail**, **Public collection** or **Profile**, with the owner.
+  - **Take down:** makes it private. Its owner can still see and edit it, but can't make it public again until you choose **Put it back**.
+  - **Keep it:** closes the reports.
+- **Three different members** reporting the same thing hide it until you decide, as with finds.
+- **The owner is told** when it's made private and when it can be public again. They're never told who reported it.
+
+**Undo:** `supabase/rollback/0017_member_reports.sql`. It deletes reports about trails, collections and profiles (reports about finds are kept). Anything taken down stays private; its owner can make it public again.
