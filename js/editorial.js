@@ -24,9 +24,12 @@
   async function load() {
     if (cache && Date.now() - cacheAt < 120000) return cache;
     const acc = ACC(); const cfg = await acc?.ready; if (!cfg?.enabled) return {};
-    const sb = await acc.client().catch(() => null); if (!sb) return {};
-    const { data, error } = await sb.rpc('editorial_now');
-    if (error) return {};
+    // Picks are public, so this is a plain request: visitors who aren't signed in never load the
+    // sign-in library just to see the home page.
+    const data = await fetch(cfg.url + '/rest/v1/rpc/editorial_now', { method: 'POST', body: '{}',
+      headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key, 'Content-Type': 'application/json' } })
+      .then(r => (r.ok ? r.json() : null)).catch(() => null);
+    if (!Array.isArray(data)) return {};
     const groups = {};
     for (const r of data || []) if (r.item) (groups[r.section] ||= []).push(r);
     cache = groups; cacheAt = Date.now();
