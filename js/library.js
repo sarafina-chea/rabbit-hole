@@ -191,6 +191,7 @@
     const sb = await ACC().needSignIn(); if (!sb) return;
     const me = ACC().session.user.id;
     shell('Your library', `<p class="lede">Everything you’ve saved, and the collections you make from it. Only you can see your saves. Collections stay private unless you make them public.</p>
+      <p><a class="btn quiet" href="#trails">Your trails</a></p>
       <section class="panel" aria-labelledby="h-cols"><h2 id="h-cols">Collections</h2>
         <form class="row newcol" id="nc"><label class="field"><span>New collection</span><input name="t" maxlength="120" required placeholder="Name it"></label><button class="btn" type="submit">Create</button></form>
         <p class="say" role="status" aria-live="polite"></p>

@@ -785,3 +785,19 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .rec.archive { border-left-color: var(--custard); }
 .hero .poa { margin: .5rem 0 0; font-size: .92rem; }
 .hero .poa a { font-weight: 700; }
+
+/* Rabbit Trails (js/trails.js) */
+.trail .tsave { margin-left: var(--s2); font: inherit; font-size: .85rem; font-weight: 700; padding: 4px 10px; min-height: 28px; border-radius: 999px; border: 1px solid var(--ink); background: var(--surface); color: var(--ink); cursor: pointer; }
+.trail .tsave:hover { background: var(--custard); }
+.tchain { list-style: none; margin: var(--s2) 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px var(--s2); align-items: center; }
+.tchain li { display: inline-flex; align-items: center; gap: var(--s2); }
+.tchain li + li::before { content: "→"; color: var(--text-muted); }
+.tlist { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
+.tlist > li { border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface); padding: var(--s3) var(--s4); }
+.tlist h3 { margin: 0; font-size: 1.05rem; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.tlist p { margin: var(--s2) 0 0; }
+.tlist .acts { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.tdlg { border: 0; border-radius: var(--r); padding: var(--s5); max-width: min(34rem, 92vw); background: var(--surface); color: var(--text); }
+.tdlg::backdrop { background: rgb(36 33 41 / .45); }
+.tdlg h2 { margin-top: 0; }
+.ptrails { margin-top: var(--s5); }

@@ -241,3 +241,14 @@ What it adds:
 
 **Undo:** `supabase/rollback/0013_open_archives.sql`. It deletes every request and every Open Archives recognition. Contributions that answered a request are kept.
 
+## 20. Turn on Rabbit Trails (1 minute)
+
+Run `supabase/migrations/0014_rabbit_trails.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **Path history:** when a signed-in member follows links from one aesthetic to the next, the path (for example Cottagecore → Cozy Gamer → Cozycore) is kept in their private history. Only they can see it. It's never shown on profiles. They can switch it off or clear it on **Library → Your trails**. Only the newest 100 paths are kept.
+- **Save trail:** a button on the path bar at the top of an aesthetic. A saved trail can be renamed, deleted, walked again step by step, and **shared**: anyone with the link can open it, and it's listed on the member's profile if the profile is public.
+- **Data export** now includes trails and path history.
+
+**Undo:** `supabase/rollback/0014_rabbit_trails.sql`. It deletes every saved trail and all path history.
+

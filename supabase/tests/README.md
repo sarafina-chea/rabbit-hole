@@ -30,6 +30,7 @@ To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -
 `pages.test.js` (migration 0006) covers richer aesthetic pages: featuring and hiding cards, Studio's Pages tab (intro, facts, related), what visitors see, filters and Discover's editorial share. It also needs internet access.
 
 `phase6.test.js` (migration 0012) covers following people, recognition in Studio, notifications (each kind, the bell, settings, privacy) and the data export.
+`trails.test.js` (migration 0014) covers Rabbit Trails: private path history and its switch, saving, renaming, sharing, walking and deleting trails, profiles and the data export.
 `archives.test.js` (migration 0013) covers Open Archives: gaps and requests in Studio, who can do what, matching requests to members, answering through Contribute, and filling a request.
 
 `phase5.test.js` (migration 0011) covers trust levels, suggested edits, Studio → Edits, earlier page versions and adding a contribution to a collection.
