@@ -242,7 +242,10 @@ pull request as the work it describes.
     - **On the local copy:** Discover shows content in under a second.
     - **Pictures** load lazily, apart from the full-size viewer, which should load at once.
     - **No speed changes were needed.**
-  - **Not tested:** the live site with a real signed-in account, and phones (only a desktop-sized browser was used).
+  - **Phones:** a quick check on a phone-sized screen (iPhone 13) made the Feedback button smaller there. It also found two older layout problems, not fixed yet:
+    - the Save and Details buttons cover the label at the top of some cards;
+    - on song cards, Save overlaps the play button.
+  - **Not tested:** the live site with a real signed-in account, and a full phone pass.
 - **2026-12-11, migration 0018 (feedback and Studio → Beta):** applied, undone and reapplied locally.
   - **New `beta.test.js`:** 30/30. It covers:
     - who sees the tab, and that visitors can't send feedback;

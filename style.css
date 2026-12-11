@@ -856,3 +856,5 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .fbreply { padding: 8px 12px; border-left: 3px solid var(--selected); background: var(--background); }
 @media print { .fbtab { display: none; } }
 #fbf fieldset { border: 1px solid var(--control-line); border-radius: 10px; }
+body:has(#fbtab:not([hidden])) #app { padding-bottom: 72px; }
+@media (max-width: 600px) { .fbtab { right: 10px; bottom: 10px; padding: 7px 12px; font-size: .8rem; } }
