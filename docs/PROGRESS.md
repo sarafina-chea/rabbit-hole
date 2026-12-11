@@ -176,6 +176,14 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0014 (Rabbit Trails):** applied, undone and reapplied locally. New `trails.test.js`: 29/29 pass. It covers:
+  - **History:** paths build as you follow links. History stays private, can be switched off (the database refuses new paths while it's off) and cleared.
+  - **Trails:** saving with a suggested name, renaming, sharing, walking (later steps keep the path before them), deleting, the profile listing, private profiles not named, and the data export.
+  - **Bug fixed during testing:** opening a later step of a trail lost the earlier steps and showed an error.
+  - **Other suites still pass:** pages 32/32, Discover 39/39, Library 59/59, reactions 22/22, phase6 40/40, accounts 69/69.
+  - **Accessibility:** axe finds no problems on Your trails, a shared trail, the save dialog or a profile with trails.
+  - **Not tested:** the live site.
+
 - **2026-12-11, migration 0013 (Open Archives):** applied, undone and reapplied locally. New `archives.test.js`: 39/39 pass. It covers:
   - **Studio:** suggesting gaps, posting, priorities, closing, reopening and deleting requests, and the overview counts.
   - **Who can do what:** only admins manage requests, see the gap figures and mark requests filled. Filling needs a published answer.
