@@ -186,6 +186,15 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0015 (Aesthetic DNA, connections, map):** applied, undone and reapplied locally. New `connections.test.js`: 31/31 pass. It covers:
+  - **DNA:** editing, the source rule, page history, and that members can't edit it.
+  - **Connections:** adding, no duplicates either way round, suggesting (direction, source rule, no self-publishing or self-approval, restricted members and visitors refused), accepting and declining with notifications, "Your contributions", both pages, the map and its list, private profiles not credited, removing, and the overview.
+  - **Bug fixed during testing:** saving a page with DNA confused DNA rows with fact rows.
+  - **Every other suite passes:** phase6, phase5, contribute, pages, Discover, reactions, reports, safety, Library, archives, trails and accounts.
+  - **Accessibility:** axe finds no problems on the map, the suggestion form or Studio → Connections. In Studio → Pages, the introduction box had no label (an older problem); it's fixed.
+  - **Known issue:** the Connections card on a themed page uses the same tile style as "Related aesthetics", so in low-contrast themes such as Cottagecore it has the same contrast problem noted for Phase 6.
+  - **Not tested:** the live site.
+
 - **2026-12-11, migration 0014 (Rabbit Trails):** applied, undone and reapplied locally. New `trails.test.js`: 29/29 pass. It covers:
   - **History:** paths build as you follow links. History stays private, can be switched off (the database refuses new paths while it's off) and cleared.
   - **Trails:** saving with a suggested name, renaming, sharing, walking (later steps keep the path before them), deleting, the profile listing, private profiles not named, and the data export.

@@ -672,7 +672,7 @@
       <form id="fpage" class="stack">
         <label>Name shown on the page<input name="title" required maxlength="200" value="${esc(p.title)}"></label>
         <fieldset><legend>Introduction (replaces the wiki’s first line; leave empty to keep it)</legend>
-          <textarea name="intro" maxlength="2000" rows="3">${esc(p.intro || '')}</textarea>
+          <textarea name="intro" maxlength="2000" rows="3" aria-label="Introduction">${esc(p.intro || '')}</textarea>
           <label>This is<select name="intro_kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === (p.intro_kind || 'interpretation') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label>Source<input name="intro_source" type="url" maxlength="500" placeholder="https://…" value="${esc(p.intro_source || '')}"></label></fieldset>
         <label>Decade or period (replaces the wiki’s)<input name="decade" maxlength="80" value="${esc(p.decade || '')}" placeholder="e.g. 1970s–1980s"></label>
