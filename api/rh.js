@@ -13,6 +13,7 @@
 //   POST /api/rh?action=submit|resubmit|withdraw|review|review-media
 //                                        contributions and their review (see api/_contribute.js)
 //   POST ?action=report|copyright|dispute|resolve   reports and copyright takedowns (api/_reports.js)
+//   POST ?action=suggest|suggest-withdraw|suggest-review   suggested edits to aesthetic pages (api/_suggest.js)
 //
 // Everything else (profiles, settings, Studio) talks to Supabase directly from the browser
 // and is protected by the database's own rules. This function exists only for things that
@@ -28,6 +29,7 @@ const capture = require('./_capture.js');
 const safety = require('./_safety.js');
 const contribute = require('./_contribute.js');
 const reports = require('./_reports.js');
+const suggest = require('./_suggest.js');
 
 const base = () => String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const publicKey = () => process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '';
@@ -155,6 +157,11 @@ module.exports = async (req, res) => {
       return res.json({ id: st.d.id });
     }
 
+    // ---------- suggested edits to aesthetic pages ----------
+    if (['suggest', 'suggest-withdraw', 'suggest-review'].includes(action)) {
+      return await suggest.handle(action, req, res, { supa, currentUser, isAdmin, base, publicKey });
+    }
+
     // ---------- reports and copyright notices ----------
     if (['report', 'copyright', 'dispute', 'resolve'].includes(action)) {
       return await reports.handle(action, req, res, { supa, currentUser, isAdmin, base, publicKey, storeDiscovery, capture });
@@ -173,12 +180,20 @@ module.exports = async (req, res) => {
       if (!SLUG.test(slug)) return res.status(400).json({ error: 'Unknown aesthetic' });
       if (!base() || !secret) return res.json({ page: null, items: [] });
       if (await safety.blockedSlug(slug)) return res.status(451).json({ error: 'This aesthetic isn’t available on Rabbit Hole.' });
-      const [pg, links, gone] = await Promise.all([
+      const [pg, links, gone, sugg] = await Promise.all([
         supa('/rest/v1/aesthetic_pages?select=title,intro,intro_kind,intro_source,decade,facts,related,hidden_media,updated_at&aesthetic=eq.' + slug, { key: secret }),
         supa(`/rest/v1/discovery_aesthetics?select=relationship,featured,featured_at,discoveries!inner(${DISC_FIELDS})&aesthetic=eq.${slug}&hidden=eq.false&discoveries.status=eq.published&order=featured.desc,featured_at.desc.nullslast,created_at.desc&limit=120`, { key: secret }),
         // Taken down after a report (or hidden while reports are looked at): live cards for them are dropped too.
-        supa('/rest/v1/discoveries?select=fingerprint,media_url&status=in.(removed,quarantined)&order=created_at.desc&limit=2000', { key: secret })
+        supa('/rest/v1/discoveries?select=fingerprint,media_url&status=in.(removed,quarantined)&order=created_at.desc&limit=2000', { key: secret }),
+        // Members whose suggested edits were accepted (migration 0011), credited on the page.
+        supa('/rest/v1/page_suggestions?select=user_id&status=eq.accepted&aesthetic=eq.' + slug + '&limit=500', { key: secret })
       ]);
+      let credits = [];
+      const who = [...new Set((sugg.ok ? sugg.data : []).map(x => x.user_id))].slice(0, 50);
+      if (who.length) {
+        const pr = await supa('/rest/v1/profiles?select=username&username=not.is.null&id=in.(' + who.join(',') + ')', { key: secret });
+        credits = (pr.data || []).map(x => x.username).filter(Boolean).sort();
+      }
       // Before migration 0006 these columns don't exist: fall back to plain links.
       let rows = links.ok ? links.data : null;
       if (!rows) {
@@ -188,6 +203,7 @@ module.exports = async (req, res) => {
       res.setHeader('Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
       return res.json({
         page: pg.ok ? pg.data?.[0] || null : null,
+        credits,
         removed: gone.ok ? { fps: gone.data.map(d => d.fingerprint).filter(Boolean), media: gone.data.map(d => d.media_url).filter(Boolean) } : { fps: [], media: [] },
         items: rows.map(r => ({ ...r.discoveries, relationship: r.relationship, featured: !!r.featured }))
       });

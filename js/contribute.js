@@ -28,9 +28,9 @@
   };
 
   async function switches(sb) {
-    const { data } = await sb.from('site_settings').select('key, value').in('key', ['submissions_paused', 'uploads_paused']);
+    const { data } = await sb.from('site_settings').select('key, value').in('key', ['submissions_paused', 'uploads_paused', 'daily_submissions_new']);
     const v = Object.fromEntries((data || []).map(x => [x.key, x.value]));
-    return { closed: v.submissions_paused !== false, uploadsClosed: v.uploads_paused !== false };
+    return { closed: v.submissions_paused !== false, uploadsClosed: v.uploads_paused !== false, daily: Number(v.daily_submissions_new) || 3 };
   }
 
   // A picture is made smaller in the browser before sending (at most 2,048 pixels on a side,
@@ -46,6 +46,14 @@
     const data = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
     return { data, type: 'image/jpeg', preview: 'data:image/jpeg;base64,' + data, w: c.width, h: c.height, kb: Math.round(blob.size / 1024) };
   }
+
+  // Levels (migration 0011): they go up as a member's posts are published.
+  const LEVEL = { member: ['New member', null], established: ['Established', 10], trusted: ['Trusted', 25], curator: ['Curator', 50], admin: ['Admin', null] };
+  const levelLine = (role, daily) => {
+    const [name, n] = LEVEL[role] || LEVEL.member;
+    const limit = role === 'admin' ? 'no daily limit' : `up to ${n || daily} a day`;
+    return `<p class="level"><span class="pill">${name}</span> You can send ${limit}. ${role === 'admin' ? '' : role === 'trusted' || role === 'curator' ? 'Thank you for all you’ve shared.' : 'As more of your posts are published, you can send more.'}</p>`;
+  };
 
   const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute"><a href="#contribute" ${mode === 'new' ? 'aria-current="page"' : ''}>Share something</a><a href="#contribute/mine" ${mode === 'mine' ? 'aria-current="page"' : ''}>Your contributions${n ? ` (${n})` : ''}</a></nav>`;
 
@@ -65,11 +73,14 @@
     }
     const v = edit || {};
     const kind = v.kind || 'upload';
+    const { data: colData } = await sb.from('collections').select('id, title').eq('owner', acc.session.user.id).order('updated_at', { ascending: false }).limit(200);
+    const cols = colData || [];
     const chosen = (v.aesthetics || (pre ? [slug(pre)] : [])).map(s => names.find(n => slug(n) === s) || s.replace(/-/g, ' '));
     acc.page(edit ? 'Change your contribution' : 'Contribute', `${edit ? '' : tabs('new')}
       ${sw.closed ? '<p class="say info">Contributions are still closed to members. As an admin you can try it out: your posts go to Studio → Review like everyone else’s.</p>' : ''}
       ${edit?.review_note ? `<div class="say warn"><b>The reviewer said:</b> ${esc(edit.review_note)}</div>` : ''}
       <p class="lede">Share something that belongs in a rabbit hole. It’s checked automatically, then a person reviews it before it appears, credited to you.</p>
+      ${levelLine(acc.role?.role, sw.daily)}
       <form id="cf" class="cform" novalidate>
         <fieldset class="kinds" ${edit ? 'disabled' : ''}><legend>What are you sharing?</legend>
           ${[['upload', 'A picture', 'Something you made, or a picture you found.'], ['link', 'A link', 'A song, video, article, website, book, film or font.'], ['knowledge', 'Some knowledge', 'History, a fact or a correction, with sources.']].map(([k, t, d]) =>
@@ -100,6 +111,7 @@
           <div class="addrow"><input id="aes" list="aeslist" placeholder="Type an aesthetic" autocomplete="off" aria-label="Add an aesthetic"><datalist id="aeslist">${names.slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist><button type="button" class="btn quiet" id="aesadd">Add</button></div>
         </fieldset>
         <label class="field"><span>How does it relate?</span><select name="relationship">${REL.map(([k, t]) => `<option value="${k}" ${k === (v.relationship || 'personal_expression') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
+        ${cols.length ? `<label class="field"><span>Also add it to one of your collections (optional)</span><select name="collection_id"><option value="">No, thanks</option>${cols.map(c => `<option value="${esc(c.id)}" ${c.id === v.collection_id ? 'selected' : ''}>${esc(c.title)}</option>`).join('')}</select><small>It’s added once it’s published.</small></label>` : ''}
         <label class="opt decl"><input type="checkbox" name="declaration"> <span class="only-upload">I’m not sharing anything hateful or illegal, and I’ve credited the creator if I know who it is.</span><span class="not-upload">I confirm this is accurate to the best of my knowledge, and links go to the original or an official source.</span></label>
         <div class="say" role="status" aria-live="polite"></div>
         <p><button class="btn" type="submit">${edit ? 'Send again for review' : 'Send for review'}</button></p>
@@ -146,7 +158,7 @@
       const k = f.kind.value, rb = f.rights_basis.value;
       const body = {
         kind: k, title: f.title.value, note: f.note.value, url: f.url.value.trim(), creator: f.creator.value, date_label: f.date_label.value,
-        aesthetics: list, relationship: f.relationship.value, declaration: f.declaration.checked,
+        aesthetics: list, relationship: f.relationship.value, declaration: f.declaration.checked, collection_id: f.collection_id?.value || null,
         sources: k === 'knowledge' ? f.sources.value.split('\n').map(s => s.trim()).filter(Boolean) : [],
         ...(k === 'upload' ? { rights_basis: rb, license: rb === 'own_work' ? f.own_license.value : '', file: file ? { data: file.data, type: file.type } : undefined } : {})
       };
@@ -181,7 +193,9 @@
           ${s.status === 'published' && s.discovery_id ? `<p class="impact" data-d="${esc(s.discovery_id)}" hidden></p>` : ''}
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
           <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
-      }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>`, true);
+      }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>
+      ${await (window.RH_SUGGEST?.mineList(sb, acc.session.user.id) || '')}`, true);
+    window.RH_SUGGEST?.wire(mine);
     document.querySelectorAll('.sublist .wd').forEach(b => b.onclick = async () => {
       if (!confirm('Withdraw this contribution? It won’t be reviewed, and an uploaded picture is deleted.')) return;
       try { await api('withdraw', { id: b.closest('li').dataset.id }); mine(); } catch (e) { alert(e.message); }

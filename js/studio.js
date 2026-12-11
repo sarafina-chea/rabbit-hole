@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, switches, invites, members, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, reports, edits, switches, invites, members, discoveries, pages, aesthetics, log };
   function route() {
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
@@ -84,6 +84,7 @@
         ${stat(s.aesthetics_imported, 'wiki articles imported')}${stat(s.saved_themes, 'saved aesthetic themes')}
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
         ${s.reports_open != null ? stat(s.reports_open, 'reports waiting for a decision') : ''}
+        ${s.suggestions_pending != null ? stat(s.suggestions_pending, 'suggested edits waiting') : ''}
         ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
@@ -168,24 +169,36 @@
   async function members(search = '') {
     const rows = must(await sb.rpc('admin_users', { search, max_rows: 100 }));
     const roles = ['member', 'established', 'trusted', 'curator', 'admin'];
+    const tr0 = await sb.rpc('admin_trust');      // migration 0011
+    const trust = new Map((tr0.data || []).map(t => [t.user_id, t]));
     show(`<h1>Members</h1>
       <form class="row" id="fs" role="search"><label>Search email, username or name<input type="search" name="q" value="${esc(search)}"></label><button type="submit">Search</button></form>
       <p class="say" id="msay" role="status" aria-live="polite"></p>
-      <div class="scroll"><table><thead><tr><th>Person</th><th>Joined / last seen</th><th>Role</th><th></th></tr></thead><tbody>
+      ${tr0.error ? '' : `<p class="muted">Levels change automatically as members’ posts are published (Switches → trust settings): <b>member</b> → <b>established</b> → <b>trusted</b>. A takedown puts someone back to member. If you set a level by hand, it stays until you press “Back to automatic”. <b>Can’t contribute</b> stops posts and suggested edits; <b>suspended</b> also stops saving and reporting.</p>`}
+      <div class="scroll"><table><thead><tr><th>Person</th><th>Joined / last seen</th><th>Role</th><th>Record</th><th></th></tr></thead><tbody>
       ${rows.map(r => {
         const self = r.id === me.id;
         return `<tr data-id="${esc(r.id)}"><td>${r.username ? '<a href="/#u-' + esc(r.username) + '" target="_blank" rel="noopener">@' + esc(r.username) + '</a>' : '<span class="muted">no username yet</span>'}
           ${r.display_name ? '<br>' + esc(r.display_name) : ''}<br><span class="muted">${esc(r.email)}</span>${r.confirmed ? '' : ' <span class="pill bad">email not confirmed</span>'}</td>
           <td>${when(r.created_at)}<br><span class="muted">${when(r.last_sign_in_at)}</span></td>
-          <td><select name="role" ${self ? 'disabled' : ''} aria-label="Role">${roles.map(x => `<option ${x === r.role ? 'selected' : ''}>${x}</option>`).join('')}</select></td>
+          <td><select name="role" ${self ? 'disabled' : ''} aria-label="Role">${roles.map(x => `<option ${x === r.role ? 'selected' : ''}>${x}</option>`).join('')}</select>
+            ${self ? '' : `<br><label class="inline"><input type="checkbox" name="restricted" ${r.restricted ? 'checked' : ''}> Can’t contribute</label><br><label class="inline"><input type="checkbox" name="suspended" ${r.suspended ? 'checked' : ''}> Suspended</label>`}</td>
+          <td>${(t => t ? `${t.published} published · ${t.waiting} waiting · ${t.takedowns} taken down<br><span class="muted">${['curator', 'admin'].includes(r.role) ? 'Set by hand' : t.trust_manual ? 'Level set by hand' : 'Level is automatic'}</span>${t.trust_manual && !['curator', 'admin'].includes(r.role) && !self ? ' <button type="button" class="quiet auto">Back to automatic</button>' : ''}` : '<span class="muted">—</span>')(trust.get(r.id))}</td>
           <td>${self ? '<span class="muted">You</span>' : '<button class="quiet save" type="button">Save</button>'}</td></tr>`;
-      }).join('') || '<tr><td colspan="4" class="muted">Nobody matches.</td></tr>'}
-      </tbody></table></div><p class="muted">Changing your own role isn’t possible here (another admin, or the SQL editor, must do it). Restricting and suspending members arrives with contributions (Phase 5).</p>`);
+      }).join('') || '<tr><td colspan="5" class="muted">Nobody matches.</td></tr>'}
+      </tbody></table></div><p class="muted">Changing your own role isn’t possible here (another admin, or the SQL editor, must do it).</p>`);
     $('#fs').onsubmit = e => { e.preventDefault(); members(e.target.q.value.trim()); };
     main.querySelectorAll('.save').forEach(b => b.onclick = async () => {
       const tr = b.closest('tr');
-      const { error } = await sb.rpc('set_user_role', { target: tr.dataset.id, new_role: tr.querySelector('[name=role]').value });
-      say($('#msay'), error ? error.message : 'Saved.', !error);
+      const { error } = await sb.rpc('set_user_role', { target: tr.dataset.id, new_role: tr.querySelector('[name=role]').value,
+        is_restricted: tr.querySelector('[name=restricted]')?.checked ?? null, is_suspended: tr.querySelector('[name=suspended]')?.checked ?? null });
+      if (error) return say($('#msay'), error.message, false);
+      await members(search); say($('#msay'), 'Saved.', true);
+    });
+    main.querySelectorAll('.auto').forEach(b => b.onclick = async () => {
+      const { data, error } = await sb.rpc('set_trust_auto', { target: b.closest('tr').dataset.id });
+      if (error) return say($('#msay'), error.message, false);
+      await members(search); say($('#msay'), `Back to automatic: now ${data}.`, true);
     });
   }
 
@@ -343,6 +356,51 @@
     });
   }
 
+  // ---------- Edits: members' suggested changes to aesthetic pages (migration 0011) ----------
+  const SKIND = { add_fact: 'Add a fact', correct_fact: 'Correct a fact', related: 'Related aesthetic', decade: 'Decade or period', intro: 'Introduction' };
+  const SSTATUS = { pending: 'Waiting', accepted: 'Accepted', declined: 'Not accepted', withdrawn: 'Withdrawn' };
+  async function edits(only = 'pending', msg = '') {
+    let q = sb.from('page_suggestions').select('*').order('created_at', { ascending: only === 'pending' }).limit(100);
+    if (only !== 'all') q = q.eq('status', only);
+    const res = await q;
+    if (res.error) return show(`<h1>Edits</h1><p class="say error">Suggested edits aren’t set up yet. Run <code>supabase/migrations/0011_trust_and_suggestions.sql</code> (docs/SETUP-ACCOUNTS.md, step 17), then reload.</p><p class="muted">(${esc(res.error.message)})</p>`);
+    const rows = res.data;
+    const people = rows.length ? (await sb.rpc('admin_users', { search: '', max_rows: 500 })).data || [] : [];
+    const who = id => { const p = people.find(x => x.id === id); return p ? `@${esc(p.username || '(no username)')} · ${esc(p.role || 'member')}` : 'a member'; };
+    const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u.length > 70 ? u.slice(0, 70) + '…' : u)}</a>` : '';
+    show(`<h1>Edits</h1><p class="muted">Members’ suggested changes to aesthetic pages. Nothing changes until you press <b>Accept</b>; you can tidy the wording first. Accepted changes credit the member on the page, and the page keeps its earlier version (Pages → Earlier versions). “Don’t accept” sends your message to the member.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="esay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="ef"><label>Show<select name="only">${Object.entries({ pending: 'Waiting', accepted: 'Accepted', declined: 'Not accepted', all: 'Everything' }).map(([k, l]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button type="submit">Show</button></form>
+      <div class="queue">${rows.map(r => `<article class="sub sug" data-id="${esc(r.id)}"><div class="subbody">
+        <h2>${esc(SKIND[r.kind] || r.kind)}: <a href="/#t-${esc(r.aesthetic)}" target="_blank" rel="noopener">${esc(r.aesthetic.replace(/-/g, ' '))}</a> <span class="pill">${esc(SSTATUS[r.status] || r.status)}</span></h2>
+        <p class="muted">From ${who(r.user_id)} · ${when(r.created_at)}</p>
+        ${r.note ? `<p class="subnote"><b>Why:</b> ${esc(r.note)}</p>` : ''}
+        <dl>
+          ${r.original ? `<dt>Now</dt><dd>${esc(r.original)}</dd>` : ''}
+          <dt>${r.kind === 'related' ? 'Related' : 'Suggested'}</dt><dd>${esc(r.text || '')}</dd>
+          ${r.fact_kind && r.kind !== 'intro' ? `<dt>Kind</dt><dd>${r.fact_kind === 'documented' ? 'Documented' : 'Interpretation'}</dd>` : ''}
+          ${r.source ? `<dt>Source</dt><dd>${link(r.source)}</dd>` : ''}
+          ${r.review_note ? `<dt>Your message</dt><dd>${esc(r.review_note)}</dd>` : ''}
+        </dl>
+        ${r.status === 'pending' ? `<form class="decide">
+          ${r.kind !== 'related' ? `<label>Wording (you can tidy it before accepting)<textarea name="text" rows="${r.kind === 'intro' ? 4 : 2}" maxlength="1200">${esc(r.text || '')}</textarea></label>` : ''}
+          ${['add_fact', 'correct_fact'].includes(r.kind) ? `<label>Kind<select name="fact_kind"><option value="documented" ${r.fact_kind === 'documented' ? 'selected' : ''}>Documented (needs a source)</option><option value="interpretation" ${r.fact_kind === 'interpretation' ? 'selected' : ''}>Interpretation</option></select></label>` : ''}
+          ${['add_fact', 'correct_fact', 'intro'].includes(r.kind) ? `<label>Source<input name="source" type="url" maxlength="500" value="${esc(r.source || '')}" placeholder="https://…"></label>` : ''}
+          <label>Message to the member (needed to not accept; optional when accepting)<textarea name="message" rows="2" maxlength="1000"></textarea></label>
+          <p><button type="button" data-d="accept">Accept</button> <button type="button" class="quiet" data-d="decline">Don’t accept</button></p>
+        </form>` : ''}
+      </div></article>`).join('') || '<p class="muted">Nothing here.</p>'}</div>`);
+    $('#ef').onsubmit = e => { e.preventDefault(); edits(e.target.only.value); };
+    main.querySelectorAll('article.sug').forEach(a => a.querySelectorAll('.decide button').forEach(b => b.onclick = async () => {
+      const f = a.querySelector('.decide'), d = b.dataset.d;
+      a.querySelectorAll('button').forEach(x => x.disabled = true);
+      try {
+        await call('suggest-review', { id: a.dataset.id, decision: d, message: f.message.value, ...(f.text ? { text: f.text.value } : {}), ...(f.fact_kind ? { fact_kind: f.fact_kind.value } : {}), ...(f.source ? { source: f.source.value.trim() } : {}) });
+        edits(only, d === 'accept' ? 'Accepted. The page updates within about 2 minutes.' : 'Not accepted; the member sees your message.');
+      } catch (e) { say($('#esay'), e.message, false); a.querySelectorAll('button').forEach(x => x.disabled = false); }
+    }));
+  }
+
   // ---------- Pages: the founder's corrections for one aesthetic page (migration 0006) ----------
   const slugify = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   let dirNames = null;
@@ -379,7 +437,7 @@
     ]);
     if (pg.error) return show(`<h1>Pages</h1><p class="say error">${esc(pg.error.message)}</p><p>Has migration 0006 been run?</p>`);
     const p = pg.data || { title: names.find(n => slugify(n) === slug) || slug.replace(/-/g, ' '), intro: '', intro_kind: null, intro_source: '', decade: '', facts: [], related: [], hidden_media: [] };
-    const factRow = (f = {}) => `<li class="fact"><textarea name="ftext" maxlength="600" rows="2" aria-label="Fact">${esc(f.text || '')}</textarea>
+    const factRow = (f = {}, i = -1) => `<li class="fact" data-i="${i}"><textarea name="ftext" maxlength="600" rows="2" aria-label="Fact">${esc(f.text || '')}</textarea>
       <select name="fkind" aria-label="Kind of fact">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === (f.kind || 'documented') ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <input name="fsrc" type="url" maxlength="500" placeholder="https://… source" value="${esc(f.source || '')}" aria-label="Source"><button type="button" class="quiet fdel">Remove</button></li>`;
     const finds = (links.data || []).filter(l => l.discoveries);
@@ -393,7 +451,7 @@
           <label>This is<select name="intro_kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === (p.intro_kind || 'interpretation') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
           <label>Source<input name="intro_source" type="url" maxlength="500" placeholder="https://…" value="${esc(p.intro_source || '')}"></label></fieldset>
         <label>Decade or period (replaces the wiki’s)<input name="decade" maxlength="80" value="${esc(p.decade || '')}" placeholder="e.g. 1970s–1980s"></label>
-        <fieldset><legend>Facts (shown as “Notes from Rabbit Hole” near the top)</legend><ul class="facts-edit" id="facts">${p.facts.map(factRow).join('')}</ul>
+        <fieldset><legend>Facts (shown as “Notes from Rabbit Hole” near the top)</legend><ul class="facts-edit" id="facts">${p.facts.map((x, i) => factRow(x, i)).join('')}</ul>
           <button type="button" class="quiet" id="fadd">Add a fact</button></fieldset>
         <label>Related aesthetics (one per line, exact names; shown as a row of links)<textarea name="related" rows="4">${esc(p.related.join('\n'))}</textarea></label>
         <p><button type="submit">Save page</button> ${pg.data ? '<button type="button" class="quiet" id="preset">Reset to the wiki version</button>' : ''}</p>
@@ -406,14 +464,34 @@
         <td><button type="button" class="quiet tog" data-f="featured" data-v="${!l.featured}">${l.featured ? 'Unfeature' : '★ Feature'}</button> <button type="button" class="quiet tog" data-f="hidden" data-v="${!l.hidden}">${l.hidden ? 'Show again' : 'Hide here'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing saved from this aesthetic yet.</td></tr>'}
       </tbody></table></div>
       <h2>Hidden pictures (${p.hidden_media.length})</h2>
+      <h2>Earlier versions</h2>
+      <div id="phist"><p class="muted">Loading…</p></div>
+      <h2>Hidden pictures (${p.hidden_media.length})</h2>
       <ul class="hidden-media">${p.hidden_media.map(u => `<li><img class="thumb" src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"> <code>${esc(u.slice(0, 90))}</code> <button type="button" class="quiet unhide" data-u="${esc(u)}">Show again</button></li>`).join('') || '<li class="muted">None. Press “Hide here” on a picture while browsing the page.</li>'}</ul>`);
 
+    // Page history (migration 0011): every change keeps the version before it.
+    (async () => {
+      const h = await sb.from('aesthetic_page_revisions').select('id, before, changed_by, created_at').eq('aesthetic', slug).order('id', { ascending: false }).limit(30);
+      const box = $('#phist'); if (!box) return;
+      if (h.error) { box.innerHTML = '<p class="muted">Page history arrives with migration 0011 (docs/SETUP-ACCOUNTS.md, step 17).</p>'; return; }
+      const people = h.data.length ? (await sb.rpc('admin_users', { search: '', max_rows: 200 })).data || [] : [];
+      const who = id => { const x = people.find(u => u.id === id); return x ? '@' + esc(x.username || x.email) : 'the server'; };
+      box.innerHTML = h.data.length ? `<p class="muted">Each line is how the page looked <b>before</b> a change. Restoring puts that version back (and keeps the current one here too).</p><ul class="hist">${h.data.map(v => `<li data-id="${v.id}">${when(v.created_at)}, changed by ${who(v.changed_by)}: ${v.before ? `${(v.before.facts || []).length} facts, ${(v.before.related || []).length} related${v.before.decade ? ', ' + esc(v.before.decade) : ''} <button type="button" class="quiet hrest">Restore this version</button>` : 'the page was first created (before that, the wiki version)'}</li>`).join('')}</ul>` : '<p class="muted">No changes yet.</p>';
+      box.querySelectorAll('.hrest').forEach(b => b.onclick = async () => {
+        const v = h.data.find(x => String(x.id) === b.closest('li').dataset.id).before;
+        if (!confirm('Put this earlier version of the page back?')) return;
+        const { error } = await sb.from('aesthetic_pages').update({ title: v.title, intro: v.intro, intro_kind: v.intro_kind, intro_source: v.intro_source, decade: v.decade, facts: v.facts, related: v.related }).eq('aesthetic', slug);
+        if (error) return say($('#psay'), error.message, false);
+        await pageEditor(slug); say($('#psay'), 'Restored. The page updates within about 2 minutes.', true);
+      });
+    })();
     const f = $('#fpage');
     $('#fadd').onclick = () => $('#facts').insertAdjacentHTML('beforeend', factRow());
     $('#facts').onclick = e => { if (e.target.closest('.fdel')) e.target.closest('li').remove(); };
     f.onsubmit = async e => {
       e.preventDefault();
-      const facts = [...f.querySelectorAll('li.fact')].map(li => ({ text: li.querySelector('[name=ftext]').value.trim(), kind: li.querySelector('[name=fkind]').value, source: li.querySelector('[name=fsrc]').value.trim() || undefined })).filter(x => x.text);
+      // Members' credit on a fact (suggested edits) is kept when the founder edits it.
+      const facts = [...f.querySelectorAll('li.fact')].map(li => { const old = p.facts[+li.dataset.i] || {}; return { ...(old.by ? { by: old.by } : {}), ...(old.improved_by ? { improved_by: old.improved_by } : {}), text: li.querySelector('[name=ftext]').value.trim(), kind: li.querySelector('[name=fkind]').value, source: li.querySelector('[name=fsrc]').value.trim() || undefined }; }).filter(x => x.text);
       const bad = facts.find(x => x.kind === 'documented' && !x.source) || facts.find(x => x.source && !/^https:\/\//.test(x.source));
       if (bad) return say($('#psay'), `“${bad.text.slice(0, 50)}…” needs a source starting with https:// (or mark it as an interpretation).`, false);
       const intro = f.intro.value.trim();

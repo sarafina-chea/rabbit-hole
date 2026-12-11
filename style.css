@@ -641,3 +641,18 @@ body.accounts-on .card:has(> .dlink) > .react { top: 7px; left: 84px; }
 .sbox .pnote textarea { width: 100%; }
 .sbox .pnote small { font-weight: 400; color: var(--lobby-dim); }
 .sublist .impact { margin: 6px 0 0; }
+
+/* ---------- Suggested edits (js/suggest.js) and levels ---------- */
+.sform .only-correct, .sform .only-decade, .sform .only-fact, .sform .only-related, .sform .only-source { display: none; }
+.sform[data-kind="correct_fact"] .only-correct, .sform[data-kind="decade"] .only-decade, .sform[data-kind="related"] .only-related { display: grid; }
+.sform[data-kind="add_fact"] .only-fact, .sform[data-kind="correct_fact"] .only-fact { display: block; }
+.sform[data-kind="add_fact"] .only-source, .sform[data-kind="correct_fact"] .only-source, .sform[data-kind="intro"] .only-source { display: grid; }
+.sform[data-kind="related"] .only-text { display: none; }
+.sform .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.sform .opt { display: flex; gap: 10px; align-items: flex-start; margin: 6px 0; }
+.hero .psuggest { display: inline-block; margin: .6rem 1.2rem 0 0; font-size: .85rem; }
+.hero .pcontrib { margin-right: 1rem; }
+.pcredits { margin: 10px 0 0; font-size: .82rem; opacity: .85; }
+.fby { opacity: .75; font-size: .8em; }
+.level { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: .92rem; }
+.subh { margin: 2rem 0 .6rem; font-size: 1.3rem; }

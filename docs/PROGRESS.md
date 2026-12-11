@@ -19,7 +19,7 @@ pull request as the work it describes.
 | 2–4: Notes, Appreciate, New to me | ✅ Built and tested locally (migration 0010) |
 | 5 (first slice): Contribute and Review | ✅ Built and tested locally (migration 0007): pictures, links and knowledge; automatic screening; private storage for pending pictures; Studio review queue; credits on cards and profiles. |
 | 5: Reports and copyright | ✅ Built and tested locally (migration 0009): report button on cards and item pages, copyright notice form (no account needed), Studio → Reports, disputes, strikes. |
-| 5 (still to do) | Trust levels changing over time, suggested edits to aesthetic facts, adding a contribution to a collection while sending it |
+| 5: Trust levels, suggested edits, add to a collection | ✅ Built and tested locally (migration 0011). **Phase 5 is complete.** |
 | 6–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
@@ -58,6 +58,10 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Trust levels change on their own** (founder approved the defaults).
+  - **The rule:** Established after 5 published posts, Trusted after 20. Any takedown in the last 90 days means back to New member. All three numbers are switches in Studio.
+  - **The founder's say wins:** setting a level by hand stops automatic changes for that person until "Back to automatic". Curators and admins are never changed automatically.
+  - **Suggested edits always go to the founder.** Even Trusted members' edits wait for review, because they change the shared pages. Accepted edits name the member on the page. Every page change keeps an earlier version that can be restored.
 - 2026-12-11: **Appreciate and New to me are private.**
   - **What they mean:** "I love this" and "I'd never seen this before".
   - **Who sees what:** nobody sees who reacted, and no public counts are shown, as the spec asks.
@@ -136,6 +140,15 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0011 (trust and suggested edits):** applied, undone and reapplied locally. New `phase5.test.js`: 43/43 pass. It covers:
+  - **Trust:** levels rise after enough published posts and drop after a takedown; a hand-set level stays put until "Back to automatic"; the daily limit shown matches the level.
+  - **Suggested edits:** every kind can be sent; a documented fact needs a source; too-short introductions and unknown related aesthetics are refused; members can withdraw; others can't read them; only admins can accept or decline; declining needs a message; accepted edits change the page and credit the member; closed contributions stop members but not the founder.
+  - **Built but not covered by the test:** refusing duplicate suggestions, refusing blocked aesthetics, and warning when a fact changed after it was suggested.
+  - **Earlier versions:** saved on every page change and restorable from Studio.
+  - **Collections:** a post sent with a collection lands in it once published; someone else's collection is refused.
+
+  All other suites still pass: reactions 22/22, reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, Library 59/59, safety 31/31, accounts 69/69. **Not tested:** the live site.
 
 - **2026-12-11, migration 0010 (reactions and notes):** applied, undone and reapplied locally. New `reactions.test.js`: 22/22 pass. It covers:
   - **Reacting:** appreciate a live card (it's stored, and still marked after a reload); New to me and Appreciate on an item page; pressing again undoes; visitors are sent to sign in.
