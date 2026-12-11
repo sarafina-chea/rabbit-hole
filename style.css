@@ -76,6 +76,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   display: flex; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap;
   padding-block: var(--s3); min-height: 68px;
 }
+.topbar .wrap { max-width: 1600px; }
 .wordmark { display: inline-flex; align-items: center; margin-right: var(--s3); text-decoration: none; border-radius: 4px; }
 .wordmark img { display: block; height: 44px; width: auto; }
 .trail { display: flex; gap: 2px var(--s2); flex-wrap: wrap; align-items: center; font-size: .9rem; color: var(--ink); }
@@ -605,6 +606,8 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 /* Contribute (js/contribute.js) */
 .navlink.contrib-link { margin-left: auto; }
 .navlink.contrib-link:not([hidden]) + .library-link { margin-left: 0; }
+/* Keep Contribute, Library and the account link together on the right, signed in or out. */
+.navlink.contrib-link:not([hidden]) ~ .account-link { margin-left: 0; }
 .cform { display: grid; gap: 1rem; max-width: 46rem; }
 .cform fieldset { border: 1px solid var(--rule); background: var(--surface); border-radius: var(--r); padding: .8rem 1rem; display: grid; gap: .45rem; }
 .cform legend { font-weight: 700; padding: 0 .3rem; }
