@@ -42,7 +42,7 @@
     }
     mark(el);
   }
-  const isSaved = it => (it._discId && saved.ids.has(it._discId)) || (it.fp && saved.fps.has(it.fp));
+  const isSaved = it => !!((it._discId && saved.ids.has(it._discId)) || (it.fp && saved.fps.has(it.fp)));
   function mark(el) {
     const b = el.querySelector(':scope > .save'); if (!b) return;
     const on = isSaved(el._item || {});

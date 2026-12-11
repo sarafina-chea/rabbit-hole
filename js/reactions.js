@@ -15,7 +15,7 @@
   };
   // What this person has reacted to: by discovery id, and by fingerprint for live cards.
   const mine = { appreciate: { ids: new Set(), fps: new Set() }, new_to_me: { ids: new Set(), fps: new Set() } };
-  const has = (k, it) => (it._discId && mine[k].ids.has(it._discId)) || (it.fp && mine[k].fps.has(it.fp));
+  const has = (k, it) => !!((it._discId && mine[k].ids.has(it._discId)) || (it.fp && mine[k].fps.has(it.fp)));
 
   function buttons(it, cls) {
     const w = document.createElement('div'); w.className = cls;

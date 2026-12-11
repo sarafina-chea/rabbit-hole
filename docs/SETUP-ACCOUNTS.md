@@ -218,3 +218,14 @@ What it adds:
 
 **Undo:** `supabase/rollback/0011_trust_and_suggestions.sql`. It deletes all suggested edits and earlier page versions, and turns off automatic trust levels. Members keep their current levels.
 
+## 18. Turn on following people, recognition and notifications (1 minute)
+
+Run `supabase/migrations/0012_people_and_notifications.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **Follow people:** every public profile gets a **Follow** button. The new posts of people you follow show at the top of **Discover → Following**. It's private: nobody can see who follows them, and there are no follower counts.
+- **Recognition:** in **Studio → Recognition** you can name someone a **founding contributor** (once per person) or a **featured contributor** for an aesthetic. Each needs a short reason, which is shown on their profile. Featured contributors are also named on that aesthetic's page. Nothing is given automatically.
+- **Notifications:** a bell in the top bar. Members hear when their post goes live, is sent back or taken down; when a suggested edit is accepted or declined; when they're recognized; and, once a day per post, how many people saved it or reacted to it (never who). Members choose which kinds they get in **Settings → People and notifications**. Notifications are on the site only; nothing is emailed.
+
+**Undo:** `supabase/rollback/0012_people_and_notifications.sql`. It deletes all follows between members, all recognition and all notifications. Nothing else is touched.
+

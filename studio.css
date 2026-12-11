@@ -75,3 +75,4 @@ article.sub .decide { display: grid; gap: .4rem; margin-top: .6rem; }
 article.sub textarea { width: 100%; font: inherit; }
 .pill { display: inline-block; font-size: .75rem; font-weight: 700; padding: .1em .55em; border-radius: 4px; background: var(--pale-periwinkle); vertical-align: middle; }
 @media (max-width: 700px) { article.sub { grid-template-columns: 1fr; } }
+.box.wide { max-width: 40rem; }

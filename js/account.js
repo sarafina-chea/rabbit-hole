@@ -68,6 +68,7 @@
       a.textContent = name ? '@' + name : 'Your account';
       a.href = name ? '#u-' + name : '#settings';
     } else { a.textContent = 'Sign in'; a.href = '#signin'; }
+    window.RH_PEOPLE?.nav();
     // After signing in, come back to the page you were on.
     a.onclick = () => { if (!A.session && location.hash !== '#signin') sessionStorage.setItem('rh-back', location.hash || '#'); };
   }
@@ -259,6 +260,7 @@
       </form></section>
 
       <section class="panel" id="feedprefs" aria-labelledby="h-feed"></section>
+      <section class="panel" id="peopleprefs" aria-labelledby="h-people"></section>
 
       <section class="panel" aria-labelledby="h-sec"><h2 id="h-sec">Sign-in and security</h2>
         <p>Signed in as <b>${esc(user.email)}</b>.</p>
@@ -368,6 +370,7 @@
     };
     mfaPanel(sb);
     window.RH_DISCOVER?.settingsPanel($('#feedprefs'), sb);
+    window.RH_PEOPLE?.settingsPanel($('#peopleprefs'), sb);
   }
 
   // Two-step sign-in with an authenticator app (free in Supabase).
@@ -423,7 +426,7 @@
 
   async function exportData(sb) {
     const user = A.session.user;
-    const [p, r, f, sv, cs, mk, rx, sub] = await Promise.all([
+    const [p, r, f, sv, cs, mk, rx, sub, sg, mf, nt, rc] = await Promise.all([
       sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       sb.from('user_roles').select('role, restricted, suspended, updated_at').eq('user_id', user.id).maybeSingle(),
       sb.auth.mfa.listFactors(),
@@ -431,7 +434,11 @@
       sb.from('collections').select('id, title, description, is_public, created_at, updated_at, collection_items(discovery_id, position, note, added_at)').eq('owner', user.id),
       sb.from('aesthetic_marks').select('aesthetic, title, kind, created_at').eq('user_id', user.id),
       sb.from('reactions').select('kind, created_at, discoveries(id, title)').eq('user_id', user.id).limit(10000),
-      sb.from('submissions').select('*').eq('user_id', user.id).limit(5000)
+      sb.from('submissions').select('*').eq('user_id', user.id).limit(5000),
+      sb.from('page_suggestions').select('*').eq('user_id', user.id).limit(5000),
+      sb.from('member_follows').select('followee, created_at').eq('follower', user.id),
+      sb.from('notifications').select('kind, title, body, link, created_at, read_at').eq('user_id', user.id),
+      sb.from('recognitions').select('kind, aesthetic, aesthetic_title, reason, created_at').eq('user_id', user.id)
     ]);
     const out = {
       exported_at: new Date().toISOString(),
@@ -439,7 +446,8 @@
       account: { id: user.id, email: user.email, created_at: user.created_at, email_confirmed_at: user.email_confirmed_at, last_sign_in_at: user.last_sign_in_at },
       profile: p.data, role: r.data, saves: sv.data || [], collections: cs.data || [],
       followed_and_hidden_aesthetics: mk.data || [],
-      appreciated_and_new_to_me: rx.data || [], contributions: sub.data || [],
+      appreciated_and_new_to_me: rx.data || [], contributions: sub.data || [], suggested_edits: sg.data || [],
+      people_you_follow: mf.data || [], notifications: nt.data || [], recognition: rc.data || [],
       two_step_sign_in: (f.data?.all || []).map(x => ({ type: x.factor_type, status: x.status, created_at: x.created_at }))
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
@@ -489,6 +497,8 @@
     // What this member shared that was published (Contribute, migration 0007).
     const { data: contrib } = await sb.from('discoveries').select('*').eq('discovered_by', p.id).eq('origin', 'community').eq('status', 'published').order('created_at', { ascending: false }).limit(48);
     if (contrib?.length && window.RH_LIBRARY && window.RH_APP) { $('#pcontribs').hidden = false; window.RH_APP.mountCards($('#pcontrib'), contrib.map(window.RH_LIBRARY.asCard)); }
+    // Recognition and the Follow button (js/people.js, migration 0012).
+    await window.RH_PEOPLE?.profile(p, box, sb, mine);
   }
 
   // ---------- routing (called by app.js) ----------

@@ -21,7 +21,9 @@ pull request as the work it describes.
 | 5: Reports and copyright | ✅ Built and tested locally (migration 0009): report button on cards and item pages, copyright notice form (no account needed), Studio → Reports, disputes, strikes. |
 | 5: Trust levels, suggested edits, add to a collection | ✅ Built and tested locally (migration 0011). **Phase 5 is complete.** |
 | Brand refresh (pause between phases) | ✅ Built and checked locally: the founder's logo kit, colours and type across the site and Studio; aesthetic worlds unchanged. See `docs/BRAND.md`. |
-| 6–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
+| 6 (first part): Follow people, recognition, notifications | ✅ Built and tested locally (migration 0012). |
+| 6 (still to do) | Open Archives (requests for real gaps, recommended to people with matching interests); optional weekly email digest (needs a Brevo key in Vercel; the founder decides) |
+| 7–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -58,6 +60,13 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Phase 6, first part.**
+  - **Following people is private:** nobody sees who follows them and there are no follower counts (the spec). Only public profiles can be followed.
+  - **Recognition is always chosen by the founder:** founding contributor once per person, featured contributor per aesthetic, each with a public reason. Nothing is automatic, and there are no points, levels or leaderboards.
+  - **Impact notifications** count *different people* per post per day (saves, Appreciate, New to me), never name them, and don't grow if someone takes a reaction back and gives it again.
+  - **No email yet:** notifications are on the site only. A weekly email digest needs a Brevo key in Vercel and a schedule, so it waits for the founder's go-ahead rather than adding a switch that does nothing.
+  - **Bug found and fixed:** on shared posts, Save, Appreciate and New to me could show as already pressed for everyone. Fixed, and a check was added.
 
 - 2026-12-11: **Brand refresh** (founder's Brand Guide v1.0 and logo kit).
   - **Look:** light paper pages with ink text, a periwinkle top bar and home splash, deep periwinkle buttons and links, custard for Contribute and highlights.
