@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, edits, connections, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -275,6 +275,106 @@
       if (err) return say(out, /unique|duplicate/i.test(err.message) ? 'That connection is already published.' : err.message);
       connections(null, 'Added. It’s on both pages and the map.');
     };
+  }
+
+  // ---------- Editorial (migration 0016) ----------
+  // Hand-picked sections with a note in the founder's words. A pick shows only while it's live
+  // (between its start and end) and only if what it points to is really public.
+  const ESECTIONS = { discovery_week: ['Discovery of the Week', ['discovery']], through_their_eyes: ['Through Their Eyes', ['collection', 'member']],
+    forgotten_worlds: ['Forgotten Worlds', ['aesthetic']], sounds: ['Sounds from the Rabbit Hole', ['discovery']], from_archives: ['From the Archives', ['discovery']],
+    hidden_gems: ['Hidden Gems', ['discovery', 'aesthetic']] };
+  const ETARGET = { discovery: ['A find', 'Paste the find’s link (…#d-…)'], aesthetic: ['An aesthetic', 'Its exact name, e.g. Googie'], collection: ['A public collection', 'Paste the collection’s link (…#c-…)'], member: ['A member', 'Their username, e.g. @mae_s'] };
+  async function editorial(arg, msg = '') {
+    const { data: rows, error } = await sb.from('editorial_picks').select('*').order('section').order('position').order('starts_at', { ascending: false }).limit(500);
+    if (error) return show('<h1>Editorial</h1><p class="muted">Run migration 0016 to switch this on (docs/SETUP-ACCOUNTS.md, step 22).</p>');
+    const ids = (k, t) => [...new Set(rows.filter(r => r[k]).map(r => r[k]))];
+    const [ds, cs, ms] = await Promise.all([
+      ids('discovery_id').length ? sb.from('discoveries').select('id, title, status').in('id', ids('discovery_id')).then(r => r.data || []) : [],
+      ids('collection_id').length ? sb.from('collections').select('id, title, is_public').in('id', ids('collection_id')).then(r => r.data || []) : [],
+      ids('member_id').length ? sb.from('profiles').select('id, username, is_public').in('id', ids('member_id')).then(r => r.data || []) : []
+    ]);
+    const now = Date.now();
+    const what = r => r.target === 'discovery' ? (d => d ? `<a href="/#d-${esc(d.id)}" target="_blank" rel="noopener">${esc(d.title)}</a>${d.status !== 'published' ? ' <b>(taken down: not shown)</b>' : ''}` : '(deleted)')(ds.find(x => x.id === r.discovery_id))
+      : r.target === 'aesthetic' ? `<a href="/#t-${esc(r.aesthetic)}" target="_blank" rel="noopener">${esc(r.aesthetic_title)}</a>`
+      : r.target === 'collection' ? (c => c ? `<a href="/#c-${esc(c.id)}" target="_blank" rel="noopener">${esc(c.title)}</a>${c.is_public ? '' : ' <b>(now private: not shown)</b>'}` : '(deleted)')(cs.find(x => x.id === r.collection_id))
+      : (m => m ? `<a href="/#u-${esc(m.username)}" target="_blank" rel="noopener">@${esc(m.username)}</a>${m.is_public ? '' : ' <b>(profile now private: not shown)</b>'}` : '(deleted)')(ms.find(x => x.id === r.member_id));
+    const state = r => new Date(r.starts_at) > now ? `Scheduled for ${esc(new Date(r.starts_at).toLocaleDateString())}` : r.ends_at && new Date(r.ends_at) <= now ? 'Ended' : `Live${r.ends_at ? ' until ' + esc(new Date(r.ends_at).toLocaleDateString()) : ''}`;
+    show(`<h1>Editorial</h1>
+      <p class="muted">Pick things for the named sections on the home page and the editorial page, each with a short note in your words. Only what’s really public is shown: a find must be published, a collection and a member’s profile public. An empty section simply isn’t shown. Discovery of the Week lasts seven days unless you set an end.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="esay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="stack box wide" id="eform">
+        <label>Section <select name="section">${Object.entries(ESECTIONS).map(([k, [t]]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
+        <label id="etargetl">What <select name="target"></select></label>
+        <label><span id="ereflabel">Link or name</span> <input name="ref" required autocomplete="off" list="elist"></label><datalist id="elist"></datalist>
+        <label>Your note (shown publicly, up to 600 characters) <textarea name="note" rows="2" maxlength="600"></textarea></label>
+        <label>Start <input name="starts" type="date"></label>
+        <label>End (optional) <input name="ends" type="date"></label>
+        <label>Order within the section (lower first) <input name="position" type="number" value="0" min="-999" max="999"></label>
+        <div><button type="submit">Add pick</button></div>
+      </form>
+      ${Object.entries(ESECTIONS).map(([k, [t]]) => { const list = rows.filter(r => r.section === k); return `<h2>${esc(t)} (${list.length})</h2>${list.length ? `<ul class="clist-admin">${list.map(r => `<li class="epick" data-id="${esc(r.id)}">${what(r)} · <span class="pill">${state(r)}</span>${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ''}
+        <br>${!r.ends_at || new Date(r.ends_at) > now ? '<button type="button" class="quiet" data-eend>End now</button> ' : ''}<button type="button" class="quiet" data-edel>Remove</button></li>`).join('')}</ul>` : '<p class="muted">Nothing picked.</p>'}`; }).join('')}`);
+    const f = $('#eform'), out = $('#esay');
+    f.starts.value = new Date().toISOString().slice(0, 10);
+    const sync = () => {
+      const allowed = ESECTIONS[f.section.value][1];
+      f.target.innerHTML = allowed.map(t => `<option value="${t}">${esc(ETARGET[t][0])}</option>`).join('');
+      $('#etargetl').hidden = allowed.length < 2; syncRef();
+    };
+    const syncRef = () => {
+      $('#ereflabel').textContent = ETARGET[f.target.value][1];
+      if (f.target.value === 'aesthetic') directoryNames().then(n => { if ($('#elist')) $('#elist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+      else $('#elist').innerHTML = '';
+    };
+    f.section.onchange = sync; f.target.onchange = syncRef; sync();
+    const uuidIn = (v, p) => (String(v).match(new RegExp(p + '-?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})')) || String(v).match(/^\s*([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\s*$/) || [])[1];
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const section = f.section.value, target = f.target.value, ref = f.ref.value.trim();
+      const row = { section, target, note: f.note.value.trim() || null, position: Number(f.position.value) || 0 };
+      if (f.starts.value) row.starts_at = new Date(f.starts.value + 'T00:00:00').toISOString();
+      if (f.ends.value) row.ends_at = new Date(f.ends.value + 'T23:59:59').toISOString();
+      if (target === 'discovery') {
+        const id = uuidIn(ref, '#d');
+        const d = id ? (await sb.from('discoveries').select('id, status').eq('id', id).maybeSingle()).data : null;
+        if (!d) return say(out, 'That find wasn’t found. Paste the link of its page (it contains #d-).');
+        if (d.status !== 'published') return say(out, 'That find isn’t published, so it can’t be picked.');
+        row.discovery_id = d.id;
+      } else if (target === 'collection') {
+        const id = uuidIn(ref, '#c');
+        const c = id ? (await sb.from('collections').select('id, is_public, owner').eq('id', id).maybeSingle()).data : null;
+        if (!c) return say(out, 'That collection wasn’t found. Paste the link of its page (it contains #c-).');
+        const o = (await sb.from('profiles').select('is_public, username').eq('id', c.owner).maybeSingle()).data;
+        if (!c.is_public || !o?.is_public || !o?.username) return say(out, 'That collection (or its owner’s profile) isn’t public, so it can’t be picked.');
+        row.collection_id = c.id;
+      } else if (target === 'member') {
+        const m = (await sb.from('profiles').select('id, is_public').eq('username', ref.replace(/^@/, '').toLowerCase()).maybeSingle()).data;
+        if (!m) return say(out, 'No member has that username.');
+        if (!m.is_public) return say(out, 'That member’s profile isn’t public, so they can’t be picked.');
+        row.member_id = m.id;
+      } else {
+        const names = await directoryNames();
+        const name = names.find(n => n.toLowerCase() === ref.toLowerCase()) || (names.length ? null : ref);
+        if (!name) return say(out, `“${ref}” isn’t in the aesthetics list. Pick one of the suggestions.`);
+        Object.assign(row, { aesthetic: slugOf(name), aesthetic_title: name });
+      }
+      const { error: err } = await sb.from('editorial_picks').insert(row);
+      if (err) return say(out, err.message);
+      editorial(null, 'Added to ' + ESECTIONS[section][0] + '.');
+    };
+    main.querySelectorAll('[data-eend]').forEach(b => b.onclick = async () => {
+      const id = b.closest('[data-id]').dataset.id, r = rows.find(x => x.id === id);
+      const t = new Date(Math.max(Date.now(), new Date(r.starts_at).getTime() + 1000)).toISOString();
+      const { error: err } = await sb.from('editorial_picks').update({ ends_at: t }).eq('id', id);
+      if (err) return say(out, err.message);
+      editorial(null, 'Ended. It’s no longer shown.');
+    });
+    main.querySelectorAll('[data-edel]').forEach(b => b.onclick = async () => {
+      if (!confirm('Remove this pick?')) return;
+      const { error: err } = await sb.from('editorial_picks').delete().eq('id', b.closest('[data-id]').dataset.id);
+      if (err) return say(out, err.message);
+      editorial(null, 'Removed.');
+    });
   }
 
   function route() {

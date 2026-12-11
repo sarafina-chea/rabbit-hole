@@ -263,3 +263,22 @@ What it adds:
 
 **Undo:** `supabase/rollback/0015_dna_and_connections.sql`. It deletes every connection and suggestion, and every page's DNA. The rest of each page is kept.
 
+## 22. Turn on editorial sections (1 minute)
+
+Run `supabase/migrations/0016_editorial.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **Studio → Editorial:** pick things for six sections, each with a short note in your words:
+  - **Discovery of the Week:** one find, for seven days unless you set an end.
+  - **Through Their Eyes:** a member's public collection, or a member.
+  - **Forgotten Worlds:** aesthetics.
+  - **Sounds from the Rabbit Hole:** finds.
+  - **From the Archives:** finds.
+  - **Hidden Gems:** finds or aesthetics.
+
+  To pick a find or a collection, paste the link of its page. You can schedule a pick for later, end it, or remove it.
+- **Where it shows:** a **From the editors** block on the home page (Discovery of the Week and up to two more sections), the full **From the editors** page, and an **Editorial** tab in Discover.
+- **Nothing fake:** only what's really public is shown. A find must be published, and a collection or a member's profile must be public. A section with nothing in it isn't shown at all, and with no picks the home page looks as it does now.
+
+**Undo:** `supabase/rollback/0016_editorial.sql`. It deletes every pick. The finds, aesthetics, collections and members themselves are not touched.
+
