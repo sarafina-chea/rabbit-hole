@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, edits, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, reports, edits, connections, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -214,6 +214,69 @@
     });
   }
 
+  // ---------- Connections (migration 0015) ----------
+  // Typed links between aesthetics with an explanation. Members' suggestions wait here; the
+  // member is told the decision (with your message if you decline).
+  const CKINDS = { influence: 'Influence', shared_origins: 'Shared origins', visual_similarity: 'Looks alike', fashion: 'Fashion', art: 'Art', music: 'Music',
+    architecture: 'Architecture', typography: 'Typography', materials: 'Materials', palette: 'Colour palette', internet_subculture: 'Neighbouring internet subculture' };
+  async function connections(arg, msg = '') {
+    const { data: rows, error } = await sb.from('aesthetic_connections').select('*').order('created_at', { ascending: false }).limit(500);
+    if (error) return show('<h1>Connections</h1><p class="muted">Run migration 0015 to switch this on (docs/SETUP-ACCOUNTS.md, step 21).</p>');
+    const ids = [...new Set(rows.map(r => r.suggested_by).filter(Boolean))];
+    const people = ids.length ? must(await sb.from('profiles').select('id, username').in('id', ids)) : [];
+    const at = id => { const p = people.find(x => x.id === id); return p?.username ? '@' + esc(p.username) : 'a member'; };
+    const pending = rows.filter(r => r.status === 'pending'), live = rows.filter(r => r.status === 'published');
+    const line = r => `<b><a href="/#t-${esc(r.a)}" target="_blank" rel="noopener">${esc(r.a_title)}</a> ${r.kind === 'influence' ? '→' : '–'} <a href="/#t-${esc(r.b)}" target="_blank" rel="noopener">${esc(r.b_title)}</a></b> · ${esc(CKINDS[r.kind])} · ${r.basis === 'documented' ? 'Documented' : 'Interpretation'}${r.source ? ` (<a href="${esc(r.source)}" target="_blank" rel="noopener noreferrer nofollow">source</a>)` : ''}<br>${esc(r.explanation)}`;
+    show(`<h1>Connections</h1>
+      <p class="muted">How aesthetics connect, each with a short explanation. Published ones appear on both pages and on the map. For influence, the first aesthetic influenced the second. Members can suggest connections from any aesthetic page; they wait here for you.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="csay" role="status" aria-live="polite">${esc(msg)}</p>
+      <h2>Waiting for review (${pending.length})</h2>
+      ${pending.length ? pending.map(r => `<article class="box wide oareq" data-id="${esc(r.id)}"><p>${line(r)}</p><p class="muted">Suggested by ${at(r.suggested_by)} · ${esc(new Date(r.created_at).toLocaleDateString())}</p>
+        <label>Message to the member if you don’t accept it (optional)<textarea name="note" rows="2" maxlength="600"></textarea></label>
+        <div class="row"><button type="button" data-cop="published">Accept</button><button type="button" class="quiet" data-cop="declined">Don’t accept</button></div></article>`).join('') : '<p class="muted">Nothing waiting.</p>'}
+      <h2>Add a connection</h2>
+      <form class="stack box wide" id="cform">
+        <label>From (exact name) <input name="a" list="clist" required autocomplete="off" placeholder="e.g. Dark Academia"></label>
+        <label>To (exact name) <input name="b" list="clist" required autocomplete="off" placeholder="e.g. Gothic"></label><datalist id="clist"></datalist>
+        <label>How <select name="kind">${Object.entries(CKINDS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+        <label>Explanation (10–400 characters, shown publicly) <textarea name="explanation" rows="2" maxlength="400" required></textarea></label>
+        <label>This is <select name="basis"><option value="interpretation">Interpretation</option><option value="documented">Documented (needs a source)</option></select></label>
+        <label>Source <input name="source" type="url" maxlength="500" placeholder="https://…"></label>
+        <div><button type="submit">Add connection</button></div>
+      </form>
+      <h2>Published (${live.length})</h2>
+      ${live.length ? `<ul class="clist-admin">${live.map(r => `<li data-id="${esc(r.id)}">${line(r)}${r.suggested_by ? ` <span class="muted">· suggested by ${at(r.suggested_by)}</span>` : ''} <button type="button" class="quiet" data-cdel>Remove</button></li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}`);
+    directoryNames().then(n => { if ($('#clist')) $('#clist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+    const out = $('#csay');
+    main.querySelectorAll('[data-cop]').forEach(b => b.onclick = async () => {
+      const card = b.closest('[data-id]'), status = b.dataset.cop;
+      const { error: err } = await sb.from('aesthetic_connections').update({ status, review_note: status === 'declined' ? card.querySelector('[name=note]').value.trim() || null : null }).eq('id', card.dataset.id);
+      if (err) return say(out, /unique|duplicate/i.test(err.message) ? 'That connection is already published.' : err.message);
+      connections(null, status === 'published' ? 'Accepted. It’s on both pages and the map, and the member was told.' : 'Not accepted. The member was told.');
+    });
+    main.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => {
+      if (!confirm('Remove this connection from both pages and the map?')) return;
+      const { error: err } = await sb.from('aesthetic_connections').delete().eq('id', b.closest('[data-id]').dataset.id);
+      if (err) return say(out, err.message);
+      connections(null, 'Removed.');
+    });
+    const f = $('#cform');
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const names = await directoryNames();
+      const find = t => names.find(n => n.toLowerCase() === t.trim().toLowerCase()) || (names.length ? null : t.trim());
+      const a = find(f.a.value), b = find(f.b.value);
+      if (!a || !b) return say(out, 'Both aesthetics must be on the site. Pick names from the suggestions.');
+      if (slugOf(a) === slugOf(b)) return say(out, 'Choose two different aesthetics.');
+      if (f.explanation.value.trim().length < 10) return say(out, 'Write an explanation of at least 10 characters.');
+      if (f.basis.value === 'documented' && !/^https:\/\/\S+$/.test(f.source.value.trim())) return say(out, 'A documented connection needs a source starting with https://.');
+      const { error: err } = await sb.from('aesthetic_connections').insert({ a: slugOf(a), a_title: a, b: slugOf(b), b_title: b, kind: f.kind.value,
+        explanation: f.explanation.value.trim(), basis: f.basis.value, source: f.source.value.trim() || null });
+      if (err) return say(out, /unique|duplicate/i.test(err.message) ? 'That connection is already published.' : err.message);
+      connections(null, 'Added. It’s on both pages and the map.');
+    };
+  }
+
   function route() {
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
@@ -236,7 +299,7 @@
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
         ${s.reports_open != null ? stat(s.reports_open, 'reports waiting for a decision') : ''}
         ${s.suggestions_pending != null ? stat(s.suggestions_pending, 'suggested edits waiting') : ''}
-        ${s.recognitions != null ? stat(s.recognitions, 'recognitions given') : ''}${s.archive_open != null ? stat(s.archive_open, 'Open Archives requests open') + stat(s.archive_filled, 'Open Archives requests filled') : ''}${s.member_follows != null ? stat(s.member_follows, 'members following members') : ''}
+        ${s.recognitions != null ? stat(s.recognitions, 'recognitions given') : ''}${s.connections != null ? stat(s.connections, 'connections between aesthetics') + stat(s.connections_pending, 'suggested connections waiting') : ''}${s.trails_saved != null ? stat(s.trails_saved, 'trails saved') + stat(s.trails_shared, 'trails shared') : ''}${s.archive_open != null ? stat(s.archive_open, 'Open Archives requests open') + stat(s.archive_filled, 'Open Archives requests filled') : ''}${s.member_follows != null ? stat(s.member_follows, 'members following members') : ''}
         ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
@@ -559,6 +622,9 @@
   let dirNames = null;
   const directoryNames = async () => (dirNames ||= await fetch('/api/directory').then(r => r.ok ? r.json() : {}).then(d => d.names || []).catch(() => []));
   const KIND = { documented: 'Documented (needs a source)', interpretation: 'Interpretation (opinion or modern reading)' };
+  const FACETS = { palette: 'Colour palette', typography: 'Typography', motifs: 'Motifs', materials: 'Materials', textures: 'Textures', silhouettes: 'Silhouettes',
+    architecture: 'Architecture', periods: 'Periods', artists: 'Artists', designers: 'Designers', influences: 'Influences', music: 'Music' };
+  const DNAKIND = { documented: 'Documented (needs a source)', interpretation: 'Interpretation', editorial: 'Editorial suggestion' };
   const REL = { historical_origin: 'Historical origin', cultural_context: 'Cultural context', influence: 'Influence', modern_interpretation: 'Modern take', personal_expression: 'Personal expression', adjacent_reference: 'Nearby reference' };
 
   async function pages() {
@@ -594,6 +660,12 @@
       <select name="fkind" aria-label="Kind of fact">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === (f.kind || 'documented') ? 'selected' : ''}>${v}</option>`).join('')}</select>
       <input name="fsrc" type="url" maxlength="500" placeholder="https://… source" value="${esc(f.source || '')}" aria-label="Source"><button type="button" class="quiet fdel">Remove</button></li>`;
     const finds = (links.data || []).filter(l => l.discoveries);
+    // Aesthetic DNA (migration 0015): what the aesthetic is made of, each entry marked.
+    const hasDna = !pg.data || 'dna' in pg.data;
+    const dnaRow = (d = {}) => `<li class="fact dna"><select name="dfacet" aria-label="Part of the DNA">${Object.entries(FACETS).map(([k, v]) => `<option value="${k}" ${k === (d.facet || 'palette') ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <input name="dtext" maxlength="300" aria-label="What it is" placeholder="e.g. Muted browns and deep greens" value="${esc(d.text || '')}">
+      <select name="dkind" aria-label="Kind">${Object.entries(DNAKIND).map(([k, v]) => `<option value="${k}" ${k === (d.kind || 'interpretation') ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <input name="dsrc" type="url" maxlength="500" placeholder="https://… source" value="${esc(d.source || '')}" aria-label="Source"><button type="button" class="quiet fdel">Remove</button></li>`;
     show(`<p><a href="#pages">← All pages</a> · <a href="/#t-${esc(slug)}" target="_blank" rel="noopener">Open the page ↗</a></p>
       <h1>${esc(p.title)}</h1>
       <p class="say" id="psay" role="status" aria-live="polite"></p>
@@ -606,6 +678,8 @@
         <label>Decade or period (replaces the wiki’s)<input name="decade" maxlength="80" value="${esc(p.decade || '')}" placeholder="e.g. 1970s–1980s"></label>
         <fieldset><legend>Facts (shown as “Notes from Rabbit Hole” near the top)</legend><ul class="facts-edit" id="facts">${p.facts.map((x, i) => factRow(x, i)).join('')}</ul>
           <button type="button" class="quiet" id="fadd">Add a fact</button></fieldset>
+        ${hasDna ? `<fieldset><legend>Aesthetic DNA (shown as a card near the top). Keep what’s documented apart from modern readings.</legend><ul class="facts-edit" id="dna">${(p.dna || []).map(dnaRow).join('')}</ul>
+          <button type="button" class="quiet" id="dadd">Add to the DNA</button></fieldset>` : '<p class="muted">Aesthetic DNA arrives with migration 0015 (docs/SETUP-ACCOUNTS.md, step 21).</p>'}
         <label>Related aesthetics (one per line, exact names; shown as a row of links)<textarea name="related" rows="4">${esc(p.related.join('\n'))}</textarea></label>
         <p><button type="submit">Save page</button> ${pg.data ? '<button type="button" class="quiet" id="preset">Reset to the wiki version</button>' : ''}</p>
       </form>
@@ -616,7 +690,6 @@
         <td>${esc(REL[l.relationship] || l.relationship)}</td>
         <td><button type="button" class="quiet tog" data-f="featured" data-v="${!l.featured}">${l.featured ? 'Unfeature' : '★ Feature'}</button> <button type="button" class="quiet tog" data-f="hidden" data-v="${!l.hidden}">${l.hidden ? 'Show again' : 'Hide here'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing saved from this aesthetic yet.</td></tr>'}
       </tbody></table></div>
-      <h2>Hidden pictures (${p.hidden_media.length})</h2>
       <h2>Earlier versions</h2>
       <div id="phist"><p class="muted">Loading…</p></div>
       <h2>Hidden pictures (${p.hidden_media.length})</h2>
@@ -633,7 +706,7 @@
       box.querySelectorAll('.hrest').forEach(b => b.onclick = async () => {
         const v = h.data.find(x => String(x.id) === b.closest('li').dataset.id).before;
         if (!confirm('Put this earlier version of the page back?')) return;
-        const { error } = await sb.from('aesthetic_pages').update({ title: v.title, intro: v.intro, intro_kind: v.intro_kind, intro_source: v.intro_source, decade: v.decade, facts: v.facts, related: v.related }).eq('aesthetic', slug);
+        const { error } = await sb.from('aesthetic_pages').update({ title: v.title, intro: v.intro, intro_kind: v.intro_kind, intro_source: v.intro_source, decade: v.decade, facts: v.facts, related: v.related, ...('dna' in v ? { dna: v.dna } : {}) }).eq('aesthetic', slug);
         if (error) return say($('#psay'), error.message, false);
         await pageEditor(slug); say($('#psay'), 'Restored. The page updates within about 2 minutes.', true);
       });
@@ -641,18 +714,23 @@
     const f = $('#fpage');
     $('#fadd').onclick = () => $('#facts').insertAdjacentHTML('beforeend', factRow());
     $('#facts').onclick = e => { if (e.target.closest('.fdel')) e.target.closest('li').remove(); };
+    $('#dadd')?.addEventListener('click', () => $('#dna').insertAdjacentHTML('beforeend', dnaRow()));
+    $('#dna')?.addEventListener('click', e => { if (e.target.closest('.fdel')) e.target.closest('li').remove(); });
     f.onsubmit = async e => {
       e.preventDefault();
       // Members' credit on a fact (suggested edits) is kept when the founder edits it.
-      const facts = [...f.querySelectorAll('li.fact')].map(li => { const old = p.facts[+li.dataset.i] || {}; return { ...(old.by ? { by: old.by } : {}), ...(old.improved_by ? { improved_by: old.improved_by } : {}), text: li.querySelector('[name=ftext]').value.trim(), kind: li.querySelector('[name=fkind]').value, source: li.querySelector('[name=fsrc]').value.trim() || undefined }; }).filter(x => x.text);
+      const facts = [...f.querySelectorAll('li.fact:not(.dna)')].map(li => { const old = p.facts[+li.dataset.i] || {}; return { ...(old.by ? { by: old.by } : {}), ...(old.improved_by ? { improved_by: old.improved_by } : {}), text: li.querySelector('[name=ftext]').value.trim(), kind: li.querySelector('[name=fkind]').value, source: li.querySelector('[name=fsrc]').value.trim() || undefined }; }).filter(x => x.text);
       const bad = facts.find(x => x.kind === 'documented' && !x.source) || facts.find(x => x.source && !/^https:\/\//.test(x.source));
       if (bad) return say($('#psay'), `“${bad.text.slice(0, 50)}…” needs a source starting with https:// (or mark it as an interpretation).`, false);
+      const dna = [...f.querySelectorAll('li.dna')].map(li => ({ facet: li.querySelector('[name=dfacet]').value, text: li.querySelector('[name=dtext]').value.trim(), kind: li.querySelector('[name=dkind]').value, source: li.querySelector('[name=dsrc]').value.trim() || undefined })).filter(x => x.text);
+      const badDna = dna.find(x => x.kind === 'documented' && !x.source) || dna.find(x => x.source && !/^https:\/\//.test(x.source));
+      if (badDna) return say($('#psay'), `DNA: “${badDna.text.slice(0, 50)}” needs a source starting with https:// (or mark it as an interpretation or editorial suggestion).`, false);
       const intro = f.intro.value.trim();
       if (intro && f.intro_kind.value === 'documented' && !/^https:\/\//.test(f.intro_source.value.trim())) return say($('#psay'), 'A documented introduction needs a source starting with https://.', false);
       const related = [...new Set(f.related.value.split('\n').map(t => t.trim()).filter(Boolean))].map(t => names.find(n => n.toLowerCase() === t.toLowerCase()) || t);
       const unknown = related.filter(t => names.length && !names.includes(t));
       const row = { aesthetic: slug, title: f.title.value.trim(), intro: intro || null, intro_kind: intro ? f.intro_kind.value : null, intro_source: intro && f.intro_source.value.trim() ? f.intro_source.value.trim() : null,
-        decade: f.decade.value.trim() || null, facts, related: related.slice(0, 24), hidden_media: p.hidden_media };
+        decade: f.decade.value.trim() || null, facts, related: related.slice(0, 24), hidden_media: p.hidden_media, ...(hasDna ? { dna } : {}) };
       const { error } = await sb.from('aesthetic_pages').upsert(row, { onConflict: 'aesthetic' });
       if (error) return say($('#psay'), error.message, false);
       await pageEditor(slug);

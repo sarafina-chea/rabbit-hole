@@ -210,6 +210,16 @@
       case 'notes':   // the founder's facts for this aesthetic (js/pages.js)
         html = `<div class="pad"><h3>${esc(it.heading || 'Notes from Rabbit Hole')}</h3><ul class="facts">${(it.facts || []).map(f =>
           `<li><span class="fk ${f.kind === 'documented' ? 'doc' : 'int'}">${f.kind === 'documented' ? 'Documented' : 'Interpretation'}</span> ${esc(f.text)}${f.source && safeUrl(f.source) ? ` <a class="fsrc" href="${esc(safeUrl(f.source))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}${credits(f)}</li>`).join('')}</ul>${(it.credits || []).length ? `<p class="pcredits">Improved by ${it.credits.filter(u => /^[a-z0-9_]{3,30}$/.test(u)).map(u => `<a href="#u-${esc(u)}">@${esc(u)}</a>`).join(', ')}</p>` : ''}</div>`; break;
+      case 'dna': {   // Aesthetic DNA (js/pages.js, migration 0015): grouped by facet, each entry marked
+        const FACET = { palette: 'Colour palette', typography: 'Typography', motifs: 'Motifs', materials: 'Materials', textures: 'Textures', silhouettes: 'Silhouettes',
+          architecture: 'Architecture', periods: 'Periods', artists: 'Artists', designers: 'Designers', influences: 'Influences', music: 'Music' };
+        const KIND = { documented: ['doc', 'Documented'], interpretation: ['int', 'Interpretation'], editorial: ['ed', 'Editorial suggestion'] };
+        const groups = Object.keys(FACET).map(f => [f, (it.dna || []).filter(d => d.facet === f)]).filter(([, l]) => l.length);
+        html = `<div class="pad"><h3>${esc(it.heading || 'Aesthetic DNA')}</h3><dl class="dna">${groups.map(([f, l]) => `<dt>${FACET[f]}</dt>${l.map(d => {
+          const [c, t] = KIND[d.kind] || KIND.interpretation, src = d.source && safeUrl(d.source);
+          return `<dd><span class="fk ${c}">${t}</span> ${esc(d.text)}${src ? ` <a class="fsrc" href="${esc(src)}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</dd>`; }).join('')}`).join('')}</dl></div>`;
+        break;
+      }
       case 'quote':
         html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? '· ' + ext(it.source, 'source') : ''}</cite></blockquote>`; break;
       case 'fact':
@@ -329,7 +339,7 @@
       case 'quote': return c >= 4 ? 2 : c <= 2 ? c : 1;
       case 'music': return el.classList.contains('cover') ? (c >= 5 && r < .12 ? 2 : 1) : (c <= 2 ? c : 1);
       case 'embed': case 'video': return wide;
-      case 'notes': return c <= 2 ? c : 2;
+      case 'notes': case 'dna': return c <= 2 ? c : 2;
       case 'link': case 'knowledge': return 1;
       case 'chips': return c <= 2 ? c : (it.chips || []).length > 12 && c >= 4 ? 2 : 1;
       case 'screen': return c <= 2 ? c : (it.items || []).some(s => s.poster) && c >= 4 ? 2 : 1;

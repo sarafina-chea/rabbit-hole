@@ -180,18 +180,26 @@ module.exports = async (req, res) => {
       if (!SLUG.test(slug)) return res.status(400).json({ error: 'Unknown aesthetic' });
       if (!base() || !secret) return res.json({ page: null, items: [] });
       if (await safety.blockedSlug(slug)) return res.status(451).json({ error: 'This aesthetic isn’t available on Rabbit Hole.' });
-      const [pg, links, gone, sugg] = await Promise.all([
-        supa('/rest/v1/aesthetic_pages?select=title,intro,intro_kind,intro_source,decade,facts,related,hidden_media,updated_at&aesthetic=eq.' + slug, { key: secret }),
+      const PAGE_COLS = 'title,intro,intro_kind,intro_source,decade,facts,related,hidden_media,updated_at';
+      const [pg0, links, gone, sugg, conn] = await Promise.all([
+        supa(`/rest/v1/aesthetic_pages?select=${PAGE_COLS},dna&aesthetic=eq.` + slug, { key: secret }),
         supa(`/rest/v1/discovery_aesthetics?select=relationship,featured,featured_at,discoveries!inner(${DISC_FIELDS})&aesthetic=eq.${slug}&hidden=eq.false&discoveries.status=eq.published&order=featured.desc,featured_at.desc.nullslast,created_at.desc&limit=120`, { key: secret }),
         // Taken down after a report (or hidden while reports are looked at): live cards for them are dropped too.
         supa('/rest/v1/discoveries?select=fingerprint,media_url&status=in.(removed,quarantined)&order=created_at.desc&limit=2000', { key: secret }),
         // Members whose suggested edits were accepted (migration 0011), credited on the page.
-        supa('/rest/v1/page_suggestions?select=user_id&status=eq.accepted&aesthetic=eq.' + slug + '&limit=500', { key: secret })
+        supa('/rest/v1/page_suggestions?select=user_id&status=eq.accepted&aesthetic=eq.' + slug + '&limit=500', { key: secret }),
+        // Connections to other aesthetics (migration 0015).
+        supa(`/rest/v1/aesthetic_connections?select=id,a,a_title,b,b_title,kind,explanation,basis,source,suggested_by&status=eq.published&or=(a.eq.${slug},b.eq.${slug})&order=created_at&limit=60`, { key: secret })
       ]);
+      // Before migration 0015 there's no DNA column: ask again without it.
+      const pg = pg0.ok ? pg0 : await supa(`/rest/v1/aesthetic_pages?select=${PAGE_COLS}&aesthetic=eq.` + slug, { key: secret });
       let credits = [];
-      const who = [...new Set((sugg.ok ? sugg.data : []).map(x => x.user_id))].slice(0, 50);
+      const connections = conn.ok ? conn.data : [];
+      const who = [...new Set([...(sugg.ok ? sugg.data : []).map(x => x.user_id), ...connections.map(c => c.suggested_by).filter(Boolean)])].slice(0, 50);
+      const names = new Map();
       if (who.length) {
-        const pr = await supa('/rest/v1/profiles?select=username&username=not.is.null&id=in.(' + who.join(',') + ')', { key: secret });
+        const pr = await supa('/rest/v1/profiles?select=id,username,is_public&username=not.is.null&id=in.(' + who.join(',') + ')', { key: secret });
+        for (const x of pr.data || []) names.set(x.id, x);
         credits = (pr.data || []).map(x => x.username).filter(Boolean).sort();
       }
       // Before migration 0006 these columns don't exist: fall back to plain links.
@@ -204,6 +212,8 @@ module.exports = async (req, res) => {
       return res.json({
         page: pg.ok ? pg.data?.[0] || null : null,
         credits,
+        // Who suggested a connection is named only if their profile is public.
+        connections: connections.map(({ suggested_by, ...c }) => ({ ...c, credit: names.get(suggested_by)?.is_public ? names.get(suggested_by).username : null })),
         removed: gone.ok ? { fps: gone.data.map(d => d.fingerprint).filter(Boolean), media: gone.data.map(d => d.media_url).filter(Boolean) } : { fps: [], media: [] },
         items: rows.map(r => ({ ...r.discoveries, relationship: r.relationship, featured: !!r.featured }))
       });

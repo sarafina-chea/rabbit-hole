@@ -137,6 +137,7 @@
       world.querySelector('header.hero')?.append(c, e);
       window.RH_PEOPLE?.featured(world.querySelector('header.hero'), slug);
       window.RH_ARCHIVES?.forAesthetic(world.querySelector('header.hero'), slug);
+      window.RH_CONNECTIONS?.heroLinks(world.querySelector('header.hero'), slug);
     });
     let data = null;
     try { const r = await fetch('/api/rh?action=page&slug=' + encodeURIComponent(slug)); if (r.ok) data = await r.json(); } catch {}
@@ -152,6 +153,10 @@
 
     const top = [];
     if (page?.facts?.length) top.push({ id: 'pnotes-' + slug, kind: 'notes', facts: page.facts, credits: data?.credits || [] });
+    // Aesthetic DNA and connections to other aesthetics (migration 0015).
+    if (page?.dna?.length) top.push({ id: 'pdna-' + slug, kind: 'dna', dna: page.dna });
+    const conn = window.RH_CONNECTIONS?.card(slug, data?.connections);
+    if (conn) top.push(conn);
     if (page?.related?.length) top.push({ id: 'prel-' + slug, kind: 'links', heading: 'Related aesthetics', style: 'related', links: page.related.map(t => ({ title: t, blurb: 'chosen by Rabbit Hole' })) });
     const cards = items.map(cardOf);
     top.push(...cards.filter(c => c._featured));

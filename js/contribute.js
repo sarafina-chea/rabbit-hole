@@ -201,8 +201,10 @@
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
           <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
       }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>
-      ${await (window.RH_SUGGEST?.mineList(sb, acc.session.user.id) || '')}`, true);
+      ${await (window.RH_SUGGEST?.mineList(sb, acc.session.user.id) || '')}
+      ${await (window.RH_CONNECTIONS?.mineList(sb, acc.session.user.id) || '')}`, true);
     window.RH_SUGGEST?.wire(mine);
+    window.RH_CONNECTIONS?.wire(sb, mine);
     document.querySelectorAll('.sublist .wd').forEach(b => b.onclick = async () => {
       if (!confirm('Withdraw this contribution? It won’t be reviewed, and an uploaded picture is deleted.')) return;
       try { await api('withdraw', { id: b.closest('li').dataset.id }); mine(); } catch (e) { alert(e.message); }

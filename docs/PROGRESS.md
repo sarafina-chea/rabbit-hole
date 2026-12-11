@@ -25,7 +25,8 @@ pull request as the work it describes.
 | 6 (second part): Open Archives | ✅ Built and tested locally (migration 0013). |
 | 6 (optional) | Weekly email digest: needs a Brevo key in Vercel and a schedule. Waiting for the founder to decide. |
 | 7 (first part): Rabbit Trails | ✅ Built and tested locally (migration 0014). |
-| 7 (still to do) | Aesthetic DNA, typed relationships and the map; editorial sections |
+| 7 (second part): Aesthetic DNA, connections, map | ✅ Built and tested locally (migration 0015). |
+| 7 (still to do) | Editorial sections |
 | 8 | Not started: the beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
@@ -42,6 +43,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (DNA and connections):** after that pull request is merged (after Trails), run `supabase/migrations/0015_dna_and_connections.sql` (SETUP step 21). Then add some DNA and a few connections to your favourite aesthetics in Studio, so the map has something to show.
 
 **Status 2026-12-11 (Rabbit Trails):** after the Trails pull request is merged (after Open Archives), run `supabase/migrations/0014_rabbit_trails.sql` (SETUP step 20).
 
@@ -68,6 +71,13 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Phase 7, Aesthetic DNA and connections.**
+  - **DNA lives with the page:** it's stored with the aesthetic page, so page history and restore cover it. Every entry must say whether it's documented (with a source), an interpretation or an editorial suggestion. That keeps history apart from modern readings (the spec).
+  - **The connection types are the spec's list:** influence, shared origins, looks alike, fashion, art, music, architecture, typography, materials, colour palette and neighbouring internet subculture. Only influence has a direction.
+  - **Suggestions are moderated:** members' suggestions are always held for review, even if a browser tries to publish one. Restricted members can't suggest. There's a limit of 10 a day, and duplicates are refused. Accepted suggestions credit the member (only if their profile is public) and count as improvements.
+  - **The map is simple on purpose:** the aesthetic in the middle, its connections around it, and theirs one step out, at most eight per neighbour. There's no physics engine or extra library. A plain list underneath carries the same information for screen readers.
+  - **The old "Related aesthetics" list stays** beside connections. It's quick to fill, while connections carry an explanation.
+  - **Also fixed:** Studio's page editor showed an empty "Hidden pictures" heading twice.
 - 2026-12-11: **Phase 7, Rabbit Trails.**
   - **What counts as a trail:** following links inside a rabbit hole extends the path, as before. Opening an aesthetic any other way (search, the lobby) starts a new one. A single aesthetic isn't a trail.
   - **History is private:** it's on by default and members can switch it off. With it off, the database refuses to store paths, even if a browser tries. It can be cleared and is never shown on profiles. The newest 100 paths are kept, so it can't grow without limit.
