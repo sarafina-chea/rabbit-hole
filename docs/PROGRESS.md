@@ -193,6 +193,12 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0016 (editorial sections):** applied, undone and reapplied locally. New `editorial.test.js`: 23/23 pass.
+  - **Bug found and fixed after merging:** the home page's "From the editors" block loaded the sign-in library for every visitor, and the accounts suite caught it. Picks are public, so they're now read with a plain request.
+  - **Whole regression run:** phase6 40, phase5 43, contribute 59, pages 32, discover 39, reactions 22, reports 41, safety 31, library 59, archives 39, trails 29, connections 31, editorial 23 and accounts 69. All pass.
+    - Discover and archives each failed once in the full run, because of leftover test data and slow outside images. Both pass when run on their own.
+  - **Accessibility (axe):** 0 problems on the editorial page (visitor and admin), the home page with picks, Discover and Studio → Editorial.
+  - **Not tested:** the live site, and how the picks look with live data.
 - **2026-12-11, migration 0015 (Aesthetic DNA, connections, map):** applied, undone and reapplied locally. New `connections.test.js`: 31/31 pass. It covers:
   - **DNA:** editing, the source rule, page history, and that members can't edit it.
   - **Connections:** adding, no duplicates either way round, suggesting (direction, source rule, no self-publishing or self-approval, restricted members and visitors refused), accepting and declining with notifications, "Your contributions", both pages, the map and its list, private profiles not credited, removing, and the overview.
