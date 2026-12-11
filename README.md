@@ -16,11 +16,14 @@ The aesthetic's own **Aesthetics Wiki** page is the backbone. The feed reads its
 | Prose | Text cards, credited to the Aesthetics Wiki (CC BY-SA 3.0) |
 
 Topics with no wiki page (a singer, a painter, a garment) fall back to Wikipedia.
-Wiki images are never used (unclear license). Every picture carries its author, license and a source link.
+Pictures uploaded to the Aesthetics Wiki itself (lead image, inline pictures, galleries) are shown too, credited "Aesthetics Wiki · Rights unclear" with a link to the file. This is a personal, non-commercial project; set `WIKI_IMAGES=off` in Vercel to turn every wiki picture off at once (feeds and title cards). Other pictures carry their author, license and source link.
 
 `api/data/aesthetics.json` adds hand-picked extras per aesthetic (image searches, museum searches, songs, artists). It adds to the wiki, it never replaces it.
 
 Optional Vercel settings: `CONTACT_EMAIL` (Wikimedia asks for it), `YOUTUBE_API_KEY` (videos that play in the page), `TMDB_API_KEY` (film and TV posters). Missing keys only remove that content.
+
+## Browsing all aesthetics (`api/cards.js`)
+`#all` lists every aesthetic in the wiki's "List of Aesthetics" (about 1,160) as title cards, 24 per page, with an A to Z bar, search and numbered pages. Each card shows the wiki page's lead picture, the name in that aesthetic's colours and font, its decade and a few motifs. One wiki request builds up to 50 cards, and Vercel caches each page for a day. The home page shows 12 "Today's rabbit holes", changing daily.
 
 ## Layout (`app.js`, `style.css`)
 A masonry grid that fills the screen: columns of about 250px (2 on a phone, 5 on a laptop, 8 on a wide monitor). Cards span 1 to 3 columns depending on what they are, so some things are big and others small. Click a picture for the full-size viewer and credit.

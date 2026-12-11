@@ -17,7 +17,7 @@
   const safeUrl = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && (!hosts || hosts.some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
   // Every outside address is checked against these lists. Add a host here when
   // adding a source, or its cards will silently disappear.
-  const IMG_HOSTS = ['wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org'];
+  const IMG_HOSTS = ['static.wikia.nocookie.net', 'wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org'];
   const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com', 'openverse.org', 'artic.edu', 'clevelandart.org', 'apple.com', 'aesthetics.fandom.com', 'spotify.com', 'themoviedb.org'];
   const AUDIO_HOSTS = ['itunes.apple.com'];
 
@@ -377,7 +377,7 @@
       document.body.appendChild(d);
     }
     const u = safeUrl(it.url, IMG_HOSTS);
-    d.innerHTML = `<button class="x" type="button" aria-label="Close">×</button><img src="${esc(u)}" alt="${esc(it.title)}"><div class="info"><b>${esc(it.title)}</b><span>${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)}${it.via ? ' · ' + esc(it.via) : ''} · ${ext(it.source, 'Source and full credit', [...IMG_HOSTS, ...LINK_HOSTS])}</span>${it.about && S.mode === 'live' ? `<span>${hole(it.about, 'Fall into “' + esc(it.about) + '” ↓', 'fall')}</span>` : ''}</div>`;
+    d.innerHTML = `<button class="x" type="button" aria-label="Close">×</button><img src="${esc(u)}" alt="${esc(it.title)}" referrerpolicy="no-referrer"><div class="info"><b>${esc(it.title)}</b><span>${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)}${it.via ? ' · ' + esc(it.via) : ''} · ${ext(it.source, 'Source and full credit', [...IMG_HOSTS, ...LINK_HOSTS])}</span>${it.about && S.mode === 'live' ? `<span>${hole(it.about, 'Fall into “' + esc(it.about) + '” ↓', 'fall')}</span>` : ''}</div>`;
     d.showModal();
   }
 
@@ -425,7 +425,10 @@
     const world = document.createElement('div'); world.id = 'world';
     applyTheme(world, theme);
     const orn = `<svg class="orn" viewBox="0 0 120 20" aria-hidden="true"><path d="M2 10h40m36 0h40M60 3c6 0 10 4 10 7s-4 7-10 7-10-4-10-7 4-7 10-7z" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="60" cy="10" r="2.5" fill="currentColor"/></svg>`;
-    const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}${t.decade ? ' · ' + esc(t.decade) : ''}</p><h1>${esc(t.display || t.title)}</h1><p>${esc(t.description || '')}</p>${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
+    // The first card already opens with the description: don't repeat it in the header.
+    const leadCard = first.items.find(i => i.lead);
+    const showDesc = t.description && !(leadCard && leadCard.body.startsWith(t.description.slice(0, 40)));
+    const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}${t.decade ? ' · ' + esc(t.decade) : ''}</p><h1>${esc(t.display || t.title)}</h1>${showDesc ? `<p>${esc(t.description)}</p>` : ''}${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
     const textSource = fromWiki ? `${ext(t.url, 'the Aesthetics Wiki')} (CC BY-SA 3.0)` : `${ext(t.url, 'Wikipedia')} (CC BY-SA 4.0)`;
     world.innerHTML = `${S.mode === 'snapshot' ? '<p class="notice wrap" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live from the Aesthetics Wiki, museums, Wikimedia Commons, Openverse and Apple Music, and never runs out.</p>' : ''}<div class="wrap"><header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header></div><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits wrap">Text from ${textSource}, shortened. Each picture carries its own author and license; open it for the full credit. Song previews courtesy of Apple Music. Reformatted by Rabbit Hole.</p>`;
     $('#app').replaceChildren(world);
@@ -472,8 +475,41 @@
     sentinelIO.observe(el);
   }
 
-  // ---------- lobby ----------
-  const SAMPLE_NAMES = ['City Pop', 'Rococo', 'Cottagecore', 'Dark Academia', 'Vaporwave', 'Art Deco', 'Gothic', 'Bauhaus', 'Y2K', 'Fairycore', 'Brutalism', 'Ukiyo-e', 'Art Nouveau', 'Baroque', 'Memphis'];
+  // ---------- lobby and the "all rabbit holes" page ----------
+  const SAMPLE_NAMES = ['City Pop', 'Rococo', 'Cottagecore', 'Dark Academia', 'Vaporwave', 'Art Deco', 'Gothic', 'Bauhaus', 'Y2K', 'Fairycore', 'Brutalism', 'Ukiyo-e', 'Art Nouveau', 'Baroque', 'Memphis Design'];
+  const HEADING_FONTS = [...new Set(FONT_PAIRS.map(p => p[0]))].map(f => f.replace(/ /g, '+'));
+
+  async function getCards(params) {
+    if (S.mode !== 'live') throw new Error('offline');
+    const r = await fetch('/api/cards?' + new URLSearchParams(params));
+    if (!r.ok) throw new Error('Cards unavailable');
+    return r.json();
+  }
+
+  // A title card: the aesthetic's picture, its name in its own colours and font,
+  // the decade and a few motifs. With no picture, a pattern in its colours.
+  function titleCard(c, i = 0) {
+    const t = normalizeTheme(S.themes[slug(c.title)], c.title);
+    const img = safeUrl(c.image, IMG_HOSTS);
+    const r = rng(hash32(c.title));
+    const shape = ['tall', 'square', 'tall', 'wide'][Math.floor(r() * 4)];
+    const style = `--bg:${t.background};--fg:${t.foreground};--accent:${t.accent};--secondary:${t.secondary};--hf:'${t.headingFont}',Georgia,serif`;
+    return `<li class="tcard ${img ? '' : 'noimg'} ${shape}" style="${style};animation-delay:${Math.min(i, 24) * 25}ms"><a href="#t-${slug(c.title)}" data-title="${esc(c.title)}">
+      <span class="pic">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="pat" aria-hidden="true"></span>`}</span>
+      <span class="label"><b>${esc(c.title)}</b>${c.decade ? `<small>${esc(c.decade)}</small>` : ''}${c.motifs?.length ? `<span class="motifs">${c.motifs.slice(0, 3).map(m => `<i>${esc(m)}</i>`).join('')}</span>` : ''}</span>
+    </a></li>`;
+  }
+  const cardGrid = (cards, cls = '') => `<ul class="tgrid ${cls}">${cards.map(titleCard).join('')}</ul>`;
+  const wikiNote = '<p class="cardnote">Pictures and descriptions from the <a href="https://aesthetics.fandom.com/wiki/List_of_Aesthetics" target="_blank" rel="noopener noreferrer">Aesthetics Wiki</a>. Picture rights belong to their owners; this is a personal, non-commercial project.</p>';
+
+  // Twelve aesthetics a day: the two hand-designed worlds plus ten picked by date.
+  function todaysPicks(names) {
+    const r = rng(hash32(new Date().toISOString().slice(0, 10)));
+    const pool = names.filter(n => !['City Pop', 'Rococo'].includes(n)), picks = ['City Pop', 'Rococo'];
+    while (picks.length < 12 && pool.length) picks.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    return picks;
+  }
+
   let directory = null;
   async function getDirectory() {
     if (directory) return directory;
@@ -481,20 +517,97 @@
     return (directory = SAMPLE_NAMES);
   }
 
+  function finder(value = '') {
+    return `<form class="finder" id="finder" role="search"><input id="q" type="search" placeholder="Search ${directory && directory.length > 100 ? directory.length.toLocaleString() + ' ' : ''}aesthetics, or type any topic" autocomplete="off" aria-label="Search aesthetics" value="${esc(value)}"><button>Search</button></form><ul class="names" id="names" hidden></ul>`;
+  }
+  function wireFinder() {
+    const list = $('#names'), q = $('#q');
+    if (!q) return;
+    const draw = () => {
+      const f = q.value.trim().toLowerCase();
+      if (!f || !directory) { list.hidden = true; return; }
+      const hits = directory.filter(n => n.toLowerCase().includes(f)).slice(0, 14);
+      list.hidden = false;
+      list.innerHTML = hits.map(n => `<li><a href="#t-${slug(n)}" data-title="${esc(n)}">${esc(n)}</a></li>`).join('') || '<li class="dim">No aesthetic by that name. Press Search to look for it anyway.</li>';
+    };
+    q.oninput = draw;
+    $('#finder').onsubmit = e => {
+      e.preventDefault();
+      const v = q.value.trim(); if (!v) return;
+      const exact = directory?.find(n => n.toLowerCase() === v.toLowerCase());
+      if (exact) { S.titles.set(slug(exact), exact); location.hash = '#t-' + slug(exact); }
+      else if (directory?.some(n => n.toLowerCase().includes(v.toLowerCase()))) location.hash = '#all/1/q/' + encodeURIComponent(v);
+      else { S.titles.set(slug(v), v); location.hash = '#t-' + slug(v); }
+    };
+  }
+
   async function lobby() {
-    ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail();
-    const feat = [['city-pop', 'City Pop', 'sunset', 'Pink-sky Japan, car stereos and city lights, 1975 to 1989.'], ['rococo', 'Rococo', 'arch', 'Shells, mirrors and powder-blue rooms of 18th-century France.']];
-    const cards = feat.map(([k, n, cls, d]) => {
-      const t = normalizeTheme(S.themes[k], n); loadFonts(t.fontSpecs);
-      return `<a class="world-card ${cls}" href="#t-${k}" data-title="${esc(n)}" style="--bg:${t.background};--fg:${t.foreground};--accent:${t.accent};--hf:'${t.headingFont}',serif;--bf:'${t.bodyFont}',serif"><h2 style="${cls === 'sunset' ? `font-family:'${t.accentFont}',cursive;text-shadow:3px 3px 0 ${t.accent}` : `font-family:'${t.accentFont}',cursive;color:${t.accent}`}">${n}</h2><p>${d}</p><span class="go">Fall in</span></a>`;
-    }).join('');
-    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a link to a person, place or sound and fall into that one instead.</p><form class="finder" id="finder"><input id="q" type="search" list="dir" placeholder="Search aesthetics or type any topic" autocomplete="off" aria-label="Search aesthetics"><button>Open</button></form><ul class="names" id="names"></ul><div class="worlds">${cards}</div></section>`;
+    const token = ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail(); audio.pause();
+    loadFonts(HEADING_FONTS);
+    $('#app').innerHTML = `<section class="lobby wrap"><h1>Pick an aesthetic.<br>Keep falling.</h1><p class="lede">Every aesthetic is its own world with its own look. Scroll as far as you like, then follow a person, a song or a related aesthetic and fall into that one instead.</p>${finder()}
+      <div class="shelf-head"><h2>Today's rabbit holes</h2><a class="more" href="#all">Browse all aesthetics →</a></div>
+      <div id="picks"><ul class="tgrid">${Array.from({ length: 12 }, () => '<li class="tcard ghost"></li>').join('')}</ul></div>
+      <p class="browse"><a class="btn" href="#all" id="browse-all">Browse all aesthetics, A to Z →</a></p></section>`;
     const names = await getDirectory();
-    const list = $('#names'); if (!list) return;
-    const draw = (f = '') => { list.innerHTML = names.filter(n => n.toLowerCase().includes(f.toLowerCase())).slice(0, 60).map(n => `<li><a href="#t-${slug(n)}" data-title="${esc(n)}">${esc(n)}</a></li>`).join('') || '<li style="color:var(--lobby-dim)">No match in the directory. Press Open to try it anyway.</li>'; };
-    draw();
-    $('#q').oninput = e => draw(e.target.value);
-    $('#finder').onsubmit = e => { e.preventDefault(); const v = $('#q').value.trim(); if (v) { S.titles.set(slug(v), v); location.hash = '#t-' + slug(v); } };
+    if (token !== S.token) return;
+    $('#q').placeholder = `Search ${names.length > 100 ? names.length.toLocaleString() + ' ' : ''}aesthetics, or type any topic`;
+    if (names.length > 100) $('#browse-all').textContent = `Browse all ${names.length.toLocaleString()} aesthetics, A to Z →`;
+    wireFinder();
+    const picks = todaysPicks(names);
+    try {
+      const j = await getCards({ titles: picks.join('|') });
+      if (token === S.token) $('#picks').innerHTML = cardGrid(j.cards) + wikiNote;
+    } catch {
+      if (token === S.token) $('#picks').innerHTML = cardGrid(picks.map(title => ({ title })));
+    }
+  }
+
+  // #all            -> page 1, A to Z
+  // #all/3          -> page 3
+  // #all/1/a/G      -> names starting with G
+  // #all/2/q/core   -> names containing "core"
+  function pager(page, pages, base) {
+    if (pages <= 1) return '';
+    const nums = new Set([1, 2, pages - 1, pages, page - 2, page - 1, page, page + 1, page + 2].filter(n => n >= 1 && n <= pages));
+    const sorted = [...nums].sort((a, b) => a - b);
+    let out = '', prev = 0;
+    for (const n of sorted) {
+      if (n - prev > 1) out += '<span class="gap">…</span>';
+      out += n === page ? `<span class="cur" aria-current="page">${n}</span>` : `<a href="${base(n)}">${n}</a>`;
+      prev = n;
+    }
+    return `<nav class="pager" aria-label="Pages">${page > 1 ? `<a class="step" href="${base(page - 1)}">← Previous</a>` : '<span class="step off">← Previous</span>'}<span class="nums">${out}</span>${page < pages ? `<a class="step" href="${base(page + 1)}">Next →</a>` : '<span class="step off">Next →</span>'}</nav>`;
+  }
+
+  async function allPage(page, mode, value) {
+    const token = ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail(); audio.pause();
+    loadFonts(HEADING_FONTS);
+    await getDirectory();
+    if (token !== S.token) return;
+    const params = { page: String(page) };
+    if (mode === 'a') params.letter = value;
+    if (mode === 'q') params.q = value;
+    const base = n => `#all/${n}${mode ? `/${mode}/${encodeURIComponent(value)}` : ''}`;
+    const title = mode === 'a' ? `Aesthetics starting with ${value === '#' ? 'a number or symbol' : value}` : mode === 'q' ? `Aesthetics matching “${value}”` : 'All rabbit holes';
+    $('#app').innerHTML = `<section class="lobby allpage wrap"><h1>${esc(title)}</h1>${finder(mode === 'q' ? value : '')}<nav class="az" id="az" aria-label="Jump to a letter"></nav><div id="cards"><ul class="tgrid">${Array.from({ length: 24 }, () => '<li class="tcard ghost"></li>').join('')}</ul></div></section>`;
+    wireFinder();
+    scrollTo(0, 0);
+    let j;
+    try { j = await getCards(params); }
+    catch (e) {
+      if (token !== S.token) return;
+      const names = (directory || SAMPLE_NAMES).slice((page - 1) * 24, page * 24);
+      $('#cards').innerHTML = `<p class="notice">Title cards are unavailable right now (${esc(e.message)}). Here are the names instead.</p>${cardGrid(names.map(title => ({ title })))}`;
+      return;
+    }
+    if (token !== S.token) return;
+    const L = j.letters || {};
+    $('#az').innerHTML = `<a href="#all" class="${!mode ? 'on' : ''}">All</a>` + ['#', ...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l =>
+      L[l] ? `<a href="#all/1/a/${encodeURIComponent(l)}" class="${mode === 'a' && value === l ? 'on' : ''}" title="${L[l]} aesthetics">${l}</a>` : `<span>${l}</span>`).join('');
+    const from = (j.page - 1) * j.per + 1, to = Math.min(j.total, j.page * j.per);
+    $('#cards').innerHTML = j.total
+      ? `<p class="count">${from}–${to} of ${j.total.toLocaleString()}${mode ? ` · <a href="#all">show all ${j.all.toLocaleString()}</a>` : ''}</p>${cardGrid(j.cards)}${pager(j.page, j.pages, base)}${wikiNote}`
+      : `<p class="lede">Nothing matches. <a href="#t-${slug(value)}" data-title="${esc(value)}">Fall into “${esc(value)}” anyway</a> or <a href="#all">see all aesthetics</a>.</p>`;
   }
 
   function renderTrail() {
@@ -506,10 +619,15 @@
   // ---------- routing ----------
   function route() {
     const h = location.hash.slice(1);
+    $('#viewer')?.open && $('#viewer').close();
     if (h.startsWith('t-') && h.length > 2) {
       const s = h.slice(2);
       const title = S.titles.get(s) || s.replace(/-/g, ' ');
       openTopic(title, s);
+    } else if (h === 'all' || h.startsWith('all/')) {
+      const [, page, mode, ...rest] = h.split('/');
+      const value = rest.length ? decodeURIComponent(rest.join('/')) : '';
+      allPage(Math.max(1, parseInt(page, 10) || 1), ['a', 'q'].includes(mode) && value ? mode : '', value);
     } else lobby();
   }
   document.addEventListener('click', e => {
