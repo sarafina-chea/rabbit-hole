@@ -114,10 +114,12 @@
     }
     d.onclose = () => opener?.focus();
     const me = ACC().session.user.id;
-    const [cols, inn] = await Promise.all([
+    const [cols, inn, sv] = await Promise.all([
       sb.from('collections').select('id, title, is_public').eq('owner', me).order('updated_at', { ascending: false }),
-      sb.from('collection_items').select('collection_id').eq('discovery_id', id)
+      sb.from('collection_items').select('collection_id').eq('discovery_id', id),
+      sb.from('saves').select('*').eq('user_id', me).eq('discovery_id', id).maybeSingle()
     ]);
+    const hasNotes = sv.data && 'note' in sv.data;     // migration 0010
     const inSet = new Set((inn.data || []).map(r => r.collection_id));
     const title = it.title || it.heading || it.big || 'Discovery';
     d.innerHTML = `<form method="dialog" class="sbox">
@@ -125,6 +127,7 @@
       <fieldset><legend>Add to collections</legend>
         <ul class="clist">${(cols.data || []).map(c => `<li><label class="check"><input type="checkbox" value="${c.id}" ${inSet.has(c.id) ? 'checked' : ''}> <span>${esc(c.title)}${c.is_public ? ' <small>public</small>' : ''}</span></label></li>`).join('') || '<li class="muted">No collections yet. Make your first one below.</li>'}</ul>
       </fieldset>
+      ${hasNotes ? `<label class="field pnote"><span>Private note <small>(only you see it)</small></span><textarea name="pnote" rows="2" maxlength="2000" placeholder="Why you saved it, where you’d use it…">${esc(sv.data.note || '')}</textarea></label>` : ''}
       <div class="newc"><label class="field"><span>New collection</span><input name="newtitle" maxlength="120" placeholder="e.g. Moodboard for my zine"></label><button type="button" class="btn quiet" id="mk">Create and add</button></div>
       <p class="say" role="status" aria-live="polite"></p>
       <div class="row"><a href="#d-${id}" class="btn quiet" id="godetail">See its page</a><button type="button" class="btn quiet" id="unsave">Remove from Library</button><button class="btn" value="done">Done</button></div>
@@ -145,6 +148,18 @@
       await sb.from('collection_items').insert({ collection_id: c.id, discovery_id: id, position: Math.floor(Date.now() / 1000) });
       openSaveBox(sb, id, it, opener);
     };
+    const pn = d.querySelector('[name=pnote]');
+    if (pn) {
+      let last = pn.value;
+      const keep = async () => {
+        if (pn.value === last) return;
+        const { error } = await sb.from('saves').update({ note: pn.value.trim() || null }).eq('user_id', me).eq('discovery_id', id);
+        if (error) return say('Couldn’t save your note.');
+        last = pn.value; say('Note saved.', true);
+      };
+      pn.addEventListener('change', keep);
+      d.addEventListener('close', keep, { once: true });
+    }
     d.querySelector('#godetail').onclick = () => d.close();
     d.querySelector('#unsave').onclick = async () => {
       await sb.from('saves').delete().eq('user_id', me).eq('discovery_id', id);
@@ -181,23 +196,43 @@
         <p class="say" role="status" aria-live="polite"></p>
         <ul class="ctiles" id="ctiles"><li class="muted">Loading…</li></ul></section>
       <section class="panel" aria-labelledby="h-saved"><h2 id="h-saved">Saved</h2>
-        <label class="field search"><span>Search your saves</span><input type="search" id="q" placeholder="Title, artist, source…"></label>
+        <div class="lfilter" role="group" aria-label="Show"><button type="button" data-show="saved" aria-pressed="true">Saved</button><button type="button" data-show="appreciate" aria-pressed="false">♥ Appreciated</button><button type="button" data-show="new_to_me" aria-pressed="false">✦ New to me</button></div>
+        <label class="field search"><span>Search</span><input type="search" id="q" placeholder="Title, artist, source, your notes…"></label>
         <p class="muted" id="count" role="status" aria-live="polite"></p>
         <div class="shelfwrap"><div id="shelf"></div></div></section>`);
     $('#app .acct').classList.add('library');
-    const [{ data: cols }, { data: saves }] = await Promise.all([
+    const [{ data: cols }, { data: saves }, reacts] = await Promise.all([
       sb.from('collections').select('id, title, is_public, cover_discovery, updated_at, collection_items(count)').eq('owner', me).order('updated_at', { ascending: false }),
-      sb.from('saves').select('created_at, discoveries(*)').eq('user_id', me).order('created_at', { ascending: false }).limit(1000)
+      sb.from('saves').select('*, discoveries(*)').eq('user_id', me).order('created_at', { ascending: false }).limit(1000),
+      sb.from('reactions').select('kind, created_at, discoveries(*)').eq('user_id', me).order('created_at', { ascending: false }).limit(2000)   // migration 0010
     ]);
     await drawTiles($('#ctiles'), sb, cols || [], 'Make one above, or press Save on anything in a rabbit hole and pick “Create and add”.');
-    const all = (saves || []).map(s => s.discoveries).filter(Boolean);
+    const notes = new Map((saves || []).map(s => [s.discovery_id, s.note || '']));
+    const lists = {
+      saved: (saves || []).map(s => s.discoveries).filter(Boolean),
+      appreciate: (reacts.data || []).filter(r => r.kind === 'appreciate').map(r => r.discoveries).filter(Boolean),
+      new_to_me: (reacts.data || []).filter(r => r.kind === 'new_to_me').map(r => r.discoveries).filter(Boolean)
+    };
+    if (reacts.error) $('#app .lfilter').hidden = true;     // before migration 0010
+    let show = 'saved';
+    const WORD = { saved: ['saved', 'saves', 'Nothing saved yet. Open any rabbit hole and press <b>Save</b> on a picture, song, video or fact.'],
+      appreciate: ['appreciated', 'things you appreciated', 'Nothing appreciated yet. Press <b>♥ Appreciate</b> on anything you love.'],
+      new_to_me: ['marked new to you', 'things new to you', 'Nothing marked yet. Press <b>✦ New to me</b> on things you’d never seen before.'] };
     const draw = () => {
+      const all = lists[show], [w, many, empty] = WORD[show];
       const q = $('#q').value.trim().toLowerCase();
-      const list = q ? all.filter(d => [d.title, d.creator, d.note, d.source_name, d.license].join(' ').toLowerCase().includes(q)) : all;
-      $('#count').textContent = all.length ? (q ? `${list.length} of ${all.length} saves match.` : `${all.length} saved.`) : '';
+      const list = q ? all.filter(d => [d.title, d.creator, d.note, d.source_name, d.license, notes.get(d.id)].join(' ').toLowerCase().includes(q)) : all;
+      $('#count').textContent = all.length ? (q ? `${list.length} of ${all.length} ${many} match.` : `${all.length} ${w}.`) : '';
       shelf($('#shelf'), list);
-      if (!all.length) $('#shelf').innerHTML = '<p class="empty">Nothing saved yet. Open any rabbit hole and press <b>Save</b> on a picture, song, video or fact.</p>';
+      if (!all.length) $('#shelf').innerHTML = `<p class="empty">${empty}</p>`;
       else if (!list.length) $('#shelf').innerHTML = '<p class="empty">Nothing matches that search.</p>';
+    };
+    $('#app .lfilter').onclick = e => {
+      const b = e.target.closest('button[data-show]'); if (!b) return;
+      show = b.dataset.show;
+      $('#app .lfilter').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+      $('#h-saved').textContent = { saved: 'Saved', appreciate: 'Appreciated', new_to_me: 'New to me' }[show];
+      draw();
     };
     let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(draw, 150); };
     draw();
@@ -344,9 +379,15 @@
     $('#app .acct').classList.add('library', 'discovery');
     APP().mountCards($('#main1'), [asCard(d)], { cols: 1 });
     $('#main1 .dlink')?.remove();   // it would only link to this same page
+    $('#main1 .react')?.remove();  // the page has its own Appreciate and New to me buttons
+    if (window.RH_REACTIONS) $('#main1').after(window.RH_REACTIONS.bar({ _discId: d.id, title: d.title, fp: d.fingerprint }));
+    if (ACC().session) {
+      const { data: mySave } = await sb.from('saves').select('*').eq('user_id', ACC().session.user.id).eq('discovery_id', d.id).maybeSingle();
+      if (mySave?.note) { const n = document.createElement('p'); n.className = 'mynote'; n.innerHTML = `<b>Your private note:</b> ${esc(mySave.note)}`; (document.querySelector('#app .dreact') || $('#main1')).after(n); }
+    }
     const rep = document.createElement('p'); rep.className = 'dreport';
     rep.innerHTML = `<button type="button" class="btn quiet" id="dreport">Report</button> <a href="#copyright/${esc(d.id)}">Is this your work? Send a copyright notice</a>`;
-    $('#main1').after(rep);
+    (document.querySelector('#app .mynote') || document.querySelector('#app .dreact') || $('#main1')).after(rep);
     $('#dreport').onclick = e => window.RH_REPORTS?.open({ _discId: d.id, title: d.title }, e.currentTarget);
     if (related.length) shelf($('#rel'), related);
   }

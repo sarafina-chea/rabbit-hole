@@ -178,12 +178,23 @@
         const [label, cls] = STATUS[s.status] || [s.status, ''];
         return `<li data-id="${esc(s.id)}"><div class="subthumb" data-pic="${s.file_path ? '1' : ''}"></div><div><b>${esc(s.title)}</b> <span class="pill ${cls}">${label}</span><br>
           <small class="muted">${{ upload: 'Picture', link: 'Link', knowledge: 'Knowledge' }[s.kind]} · ${(s.aesthetics || []).map(a => esc(a.replace(/-/g, ' '))).join(', ')} · sent ${new Date(s.created_at).toLocaleDateString()}</small>
+          ${s.status === 'published' && s.discovery_id ? `<p class="impact" data-d="${esc(s.discovery_id)}" hidden></p>` : ''}
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
           <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
       }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>`, true);
     document.querySelectorAll('.sublist .wd').forEach(b => b.onclick = async () => {
       if (!confirm('Withdraw this contribution? It won’t be reviewed, and an uploaded picture is deleted.')) return;
       try { await api('withdraw', { id: b.closest('li').dataset.id }); mine(); } catch (e) { alert(e.message); }
+    });
+    // Private totals for your published posts (migration 0010): never who, only how many.
+    sb.rpc('my_impact').then(({ data }) => {
+      for (const r of data || []) {
+        const el = document.querySelector(`.sublist .impact[data-d="${r.discovery_id}"]`); if (!el) continue;
+        const bits = [[r.appreciations, 'appreciated it', 'appreciated it'], [r.new_to_me, 'person said it was new to them', 'people said it was new to them'], [r.saves, 'saved it', 'saved it']]
+          .filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`);
+        el.innerHTML = bits.length ? `<small>${bits.join(' · ')}. <span class="muted">Only you see this.</span></small>` : '<small class="muted">No reactions yet. Only you will see them when they come.</small>';
+        el.hidden = false;
+      }
     });
     // A copyright takedown can be disputed once (a "counter-notice").
     document.querySelectorAll('.sublist .dsp').forEach(b => b.onclick = () => {

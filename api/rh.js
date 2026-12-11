@@ -4,6 +4,7 @@
 //                                        every table is protected by Row Level Security)
 //   POST /api/rh?action=delete-account  deletes the signed-in person's account
 //   POST /api/rh?action=save            stores a sealed feed card as a discovery (once) and saves it
+//   POST /api/rh?action=store           stores a sealed feed card (once) and returns its id (for reactions)
 //                                        to the signed-in person's library
 //   GET  /api/rh?action=page&slug=x     the founder's corrections for an aesthetic page, and the
 //                                        saved finds linked to it (featured first)
@@ -136,6 +137,22 @@ module.exports = async (req, res) => {
       if (!sv.ok) console.error('save record', sv.status, sv.data?.message);
       if (!sv.ok) return res.status(sv.status === 400 ? 409 : 502).json({ error: /up to/.test(sv.data?.message || '') ? sv.data.message : 'Could not save. Please try again.' });
       return res.json({ id: d.id, saved: true });
+    }
+
+    // A sealed feed card stored as a discovery (once), so a member can Appreciate it or mark it
+    // New to me. The reaction itself is written by the browser, under the database's own rules.
+    if (action === 'store') {
+      if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
+      const secret = process.env.SUPABASE_SECRET_KEY;
+      if (!base() || !publicKey() || !secret) return res.status(503).json({ error: 'Accounts are not set up' });
+      const user = await currentUser(req);
+      if (!user) return res.status(401).json({ error: 'Please sign in again' });
+      const item = bodyOf(req).item;
+      if (!capture.verify(item) || !/^[a-z0-9-]{1,120}$/.test(item.hole || '')) return res.status(400).json({ error: 'This card can’t be stored. Reload the page and try again.' });
+      if (await safety.blockedSlug(item.hole)) return res.status(451).json({ error: 'This aesthetic isn’t available on Rabbit Hole.' });
+      const st = await storeDiscovery(item, secret);
+      if (st.error) return res.status(st.status).json({ error: st.error });
+      return res.json({ id: st.d.id });
     }
 
     // ---------- reports and copyright notices ----------

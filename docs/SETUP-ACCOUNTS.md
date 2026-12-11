@@ -193,3 +193,15 @@ What it adds:
 
 **Undo:** `supabase/rollback/0009_reports.sql`. That deletes all reports. Anything already taken down stays down.
 
+## 16. Turn on Appreciate, New to me and private notes (1 minute)
+
+Run `supabase/migrations/0010_reactions_and_notes.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **♥ Appreciate** and **✦ New to me** buttons on every card (top left, when you point at it) and on each item's page.
+- **Private notes:** the box that opens when you save something has a **Private note**, and the item's page shows it.
+- **Library filters:** Library can show **Saved**, **Appreciated** or **New to me**, and its search includes your notes.
+- **Private impact counts:** members who shared something see private counts on Contribute → Your contributions (for example "3 appreciated it"). Nobody ever sees who reacted, and there are no public counts.
+
+**Undo:** `supabase/rollback/0010_reactions_and_notes.sql`. That deletes all reactions and notes on saves. The saves themselves stay.
+

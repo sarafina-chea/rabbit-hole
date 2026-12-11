@@ -37,7 +37,7 @@
       A.session = session;
       if (event === 'SIGNED_OUT') { A.me = null; A.role = null; }
       // Supabase asks that no other Supabase call runs inside this callback.
-      setTimeout(() => refreshMe().then(() => { nav(); window.RH_LIBRARY?.loadSaved(); window.RH_DISCOVER?.reset(); }), 0);
+      setTimeout(() => refreshMe().then(() => { nav(); window.RH_LIBRARY?.loadSaved(); window.RH_REACTIONS?.load(); window.RH_DISCOVER?.reset(); }), 0);
     });
     const { data } = await A.sb.auth.getSession();
     A.session = data.session;
@@ -423,20 +423,23 @@
 
   async function exportData(sb) {
     const user = A.session.user;
-    const [p, r, f, sv, cs, mk] = await Promise.all([
+    const [p, r, f, sv, cs, mk, rx, sub] = await Promise.all([
       sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       sb.from('user_roles').select('role, restricted, suspended, updated_at').eq('user_id', user.id).maybeSingle(),
       sb.auth.mfa.listFactors(),
-      sb.from('saves').select('created_at, discoveries(id, title, kind, creator, source_url, license, rights_status)').eq('user_id', user.id).limit(5000),
+      sb.from('saves').select('*, discoveries(id, title, kind, creator, source_url, license, rights_status)').eq('user_id', user.id).limit(5000),
       sb.from('collections').select('id, title, description, is_public, created_at, updated_at, collection_items(discovery_id, position, note, added_at)').eq('owner', user.id),
-      sb.from('aesthetic_marks').select('aesthetic, title, kind, created_at').eq('user_id', user.id)
+      sb.from('aesthetic_marks').select('aesthetic, title, kind, created_at').eq('user_id', user.id),
+      sb.from('reactions').select('kind, created_at, discoveries(id, title)').eq('user_id', user.id).limit(10000),
+      sb.from('submissions').select('*').eq('user_id', user.id).limit(5000)
     ]);
     const out = {
       exported_at: new Date().toISOString(),
-      note: 'Everything Rabbit Hole stores about your account. Contributions will be added here when that feature arrives.',
+      note: 'Everything Rabbit Hole stores about your account.',
       account: { id: user.id, email: user.email, created_at: user.created_at, email_confirmed_at: user.email_confirmed_at, last_sign_in_at: user.last_sign_in_at },
       profile: p.data, role: r.data, saves: sv.data || [], collections: cs.data || [],
       followed_and_hidden_aesthetics: mk.data || [],
+      appreciated_and_new_to_me: rx.data || [], contributions: sub.data || [],
       two_step_sign_in: (f.data?.all || []).map(x => ({ type: x.factor_type, status: x.status, created_at: x.created_at }))
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
@@ -525,6 +528,6 @@
       if (!ok && welcome) setTimeout(() => { const f = $('#f'); if (f) say(f, 'Your email is confirmed. Please sign in.', 'ok'); }, 400);
       return;
     }
-    if (hasSavedSession()) { try { await client(); nav(); window.RH_LIBRARY?.loadSaved(); } catch {} }
+    if (hasSavedSession()) { try { await client(); nav(); window.RH_LIBRARY?.loadSaved(); window.RH_REACTIONS?.load(); } catch {} }
   })();
 })();

@@ -293,6 +293,7 @@
     if (it.by && /^[a-z0-9_]{3,30}$/.test(it.by)) html += `<p class="byline">Shared by <a href="#u-${esc(it.by)}">@${esc(it.by)}</a></p>`;
     el.innerHTML = html;
     window.RH_LIBRARY?.decorate(el, it);          // the Save button (js/library.js)
+    window.RH_REACTIONS?.decorate(el, it);        // Appreciate and New to me (js/reactions.js)
     window.RH_REPORTS?.decorate(el, it);          // the Report button (js/reports.js)
     return el;
   }
