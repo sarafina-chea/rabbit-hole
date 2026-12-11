@@ -1,5 +1,7 @@
 # Rabbit Hole
 
+> **Rabbit Hole 2.0 is under way.** Start with `docs/PROGRESS.md`, `docs/SPEC.md` and `docs/AUDIT-AND-PLAN.md`.
+
 Pick an aesthetic and keep scrolling. Every aesthetic on the Aesthetics Wiki opens as its own themed world with an endless, image-first feed, and every person, song, motif or related aesthetic in it opens a new rabbit hole.
 
 ## How the feed works (`api/feed.js`)
