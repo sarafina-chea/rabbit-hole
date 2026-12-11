@@ -46,7 +46,7 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
-**Status 2026-12-11 (Phase 8):** after that pull request is merged, run `supabase/migrations/0018_beta.sql` (SETUP step 24). Then follow `docs/BETA.md` to start the invite-only beta.
+**Status 2026-12-11 (Phase 8):** after that pull request is merged, run `supabase/migrations/0018_beta.sql` (SETUP step 24), then `supabase/migrations/0019_profile_privacy.sql` (step 25). Then follow `docs/BETA.md` to start the invite-only beta.
 
 **Status 2026-12-11 (fixes before the beta):** after that pull request is merged, run `supabase/migrations/0017_member_reports.sql` (SETUP step 23).
 
@@ -79,6 +79,17 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Phase 8 security pass: members' private settings are now private** (migration 0019).
+  - **Found during the pass:** any visitor could read every public member's interests, notification choices, trail-history setting and 18+ confirmation time through the database address.
+  - **The fix:** others now get only the public profile columns, and each member reads their own settings through `my_profile()`.
+  - **The rest of the pass found nothing to fix:**
+    - every table has row rules, and visitors can't write to any table;
+    - every function with extra rights has a fixed search path, and the admin ones refuse visitors;
+    - no one can change roles directly;
+    - every server action that changes something checks who's signed in, and admin actions check for an admin;
+    - the live site sends the expected security headers.
+
+  `supabase/tests/security-audit.sql` repeats these checks on demand.
 - 2026-12-11: **Phase 8, the beta tools.**
   - **Feedback is the beta's user research.** A small Feedback button for signed-in members only; it's private to them and the founder.
   - **The page address is optional and is the only extra thing sent.** Nothing else is collected about the member's device or browser.

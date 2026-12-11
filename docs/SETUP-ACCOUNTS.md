@@ -314,3 +314,19 @@ What it adds:
 `docs/BETA.md` is the checklist for starting the beta.
 
 **Undo:** `supabase/rollback/0018_beta.sql`. It deletes all feedback.
+
+## 25. Keep members' private settings private (1 minute)
+
+Run `supabase/migrations/0019_profile_privacy.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+**Why:** until now, anyone could read every public member's private settings through the database's web address, even without signing in. That included their chosen interests, notification choices, whether trail history was on, and when they confirmed they're 18 or over. Nothing on the website showed these, but they could be fetched.
+
+**After this step:**
+- Visitors and other members can read only the public parts of a profile: username, name, bio, website, pictures, favourite aesthetics, and when they joined.
+- Each member still sees all of their own settings.
+
+**Check it worked:** open the site, sign in, and visit **Settings**. Your interests and notification choices should still be there.
+
+**Undo:** `supabase/rollback/0019_profile_privacy.sql`. Only use it if the site breaks after this step: it makes the private settings readable again.
+
+**Security check:** `supabase/tests/security-audit.sql` is a read-only check you can run in the SQL editor at any time. It lists anything risky: tables without row rules, tables visitors can write to, profile columns visitors can read, and who can change roles. The comments say what each part should show.

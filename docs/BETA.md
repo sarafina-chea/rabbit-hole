@@ -9,8 +9,8 @@ This is the founder's checklist for Phase 8. Work through it in order. Every ste
    | Step | Database file | Pull request |
    |---|---|---|
    | 23 | 0017, reporting trails, collections and profiles | "Fixes before the beta" |
-   | 24 | 0018, feedback and Studio → Beta | "Phase 8: feedback and the beta numbers" |
-   | 25 | 0019, private settings stay private | "Phase 8: security, accessibility and speed passes" |
+   | 24 | 0018, feedback and Studio → Beta | "Phase 8: the invite-only beta" |
+   | 25 | 0019, private settings stay private | the same Phase 8 pull request (run 24, then 25) |
 
 2. **Check the switches** in Studio → Switches. Recommended for the start of the beta:
    - **Invite only: on.** People need an invite code to join.
