@@ -28,6 +28,8 @@ To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -
 `safety.test.js` (migration 0005) covers the safety filter: blocked aesthetics refused everywhere (feed, lists, picks, saving), content notes, and Studio's Aesthetics tab. It restarts the local test server (`server3.js`) to skip the 5-minute cache of Studio decisions; set `RH_SERVER_DIR` to the folder that holds it. It also needs internet access.
 
 `pages.test.js` (migration 0006) covers richer aesthetic pages: featuring and hiding cards, Studio's Pages tab (intro, facts, related), what visitors see, filters and Discover's editorial share. It also needs internet access.
+
+`contribute.test.js` (migration 0007) covers Contribute and Review: sending pictures, links and knowledge, the automatic screening, privacy of pending pictures, Studio's review queue and credits. `server.js` includes a small stand-in for Supabase Storage (files in `/tmp/rh-test-storage`). Published test pictures are served over https on port 8443 with a throwaway certificate: run `openssl req -x509 -newkey rsa:2048 -nodes -keyout tls/key.pem -out tls/cert.pem -days 30 -subj /CN=localhost` in this folder first (the `tls/` folder is git-ignored).
 - **After applying a migration, restart PostgREST** (or run `notify pgrst, 'reload schema'`), or the new tables answer "not found". Supabase does this by itself.
 
 Notes:

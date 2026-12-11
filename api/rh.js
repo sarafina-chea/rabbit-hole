@@ -9,6 +9,8 @@
 //                                        saved finds linked to it (featured first)
 //   GET  /api/rh?action=editorial       recently featured finds, for Discover's editorial share
 //   POST /api/rh?action=curate          admins: feature or hide a card on an aesthetic page
+//   POST /api/rh?action=submit|resubmit|withdraw|review|review-media
+//                                        contributions and their review (see api/_contribute.js)
 //
 // Everything else (profiles, settings, Studio) talks to Supabase directly from the browser
 // and is protected by the database's own rules. This function exists only for things that
@@ -22,6 +24,7 @@
 
 const capture = require('./_capture.js');
 const safety = require('./_safety.js');
+const contribute = require('./_contribute.js');
 
 const base = () => String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const publicKey = () => process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '';
@@ -131,6 +134,11 @@ module.exports = async (req, res) => {
       if (!sv.ok) console.error('save record', sv.status, sv.data?.message);
       if (!sv.ok) return res.status(sv.status === 400 ? 409 : 502).json({ error: /up to/.test(sv.data?.message || '') ? sv.data.message : 'Could not save. Please try again.' });
       return res.json({ id: d.id, saved: true });
+    }
+
+    // ---------- contributions ----------
+    if (['submit', 'resubmit', 'withdraw', 'review', 'review-media'].includes(action)) {
+      return await contribute.handle(action, req, res, { supa, currentUser, isAdmin, base, publicKey });
     }
 
     // ---------- aesthetic pages ----------

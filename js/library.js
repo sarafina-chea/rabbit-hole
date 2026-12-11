@@ -157,7 +157,12 @@
   }
 
   // ---------- shared drawing helpers ----------
-  const asCard = d => ({ ...(d.data || {}), id: 'd-' + d.id, _discId: d.id, ...(d.data?.kind ? {} : { kind: 'text', body: d.note || d.title }) });
+  // A stored discovery drawn as a card. Videos and Spotify players keep their own id as mediaId,
+  // because the card's id becomes the discovery's.
+  // (Videos saved before this fix have no id stored: it's read back from their YouTube link.)
+  const mediaIdOf = d => d.data?.mediaId || d.data?.id || (d.data?.kind === 'video' ? (String(d.data.source || d.source_url || '').match(/[?&]v=([\w-]{11})/) || [])[1] : null);
+  const asCard = d => ({ ...(d.data || {}), ...(['video', 'embed'].includes(d.data?.kind) && mediaIdOf(d) ? { mediaId: mediaIdOf(d) } : {}),
+    id: 'd-' + d.id, _discId: d.id, ...(d.data?.kind ? {} : { kind: 'text', body: d.note || d.title }) });
   function shelf(box, discoveries) {
     box.innerHTML = '';
     if (!discoveries.length) return [];

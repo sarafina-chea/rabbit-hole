@@ -17,7 +17,9 @@ pull request as the work it describes.
 | Safety and picture quality | ✅ Built and tested locally (this pull request, migration 0005). The filter works as soon as it's merged; 0005 adds Studio's Aesthetics tab. |
 | 2–4 (third slice): richer aesthetic pages, Studio Pages tab | ✅ Built and tested locally (migration 0006). |
 | 2–4 (still to do) | Notes on saved items, Appreciate / New to Me |
-| 5–8 | Not started: contributions, moderation queue, copyright requests, rewards, Rabbit Trails, beta |
+| 5 (first slice): Contribute and Review | ✅ Built and tested locally (migration 0007): pictures, links and knowledge; automatic screening; private storage for pending pictures; Studio review queue; credits on cards and profiles. |
+| 5 (still to do) | Report buttons and a reports queue, copyright notices and counter-notices, trust levels changing over time, suggested edits to aesthetic facts, adding a contribution to a collection while sending it |
+| 6–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -33,6 +35,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (contribute):** after the Contribute pull request is merged, run `supabase/migrations/0007_contributions.sql` (SETUP step 13), check that the two storage buckets appeared, post a test or two, and review them in Studio → Review. Contributions stay closed to members until you turn off "Stop all contributions".
 
 **Status 2026-12-11 (pages):** after the pages pull request is merged, run `supabase/migrations/0006_aesthetic_pages.sql` (SETUP step 12).
 
@@ -52,6 +56,21 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Contribute, first slice.** Three kinds, as on most sharing sites: **a picture** (uploaded), **a link** (YouTube and Spotify play in their own official players; other links open the original site), and **knowledge** (history, a fact or a correction, which needs at least one source). Each is linked to 1–5 aesthetics and says how it relates.
+- 2026-12-11: **Everything is screened on the server, then a person decides.** The tables can't be written from a browser, so screening can't be skipped. The automatic checks:
+  - **Account:** email confirmed, username chosen, not restricted, contributions open (admins can always try), and the daily limit (3 for new members, as the spec suggests).
+  - **Content:** required fields and rights.
+  - **Links:** https only, no hidden passwords, no private or local machines, no shortened links.
+  - **Pictures:** real picture files only (JPEG, PNG or WebP, checked from the file itself), at most 4 MB and at least 200 pixels. Hidden photo data such as location is removed.
+  - **Duplicates and words:** duplicate links and pictures; the safety filter's hate and extremism rules; spam signs.
+  
+  Problems stop the submission with a plain list. Anything else noteworthy is passed to the reviewer as a note. There's no free automatic image scanning, so **every picture needs a human look**. If screening can't run, nothing is stored.
+- 2026-12-11: **Pending pictures are private.** They're stored in a private storage bucket and shown only through 10-minute links to their sender and admins. Only when published is a copy put in the public bucket, as the spec requires. Pictures that aren't accepted or are withdrawn are deleted.
+- 2026-12-11: **Rights for uploads:** your own work (choose CC BY, CC BY-SA, CC0, or "all rights reserved, shown here with my permission"), public domain, or an open license (source link, license and creator required). "With my permission" pictures get a new rights value, `contributor_permission`, so they can't be used as anyone's profile picture.
+- 2026-12-11: **Credit:** published contributions say "Shared by @username" (linking to the profile) and appear in a Contributions section on the profile. The reviewer's messages are shown to the contributor. Internal notes aren't.
+- 2026-12-11: **Auto-publishing** stays off. If the founder turns off "Nothing publishes without review", trusted members' links and knowledge with nothing flagged publish after screening. Uploads always wait for review.
+- 2026-12-11: **Fixed:** saved YouTube videos and Spotify players couldn't show in the Library or on discovery pages. Saving dropped the video's ID, and the card's own ID replaced it. New saves keep it, and older saved videos get it back from their YouTube link.
 
 - 2026-12-11: **Aesthetic pages mix in saved finds.** Finds that members saved from an aesthetic come back on its page: featured ones first, the rest two per page, each labelled with how it relates (historical origin, modern take…). Filter buttons: pictures, music and video, words, saved finds, and by relationship.
 - 2026-12-11: **The founder edits pages in Studio → Pages** (migration 0006): introduction, decade, facts and related aesthetics. Every fact is marked **documented** (a source is required, enforced by the database) or **interpretation**, as the spec asks. Corrections sit on top of the wiki and can be reset.
@@ -95,6 +114,18 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0007 (contribute):** applied, undone and reapplied locally. New `contribute.test.js`: 57/57 pass. It runs against a stand-in for Supabase Storage (in the test server), which is the main thing not tested for real. It covers:
+  - **Closed and open:** closed to members but open to the admin; daily limits; uploads closed separately.
+  - **Form:** an upload through the form; problems listed together.
+  - **Privacy:** the pending picture is private (no public address, members' sign-ins refused, no viewing link for others).
+  - **Screening:** location data removed; refused for a duplicate picture, a fake picture file, shortened links, private-machine links, knowledge without a source, hateful text (logged without the content) and blocked aesthetics.
+  - **Link cards:** a YouTube link becomes a video card; a Spotify album plays in Spotify's player.
+  - **The database:** members can't write, publish or read others' submissions or notes, and can't review.
+  - **Review and the member's view:** the Studio queue with private picture links and check notes; publish (file moved to public, credited discovery with its license); ask for changes and don't accept (messages required and shown to the member); edit and resend; withdraw; take down.
+  - **Credits and logs:** credits on the discovery page and profile, and the activity log.
+  
+  All other suites still pass: accounts 69/69 (its deletion-log check now counts only its own run), Discover 39/39, Library 59/59, safety 31/31, pages 32/32. **Not tested:** real Supabase Storage (bucket creation, uploads, signed links), the live project, and YouTube thumbnails (blocked from the test machine).
 
 - **2026-12-11, migration 0006 (pages):** applied, undone and reapplied locally. New `pages.test.js`: 32/32 pass. It covers members refused (no buttons; server and database refuse feature, hide and page edits); the admin featuring and hiding on the page, stored and logged with who did it; Studio intro, decade, facts (a documented fact without a source refused), related; what visitors see (intro and labels, notes card, related row, featured near the top, hidden picture gone, filters); Discover showing the featured find "featured by Rabbit Hole"; and undo from Studio (show again, unfeature, reset). Discover 39/39, Library 59/59 and safety 31/31 still pass. Found and fixed while testing: featuring a card that was already a saved find made it vanish. **Not tested:** the live Supabase project.
 
