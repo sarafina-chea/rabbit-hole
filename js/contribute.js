@@ -167,7 +167,7 @@
   // ---------- your contributions ----------
   async function mine() {
     const acc = ACC(); const sb = await acc?.needSignIn?.(); if (!sb) return;
-    const { data, error } = await sb.from('submissions').select('id, kind, title, status, review_note, created_at, reviewed_at, discovery_id, file_path, aesthetics, url').eq('user_id', acc.session.user.id).order('created_at', { ascending: false }).limit(200);
+    const { data, error } = await sb.from('submissions').select('*').eq('user_id', acc.session.user.id).order('created_at', { ascending: false }).limit(200);
     if (error) return acc.page('Your contributions', `<p class="say error">Contributions aren’t set up yet (${esc(error.message)}).</p>`);
     let just = null; try { just = JSON.parse(sessionStorage.getItem('rh-contrib-flags')); } catch {} sessionStorage.removeItem('rh-contrib-flags');
     const live = data.filter(s => s.status !== 'withdrawn');
@@ -179,11 +179,27 @@
         return `<li data-id="${esc(s.id)}"><div class="subthumb" data-pic="${s.file_path ? '1' : ''}"></div><div><b>${esc(s.title)}</b> <span class="pill ${cls}">${label}</span><br>
           <small class="muted">${{ upload: 'Picture', link: 'Link', knowledge: 'Knowledge' }[s.kind]} · ${(s.aesthetics || []).map(a => esc(a.replace(/-/g, ' '))).join(', ')} · sent ${new Date(s.created_at).toLocaleDateString()}</small>
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
-          <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}</p></div></li>`;
+          <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
       }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>`, true);
     document.querySelectorAll('.sublist .wd').forEach(b => b.onclick = async () => {
       if (!confirm('Withdraw this contribution? It won’t be reviewed, and an uploaded picture is deleted.')) return;
       try { await api('withdraw', { id: b.closest('li').dataset.id }); mine(); } catch (e) { alert(e.message); }
+    });
+    // A copyright takedown can be disputed once (a "counter-notice").
+    document.querySelectorAll('.sublist .dsp').forEach(b => b.onclick = () => {
+      const li = b.closest('li'); b.remove();
+      const f = document.createElement('form'); f.className = 'aform dispute';
+      f.innerHTML = `<p class="muted small">If you believe this was taken down by mistake (for example, it’s your own work, you have permission, or it’s in the public domain), explain why. The founder will look again and may put it back. The person who sent the copyright notice may be told.</p>
+        <label class="field"><span>Why it was a mistake</span><textarea name="statement" rows="3" maxlength="2000" required></textarea></label>
+        <label class="field"><span>Your full name</span><input name="name" maxlength="200" autocomplete="name" required></label>
+        <label class="opt"><input type="checkbox" name="good_faith"> <span>I believe in good faith that it was taken down by mistake.</span></label>
+        <p class="say" role="status" aria-live="polite"></p><p><button type="submit" class="btn">Send dispute</button></p>`;
+      li.querySelector('.acts').after(f);
+      f.onsubmit = async e => {
+        e.preventDefault();
+        try { await api('dispute', { submission_id: li.dataset.id, statement: f.statement.value, name: f.name.value, good_faith: f.good_faith.checked }); f.outerHTML = '<p class="say ok">Dispute sent. The founder will look again.</p>'; }
+        catch (err) { const o = f.querySelector('.say'); o.className = 'say error'; o.textContent = err.message; }
+      };
     });
     document.querySelectorAll('.sublist li[data-id] .subthumb[data-pic="1"]').forEach(async el => {
       try { const j = await api('review-media', { id: el.closest('li').dataset.id }); if (j.url) el.innerHTML = `<img src="${esc(j.url)}" alt="">`; } catch {}

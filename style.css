@@ -408,7 +408,7 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
   background: rgba(20,14,26,.72); color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.35); }
 .card > .dlink:hover, .card > .dlink:focus-visible { background: var(--lobby-accent); color: #20170a; }
 
-#savebox { border: 1px solid var(--lobby-line); border-radius: 16px; background: var(--lobby-bg); color: var(--lobby-fg);
+#savebox, #reportbox { border: 1px solid var(--lobby-line); border-radius: 16px; background: var(--lobby-bg); color: var(--lobby-fg);
   padding: 0; width: min(460px, calc(100vw - 24px)); font-family: var(--ui); }
 #savebox::backdrop { background: rgba(10,6,14,.6); }
 .sbox { display: grid; gap: 12px; padding: 20px; }
@@ -590,3 +590,29 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 .cform .kind small { font-size: .85rem; }
 .cform .kind input { justify-self: start; }
 .cform .addrow input { font: inherit; padding: .7rem .9rem; border-radius: 10px; border: 1px solid var(--lobby-line, #8886); background: transparent; color: inherit; }
+
+/* ---------- Reports (js/reports.js) ---------- */
+.card > .rep { display: none; }
+body.accounts-on .card > .rep {
+  position: absolute; bottom: 8px; right: 8px; z-index: 2; display: inline-grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 99px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,14,26,.72); color: #fff; cursor: pointer;
+  backdrop-filter: blur(6px); opacity: 0; transition: opacity .15s;
+}
+body.accounts-on .card:hover > .rep, body.accounts-on .card:focus-within > .rep { opacity: .85; }
+body.accounts-on .card > .rep:hover, body.accounts-on .card > .rep:focus-visible { opacity: 1; background: var(--lobby-accent); color: #20170a; }
+@media (hover: none) { body.accounts-on .card > .rep { opacity: .7; } }
+.card:has(> .byline) > .rep { bottom: 40px; }
+#reportbox { max-height: calc(100dvh - 32px); overflow: auto; }
+.rbox fieldset { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 2px; }
+.rbox .opt { padding: 4px 8px; }
+.rbox legend { font-weight: 700; margin-bottom: 6px; }
+.rbox .opt { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+.rbox .opt:hover { background: rgba(255,255,255,.05); }
+.rbox .opt span { display: grid; gap: 2px; }
+.rbox .opt small { color: var(--lobby-dim); }
+.rbox textarea { width: 100%; }
+.rbox .crlink, .crform .what { font-size: .9rem; }
+.small { font-size: .85rem; }
+.dreport { margin: 12px 0 0; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .9rem; }
+.crform .opt { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+.dispute { margin-top: 10px; }

@@ -25,6 +25,7 @@
   let P = { token: -1, slug: '', title: '', hidden: new Set(), queue: [], page: null };
 
   function allow(it) {
+    if (it.fp && P.goneFps?.has(it.fp)) return false;           // taken down after a report
     if (!P.hidden.size) return true;
     return !(it.kind === 'image' && P.hidden.has(bare(it.url)));
   }
@@ -124,7 +125,7 @@
   }
 
   async function open(world, topic, slug, token) {
-    P = { token, slug, title: topic.display || topic.title, hidden: new Set(), queue: [], page: null };
+    P = { token, slug, title: topic.display || topic.title, hidden: new Set(), goneFps: new Set(), queue: [], page: null };
     if (isAdmin()) {
       const a = document.createElement('a'); a.className = 'pedit'; a.href = '/studio.html#pages/' + slug; a.textContent = 'Edit this page in Studio';
       world.querySelector('header.hero')?.appendChild(a);
@@ -139,7 +140,8 @@
     if (token !== APP().token()) return;
     const page = data?.page || null, items = data?.items || [];
     P.page = page;
-    P.hidden = new Set((page?.hidden_media || []).map(bare));
+    P.hidden = new Set([...(page?.hidden_media || []), ...(data?.removed?.media || [])].map(bare));
+    P.goneFps = new Set(data?.removed?.fps || []);
     // Take out anything already drawn that the founder hid.
     for (const el of [...APP().feedNodes()]) if (!allow(el._item)) APP().removeFromFeed(el);
     if (page) hero(world, page, topic);

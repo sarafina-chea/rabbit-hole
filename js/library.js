@@ -344,6 +344,10 @@
     $('#app .acct').classList.add('library', 'discovery');
     APP().mountCards($('#main1'), [asCard(d)], { cols: 1 });
     $('#main1 .dlink')?.remove();   // it would only link to this same page
+    const rep = document.createElement('p'); rep.className = 'dreport';
+    rep.innerHTML = `<button type="button" class="btn quiet" id="dreport">Report</button> <a href="#copyright/${esc(d.id)}">Is this your work? Send a copyright notice</a>`;
+    $('#main1').after(rep);
+    $('#dreport').onclick = e => window.RH_REPORTS?.open({ _discId: d.id, title: d.title }, e.currentTarget);
     if (related.length) shelf($('#rel'), related);
   }
 

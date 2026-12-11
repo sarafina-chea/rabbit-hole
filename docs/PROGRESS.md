@@ -18,7 +18,8 @@ pull request as the work it describes.
 | 2–4 (third slice): richer aesthetic pages, Studio Pages tab | ✅ Built and tested locally (migration 0006). |
 | 2–4 (still to do) | Notes on saved items, Appreciate / New to Me |
 | 5 (first slice): Contribute and Review | ✅ Built and tested locally (migration 0007): pictures, links and knowledge; automatic screening; private storage for pending pictures; Studio review queue; credits on cards and profiles. |
-| 5 (still to do) | Report buttons and a reports queue, copyright notices and counter-notices, trust levels changing over time, suggested edits to aesthetic facts, adding a contribution to a collection while sending it |
+| 5: Reports and copyright | ✅ Built and tested locally (migration 0009): report button on cards and item pages, copyright notice form (no account needed), Studio → Reports, disputes, strikes. |
+| 5 (still to do) | Trust levels changing over time, suggested edits to aesthetic facts, adding a contribution to a collection while sending it |
 | 6–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
@@ -56,6 +57,16 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Reports and copyright work the way most sharing sites do: notice and takedown.**
+  - **Reports:** members report with a reason (hate, harassment, sexual content, violence, self-harm, spam, wrong information, wrong aesthetic, other). They need to be signed in, and can send 20 a day.
+  - **Copyright notices:** anyone can send one, without an account, with a name, an email, a description of the work and two sworn-style statements. Notices are limited to 5 a day from one place (stored as a scrambled code, never the address). Only admins can read reports. The claimant's email isn't put in the activity log.
+  - **What a takedown does:** it hides the item everywhere at once. A contributed picture also leaves the public storage bucket.
+  - **Keep it** closes every open report on that item.
+  - **Automatic hiding:** if 3 different members report the same item, it's hidden until the founder decides.
+  - **Disputes and strikes:** a copyright takedown of a member's post can be disputed once. The founder can then put it back. At 3 copyright strikes (the `strike_limit` setting), the member is restricted from contributing. The server can change only that one column of `user_roles`.
+  - **Live cards:** reporting a card pulled in from outside the site stores it first. Once it's taken down, it's dropped from aesthetic pages too.
+- 2026-12-11: **Before a public launch** (founder to check with someone who knows the law): sites that host what users post usually register a copyright contact with the US Copyright Office (a small fee) and list it on a copyright page. Not done. It needs the founder's decision and payment.
 
 - 2026-12-11: **Pictures people found don't need a license** (founder's decision: "it's never on the social media user"). As on other sharing sites, a picture can be marked "I found it", with where it's from and who made it as **optional** credit. These are published with rights "unknown", so they're never offered as profile pictures. Every picture is still reviewed by a person. Protection for copyright owners moves to a **takedown route** (report and remove), which is the next Phase 5 item. Migration 0008.
 - 2026-12-11: **Admins can post without two-step sign-in.** Posting isn't a privileged action. Reviewing in Studio still needs two-step sign-in.
@@ -117,6 +128,16 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0009 (reports):** applied, undone and reapplied locally. New `reports.test.js`: 41/41 pass. It covers:
+  - **Reporting:** from an item's page and from a live card on an aesthetic page; reasons required; duplicate reports refused; visitors asked to sign in.
+  - **Hiding and privacy:** three reports hide the item; members and visitors can't read or decide reports.
+  - **Copyright notices:** a notice from a visitor needs the statements; a bad email is refused; the email isn't in the log; notices are limited per day.
+  - **Studio decisions:** take down (the picture leaves the public bucket); the poster sees the reason and disputes once; put back (the picture is public again); keep (closes all reports and shows the item again).
+  - **Strikes:** the member is restricted at the limit, can no longer contribute, and it's logged.
+  - **Records:** the activity log and the overview count.
+  
+  All other suites still pass: contribute 59/59, pages 32/32, Discover 39/39, Library 59/59, safety 31/31, accounts 69/69. **Not tested:** real Supabase Storage and the live site.
 
 - **2026-12-11, migration 0007 (contribute):** applied, undone and reapplied locally. New `contribute.test.js`: 57/57 pass. It runs against a stand-in for Supabase Storage (in the test server), which is the main thing not tested for real. It covers:
   - **Closed and open:** closed to members but open to the admin; daily limits; uploads closed separately.
