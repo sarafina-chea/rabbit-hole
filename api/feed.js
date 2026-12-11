@@ -31,7 +31,12 @@ const BAD_IMAGE_TITLE = /logo|flag|\bmap\b|icon|diagram|coat of arms|signature|s
 const GOOD_LICENSE = /^(cc[ -]?by|cc0|cc[ -]?zero|public domain|pd[ -]|attribution)/i;
 const BAD_LICENSE = /(\bnc\b|non-?commercial|\bnd\b|no.?deriv)/i;
 
-const PER_PAGE = { text: 3, commons: 5, openverse: 4, museum: 3, music: 3 };
+const PER_PAGE = { text: 3, wiki: 4, commons: 5, openverse: 4, museum: 3, music: 3 };
+
+// Pictures uploaded to the Aesthetics Wiki itself (lead image, inline pictures,
+// galleries). Their rights are unclear, so this is a personal-project setting:
+// set WIKI_IMAGES=off in Vercel to turn them all off (feeds and title cards).
+const WIKI_IMAGES = process.env.WIKI_IMAGES !== 'off';
 
 // ---------------------------------------------------------------- plumbing
 
@@ -258,6 +263,47 @@ function blocksFrom(prose, heading, source) {
   return out;
 }
 
+// Every picture the article uses: infobox images first, then inline [[File:]] and <gallery> lines.
+function wikiFileNames(w, ib = parseInfobox(w)) {
+  const out = [];
+  const add = (name, caption = '') => {
+    name = String(name || '').replace(/^(file|image)\s*:/i, '').trim();
+    if (/\.(jpe?g|png|gif|webp)$/i.test(name)) out.push({ file: name, caption: plain(caption).slice(0, 140) });
+  };
+  for (const [k, v] of Object.entries(ib)) { const m = k.match(/^image(\d*)$/); if (m) add(v, ib['caption' + m[1]]); }
+  for (const m of w.matchAll(/\[\[\s*(?:file|image)\s*:([^|\]]+)((?:\|[^\]]*)?)\]\]/gi)) {
+    const parts = m[2].split('|').map(x => x.trim()).filter(x => x && !/^(thumb|thumbnail|frame|frameless|left|right|center|none|upright|\d+px|alt=.*|link=.*)$/i.test(x));
+    add(m[1], parts.pop() || '');
+  }
+  for (const g of w.matchAll(/<gallery[^>]*>([\s\S]*?)<\/gallery>/gi)) {
+    for (const line of g[1].split('\n')) { const [f, ...cap] = line.split('|'); if (f.trim()) add(f, cap.join('|')); }
+  }
+  return uniq(out, x => x.file.toLowerCase());
+}
+
+// Resolve wiki file names to picture addresses (up to 50 per request).
+async function wikiImages(files, about) {
+  if (!files.length) return [];
+  return remember('wikifiles:' + files.map(f => f.file).join('|'), 24 * 60 * 60 * 1000, async () => {
+    const d = await api(FANDOM, { action: 'query', prop: 'imageinfo', iiprop: 'url|size', iiurlwidth: '720', titles: files.map(f => 'File:' + f.file).join('|') });
+    const byName = new Map((d.query?.pages || []).map(pg => [pg.title.replace(/^File:/, '').toLowerCase(), pg]));
+    const normalized = new Map((d.query?.normalized || []).map(n => [n.from.replace(/^File:/, '').toLowerCase(), n.to.replace(/^File:/, '').toLowerCase()]));
+    const out = [];
+    for (const f of files) {
+      const key = f.file.toLowerCase();
+      const pg = byName.get(normalized.get(key) || key) || byName.get(key.replace(/_/g, ' '));
+      const i = pg?.imageinfo?.[0];
+      if (!i || (i.width || 0) < 260 || !/^https:\/\/static\.wikia\.nocookie\.net\//.test(i.thumburl || i.url || '')) continue;
+      out.push({
+        kind: 'image', url: i.thumburl || i.url, w: i.thumbwidth || i.width, h: i.thumbheight || i.height, hi: i.width >= 1000, wiki: true,
+        title: f.caption || f.file.replace(/\.[a-z]+$/i, '').replace(/[_-]+/g, ' '), artist: '',
+        license: 'Rights unclear', source: i.descriptionurl, via: 'Aesthetics Wiki', about
+      });
+    }
+    return out;
+  });
+}
+
 // Pull everything useful out of an Aesthetics Wiki article.
 function profileFromWiki(title, w) {
   const url = FANDOM_PAGE + encodeURIComponent(title.replace(/ /g, '_'));
@@ -277,6 +323,7 @@ function profileFromWiki(title, w) {
   p.media = listValue(ib.related_media).map(m => m.replace(/^["“]|["”]$/g, ''));
   const pl = w.match(/open\.spotify\.com\/(?:embed\/)?playlist\/([A-Za-z0-9]{10,30})/);
   if (pl) p.playlist = pl[1];
+  p.files = wikiFileNames(w, ib);
 
   const bold = [];
   for (const s of parseSections(w)) {
@@ -527,7 +574,8 @@ async function music(job) {
     // composer's surname has to appear in the track or album title instead.
     if (job.artist) {
       const a = norm(job.artist), last = a.split(' ').pop();
-      r = r.filter(t => { const n = norm(t.artistName); return (n && (n.includes(a) || a.includes(n))) || (last.length > 3 && norm(t.trackName + ' ' + t.collectionName).includes(last)); });
+      const byArtist = r.filter(t => { const n = norm(t.artistName); return n && (n.includes(a) || a.includes(n)); });
+      r = byArtist.length ? byArtist : r.filter(t => last.length > 3 && norm(t.trackName + ' ' + t.collectionName).includes(last));
     }
     if (job.type === 'song') { const s = norm(job.title); r = r.filter(t => norm(t.trackName).includes(s)).slice(0, 1); }
     else if (job.type === 'artist') r = r.slice(0, 2);
@@ -591,7 +639,7 @@ function rng(seed) {
 }
 const hash = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
 
-const CURSOR_KEYS = ['p', 't', 'cv', 'ov', 'mv', 'mu', 'pe', 'li', 've', 'sc'];
+const CURSOR_KEYS = ['p', 't', 'wi', 'cv', 'ov', 'mv', 'mu', 'pe', 'li', 've', 'sc'];
 const encodeCursor = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 function decodeCursor(c) {
   const out = Object.fromEntries(CURSOR_KEYS.map(k => [k, 0]));
@@ -651,7 +699,9 @@ async function buildPage(input, cursorText) {
   const musicJobs = cycle(P.music, cur.mu, 3); // iTunes allows about 20 searches a minute
   const peoplePick = cur.p % 2 === 0 ? cycle(P.people, cur.pe, 4) : [];
   const screenPick = cur.p % 3 === 1 ? cycle(P.screen, cur.sc, 5) : [];
-  const [commons, openverse, museum, tracks, people, videos, screen] = await Promise.all([
+  const wikiPick = WIKI_IMAGES && p.files ? p.files.slice(cur.wi, cur.wi + PER_PAGE.wiki + 2) : [];
+  const [wiki, commons, openverse, museum, tracks, people, videos, screen] = await Promise.all([
+    wikiPick.length ? soft('wiki images', () => wikiImages(wikiPick, topic), [], failed).then(a => a.slice(0, PER_PAGE.wiki)) : [],
     walk(P.images, cur.cv, PER_PAGE.commons, 3, commonsImages, seen, 'commons', failed),
     walk(P.images, cur.ov + 1, PER_PAGE.openverse, 2, openverseImages, seen, 'openverse', failed), // one query ahead, so the sources differ
     P.museum.length ? walk(P.museum, cur.mv, PER_PAGE.museum, 2, museumImages, seen, 'museums', failed, 2) : { items: [], v: 0 },
@@ -661,7 +711,7 @@ async function buildPage(input, cursorText) {
     screenPick.length ? soft('posters', () => posters(screenPick), screenPick, failed) : null
   ]);
 
-  const images = [...museum.items, ...commons.items, ...openverse.items];
+  const images = [...wiki, ...museum.items, ...commons.items, ...openverse.items];
   const other = [];
 
   // Text from the wiki, in order. The very first paragraph is the big intro card.
@@ -701,7 +751,9 @@ async function buildPage(input, cursorText) {
   const items = [];
   const imgs = images.slice();
   if (cur.p === 0 && imgs.length) {
-    const best = imgs.findIndex(i => i.hi && i.w >= i.h);
+    // The wiki's own lead picture opens the page; otherwise the best large landscape picture.
+    const lead = imgs.findIndex(i => i.wiki);
+    const best = lead >= 0 && cur.wi === 0 ? lead : imgs.findIndex(i => i.hi && i.w >= i.h);
     items.push({ ...imgs.splice(Math.max(0, best), 1)[0], feature: true });
   }
   if (leadAt >= 0) items.push(...rest.splice(leadAt, 1));
@@ -716,7 +768,7 @@ async function buildPage(input, cursorText) {
 
   const next = cur.p < 300 ? encodeCursor({
     p: cur.p + 1, t: cur.t + PER_PAGE.text,
-    cv: commons.v, ov: openverse.v - 1, mv: museum.v,
+    wi: cur.wi + wikiPick.length, cv: commons.v, ov: openverse.v - 1, mv: museum.v,
     mu: cur.mu + musicJobs.length, pe: cur.pe + peoplePick.length, li: cur.li + 1, ve: cur.ve + 1, sc: cur.sc + screenPick.length
   }) : null;
 
@@ -748,4 +800,5 @@ module.exports = async (req, res) => {
     return res.status(e.status || 502).json({ error: e.message });
   }
 };
-module.exports._test = { buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };
+module.exports.lib = { profileFromWiki, wikiFileNames, plain, api, remember, uniq, slug, FANDOM, WIKI_IMAGES };
+module.exports._test = { wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };

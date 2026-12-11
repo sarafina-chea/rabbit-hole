@@ -277,3 +277,68 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 /* Pictures stay bare whatever the card colour or theme decoration. */
 .card.k-image, .deco-frames .card.k-image, .deco-shapes .card.k-image { background: transparent; border: 0; outline: 0; box-shadow: none; overflow: visible; }
+
+/* ---------- title cards: home page and "All rabbit holes" ----------
+   A dense grid of mixed shapes. Each card shows the aesthetic's picture with its
+   name in that aesthetic's own colours and heading font. */
+.navlink { font-size: .9rem; text-decoration: none; padding: 5px 12px; border-radius: 99px; border: 1px solid var(--lobby-line); }
+.navlink:hover { border-color: var(--lobby-accent); }
+.wrap.lobby, .wrap.allpage { max-width: 1600px; }
+.allpage h1 { font-size: clamp(2.2rem, 6vw, 4rem); margin-top: 4vh; }
+.shelf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 34px 0 14px; flex-wrap: wrap; }
+.shelf-head h2 { margin: 0; font-family: var(--mark); font-style: italic; font-weight: 500; font-size: clamp(1.6rem, 3vw, 2.2rem); }
+.shelf-head .more { color: var(--lobby-accent); text-decoration: none; font-weight: 600; }
+.names { max-height: none; margin: 0 0 20px; }
+.names .dim { color: var(--lobby-dim); }
+.browse { text-align: center; margin: 30px 0 60px; }
+.btn { display: inline-block; padding: 14px 24px; border-radius: 99px; background: var(--lobby-accent); color: #20170a; font-weight: 700; text-decoration: none; }
+
+.tgrid {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(46%, 210px), 1fr)); grid-auto-rows: 120px; grid-auto-flow: dense;
+}
+.tcard { grid-row: span 2; position: relative; border-radius: 18px; overflow: hidden; background: var(--bg, #241b2e); }
+.tcard.tall { grid-row: span 3; }
+@media (min-width: 700px) { .tcard.wide { grid-column: span 2; } }
+.tcard a { position: absolute; inset: 0; display: block; text-decoration: none; color: var(--fg); }
+.tcard .pic, .tcard .pic img, .tcard .pat { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tcard .pic img { object-fit: cover; transition: transform .6s ease; }
+.tcard a:hover .pic img { transform: scale(1.05); }
+.tcard .pat { background:
+  radial-gradient(circle at 30% 30%, var(--accent) 0 18%, transparent 19%),
+  radial-gradient(circle at 75% 65%, var(--secondary) 0 24%, transparent 25%),
+  repeating-linear-gradient(45deg, color-mix(in srgb, var(--fg) 8%, transparent) 0 6px, transparent 6px 16px), var(--bg); }
+.tcard .label {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 12px; display: grid; gap: 3px;
+  background: linear-gradient(180deg, transparent, color-mix(in srgb, var(--bg) 92%, transparent) 55%);
+}
+.tcard .label b { font-family: var(--hf); font-weight: 600; font-size: clamp(1.15rem, 1.6vw, 1.45rem); line-height: 1.05; color: var(--fg); text-wrap: balance; }
+.tcard .label small { font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); font-weight: 700; filter: brightness(1.15); }
+.tcard .motifs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.tcard .motifs i { font-style: normal; font-size: .68rem; padding: 2px 7px; border-radius: 99px; background: color-mix(in srgb, var(--fg) 14%, transparent); color: var(--fg); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.tcard.square .motifs i:nth-child(n+3) { display: none; }
+.tcard.noimg .label { background: none; top: 0; align-content: center; text-align: center; justify-items: center; }
+.tcard.noimg .label b { font-size: clamp(1.4rem, 2.2vw, 1.9rem); }
+.tcard a:focus-visible { outline: 3px solid var(--lobby-accent); outline-offset: -3px; border-radius: 18px; }
+.tcard:hover { box-shadow: 0 0 0 3px var(--accent); }
+.tcard.ghost { background: linear-gradient(100deg, #241b2e 30%, #31263d 50%, #241b2e 70%); background-size: 300% 100%; animation: shimmer 1.4s linear infinite; }
+@keyframes shimmer { to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: no-preference) { .tcard:not(.ghost) { animation: rise .4s ease both; } }
+
+.az { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 18px; }
+.az a, .az span { min-width: 34px; height: 34px; display: grid; place-items: center; padding: 0 8px; border-radius: 9px; font-size: .9rem; text-decoration: none; }
+.az a { border: 1px solid var(--lobby-line); }
+.az a:hover, .az a.on { background: var(--lobby-accent); color: #20170a; border-color: var(--lobby-accent); font-weight: 700; }
+.az span { color: #5d5268; }
+.count { color: var(--lobby-dim); font-size: .9rem; margin: 0 0 12px; }
+.count a { color: var(--lobby-accent); }
+.pager { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 30px 0 10px; }
+.pager .nums { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.pager a, .pager .cur, .pager .gap, .pager .step { min-width: 40px; height: 40px; display: grid; place-items: center; padding: 0 12px; border-radius: 10px; text-decoration: none; }
+.pager a { border: 1px solid var(--lobby-line); }
+.pager a:hover { border-color: var(--lobby-accent); }
+.pager .cur { background: var(--lobby-accent); color: #20170a; font-weight: 700; }
+.pager .gap { min-width: 20px; padding: 0; color: var(--lobby-dim); }
+.pager .step.off { opacity: .35; }
+.cardnote { color: var(--lobby-dim); font-size: .78rem; margin: 18px 0 50px; max-width: 80ch; }
+.cardnote a { color: inherit; }
