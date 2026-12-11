@@ -55,11 +55,16 @@
     return `<p class="level"><span class="pill">${name}</span> ${limit}. ${role === 'admin' ? '' : role === 'trusted' || role === 'curator' ? 'Thank you for all you’ve shared.' : 'As more of your posts are published, you can send more.'}</p>`;
   };
 
-  const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute"><a href="#contribute" ${mode === 'new' ? 'aria-current="page"' : ''}>Share something</a><a href="#contribute/mine" ${mode === 'mine' ? 'aria-current="page"' : ''}>Your contributions${n ? ` (${n})` : ''}</a></nav>`;
+  const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute"><a href="#contribute" ${mode === 'new' ? 'aria-current="page"' : ''}>Share something</a><a href="#archives" ${mode === 'archives' ? 'aria-current="page"' : ''}>Open Archives</a><a href="#contribute/mine" ${mode === 'mine' ? 'aria-current="page"' : ''}>Your contributions${n ? ` (${n})` : ''}</a></nav>`;
 
   // ---------- the form ----------
-  async function form(prefill = '', edit = null) {
+  async function form(prefill = '', edit = null, archiveId = null) {
     const acc = ACC(); const sb = await acc?.needSignIn?.(); if (!sb) return;
+    // Answering an Open Archives request (migration 0013): its aesthetic and kind are filled in.
+    const req = archiveId ? await window.RH_ARCHIVES?.request(archiveId) : null;
+    if (archiveId && req?.status !== 'open') {
+      return acc.page('Contribute', `${tabs('archives')}<p class="lede">${req ? 'That request has already been filled. Thank you for looking!' : 'That request wasn’t found. It may have been closed.'}</p><p><a class="btn" href="#archives">See open requests</a></p>`);
+    }
     if (!acc.me || !acc.role) await acc.refreshMe?.();
     const isAdmin = acc.role?.role === 'admin';
     const sw = await switches(sb);
@@ -72,12 +77,13 @@
       return acc.page('Contribute', `${tabs('new')}<p class="lede">Contributions aren’t open yet. Soon you’ll be able to share pictures, links and knowledge here, and see them credited to you once they’re reviewed.</p>`);
     }
     const v = edit || {};
-    const kind = v.kind || 'upload';
+    const kind = v.kind || (req && req.wants !== 'any' ? req.wants : 'upload');
     const { data: colData } = await sb.from('collections').select('id, title').eq('owner', acc.session.user.id).order('updated_at', { ascending: false }).limit(200);
     const cols = colData || [];
-    const chosen = (v.aesthetics || (pre ? [slug(pre)] : [])).map(s => names.find(n => slug(n) === s) || s.replace(/-/g, ' '));
+    const chosen = (v.aesthetics || (req ? [req.aesthetic] : pre ? [slug(pre)] : [])).map(s => names.find(n => slug(n) === s) || s.replace(/-/g, ' '));
     acc.page(edit ? 'Change your contribution' : 'Contribute', `${edit ? '' : tabs('new')}
       ${sw.closed ? '<p class="say info">Contributions are still closed to members. As an admin you can try it out: your posts go to Studio → Review like everyone else’s.</p>' : ''}
+      ${req ? `<div class="say info"><b>Answering an Open Archives request for ${esc(req.aesthetic_title)}:</b> ${esc(req.title)}${req.detail ? `<br><small>${esc(req.detail)}</small>` : ''}</div>` : ''}
       ${edit?.review_note ? `<div class="say warn"><b>The reviewer said:</b> ${esc(edit.review_note)}</div>` : ''}
       <p class="lede">Share something that belongs in a rabbit hole. It’s checked automatically, then a person reviews it before it appears, credited to you.</p>
       ${levelLine(acc.role?.role, sw.daily)}
@@ -158,7 +164,7 @@
       const k = f.kind.value, rb = f.rights_basis.value;
       const body = {
         kind: k, title: f.title.value, note: f.note.value, url: f.url.value.trim(), creator: f.creator.value, date_label: f.date_label.value,
-        aesthetics: list, relationship: f.relationship.value, declaration: f.declaration.checked, collection_id: f.collection_id?.value || null,
+        aesthetics: list, relationship: f.relationship.value, declaration: f.declaration.checked, collection_id: f.collection_id?.value || null, archive_id: req?.id || null,
         sources: k === 'knowledge' ? f.sources.value.split('\n').map(s => s.trim()).filter(Boolean) : [],
         ...(k === 'upload' ? { rights_basis: rb, license: rb === 'own_work' ? f.own_license.value : '', file: file ? { data: file.data, type: file.type } : undefined } : {})
       };
@@ -191,6 +197,7 @@
         return `<li data-id="${esc(s.id)}"><div class="subthumb" data-pic="${s.file_path ? '1' : ''}"></div><div><b>${esc(s.title)}</b> <span class="pill ${cls}">${label}</span><br>
           <small class="muted">${{ upload: 'Picture', link: 'Link', knowledge: 'Knowledge' }[s.kind]} · ${(s.aesthetics || []).map(a => esc(a.replace(/-/g, ' '))).join(', ')} · sent ${new Date(s.created_at).toLocaleDateString()}</small>
           ${s.status === 'published' && s.discovery_id ? `<p class="impact" data-d="${esc(s.discovery_id)}" hidden></p>` : ''}
+          ${s.archive_id ? '<p class="muted small">Answers an <a href="#archives">Open Archives</a> request.</p>' : ''}
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
           <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
       }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>
@@ -240,7 +247,7 @@
 
   // ---------- routes and the Contribute link ----------
   const prev = window.RH_EXTRA_ROUTES;
-  const mineRoute = h => h === 'contribute' || h === 'contribute/mine' || /^contribute\/edit\/[0-9a-f-]{36}$/.test(h) || /^contribute\/[a-z0-9-]{1,120}$/.test(h);
+  const mineRoute = h => h === 'contribute' || h === 'contribute/mine' || /^contribute\/(edit|archive)\/[0-9a-f-]{36}$/.test(h) || /^contribute\/[a-z0-9-]{1,120}$/.test(h);
   window.RH_EXTRA_ROUTES = {
     match: h => mineRoute(h) || !!prev?.match(h),
     render: h => {
@@ -248,9 +255,10 @@
       if (h === 'contribute') return form();
       if (h === 'contribute/mine') return mine();
       if (h.startsWith('contribute/edit/')) return editPage(h.slice(16));
+      if (h.startsWith('contribute/archive/')) return form('', null, h.slice(19));
       return form(h.slice(11));
     }
   };
   ACC()?.ready?.then(cfg => { const a = $('#contribnav'); if (a && cfg?.enabled) a.hidden = false; });
-  window.RH_CONTRIBUTE = { form, mine };
+  window.RH_CONTRIBUTE = { form, mine, tabs };
 })();

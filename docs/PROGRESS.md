@@ -22,8 +22,9 @@ pull request as the work it describes.
 | 5: Trust levels, suggested edits, add to a collection | ✅ Built and tested locally (migration 0011). **Phase 5 is complete.** |
 | Brand refresh (pause between phases) | ✅ Built and checked locally: the founder's logo kit, colours and type across the site and Studio; aesthetic worlds unchanged. See `docs/BRAND.md`. |
 | 6 (first part): Follow people, recognition, notifications | ✅ Built and tested locally (migration 0012). |
-| 6 (still to do) | Open Archives (requests for real gaps, recommended to people with matching interests); optional weekly email digest (needs a Brevo key in Vercel; the founder decides) |
-| 7–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
+| 6 (second part): Open Archives | ✅ Built and tested locally (migration 0013). |
+| 6 (optional) | Weekly email digest: needs a Brevo key in Vercel and a schedule. Waiting for the founder to decide. |
+| 7–8 | Not started: Rabbit Trails, For You, relationship map; then the beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -39,6 +40,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (Open Archives):** after the Open Archives pull request is merged, run `supabase/migrations/0013_open_archives.sql` (SETUP step 19). Then post a first request in Studio → Open Archives. Decide whether you want a weekly email digest (it needs a Brevo key in Vercel).
 
 **Status 2026-12-11 (contribute):** after the Contribute pull request is merged, run `supabase/migrations/0007_contributions.sql` (SETUP step 13), check that the two storage buckets appeared, post a test or two, and review them in Studio → Review. Contributions stay closed to members until you turn off "Stop all contributions".
 
@@ -61,6 +64,11 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Phase 6, Open Archives.**
+  - **Only real gaps:** Studio suggests aesthetics that members follow and that have few published discoveries. There are no countdowns, "X people are looking" figures or made-up urgency. "Most wanted" is the only priority label shown publicly.
+  - **Recommendations are private and simple:** a request shows first for a member when it matches an interest they chose or an aesthetic they follow, and the page says which. Nothing shows if personalising is off. Only up to three appear on Discover, and only when something matches.
+  - **Answers are normal contributions:** same screening, review and limits. An answer must include the request's aesthetic. A closed or filled request takes no new answers.
+  - **Filling is a person's choice:** only an admin can mark a request filled, and only with a published answer and a reason. It gives an "Open Archives" recognition (shown on the profile) and a notification. The filler is named publicly only if their profile is public.
 - 2026-12-11: **Phase 6, first part.**
   - **Following people is private:** nobody sees who follows them and there are no follower counts (the spec). Only public profiles can be followed.
   - **Recognition is always chosen by the founder:** founding contributor once per person, featured contributor per aesthetic, each with a public reason. Nothing is automatic, and there are no points, levels or leaderboards.
@@ -158,6 +166,16 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0013 (Open Archives):** applied, undone and reapplied locally. New `archives.test.js`: 39/39 pass. It covers:
+  - **Studio:** suggesting gaps, posting, priorities, closing, reopening and deleting requests, and the overview counts.
+  - **Who can do what:** only admins manage requests, see the gap figures and mark requests filled. Filling needs a published answer.
+  - **Showing requests:** visitors see the requests. Members see their matches first, with the reason. Discover shows matches, but not when personalising is off. The aesthetic page shows its open requests.
+  - **Answering:** the form is pre-filled. The server checks the request and its aesthetic, and a filled request takes no more answers. Review shows the link.
+  - **Filling:** recognition, a notification, the profile badge and the public "Filled by". A private profile isn't named.
+  - **Other suites still pass:** phase6 40/40, phase5 43/43, contribute 59/59, pages 32/32, Discover 39/39, reactions 22/22, reports 41/41, safety 31/31, Library 59/59, accounts 69/69.
+  - **Accessibility:** axe finds no problems on the Open Archives page (visitor and member), the answer form, Discover and Studio → Open Archives.
+  - **Not tested:** the live site.
 
 - **2026-12-11, migration 0012 (follow people, recognition, notifications):** applied, undone and reapplied locally. New `phase6.test.js`: 40/40 pass. It covers:
   - **Notifications:** going live, change requests and not publishing (with the founder's message); accepted edits; recognition; daily impact notes that count different people, name nobody and don't inflate; the bell's count and clearing it; turning a kind off; privacy (others can't read them, nobody can write or rewrite them).

@@ -229,3 +229,15 @@ What it adds:
 
 **Undo:** `supabase/rollback/0012_people_and_notifications.sql`. It deletes all follows between members, all recognition and all notifications. Nothing else is touched.
 
+## 19. Turn on Open Archives (1 minute)
+
+Run `supabase/migrations/0013_open_archives.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **Studio → Open Archives:** post a request for something an aesthetic is missing, for example "Period reviews of Googie diners". Studio suggests real gaps: aesthetics people follow that have few discoveries. You choose what kind of contribution you want, an interest it matches (optional) and how wanted it is.
+- **The Open Archives page** (a tab in Contribute) lists open and filled requests. Signed-in members see the ones matching their interests or the aesthetics they follow first, and **Discover → For you** shows up to three of those. An aesthetic's page shows its open requests.
+- **Answering:** **Answer this** opens Contribute with the aesthetic filled in. It's checked and reviewed like any contribution.
+- **Filling:** once an answer is published, press **Mark as filled** in Studio → Open Archives and write a short reason. The contributor gets an Open Archives recognition on their profile and a notification. You can also close a request without filling it, reopen it, or delete it.
+
+**Undo:** `supabase/rollback/0013_open_archives.sql`. It deletes every request and every Open Archives recognition. Contributions that answered a request are kept.
+

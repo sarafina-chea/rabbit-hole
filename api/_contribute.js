@@ -317,6 +317,18 @@ async function handle(action, req, res, h) {
       if (!c.data?.length) return fail(400, 'That collection wasn’t found.');
       collectionId = body.collection_id;
     }
+    // Optionally, the Open Archives request it answers (migration 0013). It must be open, and the
+    // contribution must belong to that request's aesthetic. Kept as it was when changes are sent again.
+    let archiveId = null;
+    if (!existing && typeof body.archive_id === 'string' && body.archive_id) {
+      if (!/^[0-9a-f-]{36}$/.test(body.archive_id)) return fail(400, 'That Open Archives request wasn’t found.');
+      const r = await supa(`/rest/v1/open_archive_requests?select=id,aesthetic,aesthetic_title,status&id=eq.${body.archive_id}`, { key: secret });
+      const req = r.data?.[0];
+      if (!req) return fail(400, 'That Open Archives request wasn’t found.');
+      if (req.status !== 'open') return fail(400, 'That Open Archives request has already been closed or filled.');
+      if (!o.aesthetics.includes(req.aesthetic)) return fail(400, `Keep ${req.aesthetic_title} in the aesthetics: that’s the one this request is for.`);
+      archiveId = req.id;
+    }
     const id = existing?.id || crypto.randomUUID();
     let filePath = existing?.file_path || null, fileMeta = {};
     if (sc.file) {
@@ -337,7 +349,7 @@ async function handle(action, req, res, h) {
     };
     const w = existing
       ? await supa('/rest/v1/submissions?id=eq.' + id, { key: secret, method: 'PATCH', body: { ...row, review_note: null } })
-      : await supa('/rest/v1/submissions', { key: secret, method: 'POST', body: { id, user_id: user.id, ...row } });
+      : await supa('/rest/v1/submissions', { key: secret, method: 'POST', body: { id, user_id: user.id, ...row, ...(archiveId ? { archive_id: archiveId } : {}) } });
     if (!w.ok) { console.error('submission write', w.status, w.data?.message); if (sc.file) await store.remove(PENDING, [filePath]); return fail(502, 'Couldn’t send it. Please try again.'); }
     if (!existing) await log('submission.sent', id, { kind: o.kind });
 

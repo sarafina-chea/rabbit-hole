@@ -76,3 +76,6 @@ article.sub textarea { width: 100%; font: inherit; }
 .pill { display: inline-block; font-size: .75rem; font-weight: 700; padding: .1em .55em; border-radius: 4px; background: var(--pale-periwinkle); vertical-align: middle; }
 @media (max-width: 700px) { article.sub { grid-template-columns: 1fr; } }
 .box.wide { max-width: 40rem; }
+.oareq { margin: 0 0 14px; }
+.oareq h3 { margin: 0 0 4px; }
+.oareq h4 { margin: 10px 0 4px; }
