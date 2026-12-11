@@ -28,5 +28,23 @@ $$;
 revoke all on function public.my_profile() from public, anon;
 grant execute on function public.my_profile() to authenticated;
 
+-- Rules that read your own private settings must ask through a function, because members can
+-- no longer read those columns directly. (Only the trail-history rules do; the others read
+-- public columns.)
+create or replace function public.records_trails()
+returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select p.record_trails from public.profiles p where p.id = auth.uid()), false);
+$$;
+revoke all on function public.records_trails() from public, anon;
+grant execute on function public.records_trails() to authenticated;
+
+drop policy if exists "Recorded only when you allow it" on public.trail_history;
+create policy "Recorded only when you allow it" on public.trail_history for insert
+  with check (user_id = auth.uid() and public.records_trails());
+drop policy if exists "Your own history: update" on public.trail_history;
+create policy "Your own history: update" on public.trail_history for update
+  using (user_id = auth.uid()) with check (user_id = auth.uid() and public.records_trails());
+
 notify pgrst, 'reload schema';
 commit;
