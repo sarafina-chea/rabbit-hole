@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, edits, switches, invites, members, recognition, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, reports, edits, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -89,7 +89,7 @@
       <h2>Given so far</h2>
       ${rows.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Recognition</th><th>Reason</th><th>Given</th><th></th></tr></thead><tbody>${rows.map(r => { const p = who(r.user_id); return `<tr>
         <td>${p ? `<a href="/#u-${esc(p.username)}">@${esc(p.username)}</a>` : '<span class="muted">(no username)</span>'}</td>
-        <td>${r.kind === 'founding' ? 'Founding contributor' : 'Featured · ' + esc(r.aesthetic_title)}</td><td>${esc(r.reason)}</td>
+        <td>${r.kind === 'founding' ? 'Founding contributor' : (r.kind === 'archive' ? 'Open Archives · ' : 'Featured · ') + esc(r.aesthetic_title)}</td><td>${esc(r.reason)}</td>
         <td>${esc(new Date(r.created_at).toLocaleDateString())}</td><td><button type="button" class="quiet" data-del="${esc(r.id)}">Remove</button></td></tr>`; }).join('')}</tbody></table></div>`
         : '<p class="muted">Nobody yet.</p>'}`);
     if (msg) $('#rform .say').className = 'say ok';
@@ -117,6 +117,103 @@
       recognition(null, 'Removed.');
     });
   }
+
+  // ---------- Open Archives (migration 0013) ----------
+  // Requests for real gaps. Suggested gaps come from the database (aesthetics people follow
+  // that have few discoveries). A request is filled only by a person choosing a published
+  // contribution that answered it; that gives its contributor a recognition.
+  const INTERESTS = { art_history: 'Art history', fashion: 'Fashion', architecture: 'Architecture', music: 'Music', graphic_design: 'Graphic design',
+    internet_culture: 'Internet culture', interior_design: 'Interior design', subcultures: 'Subcultures', nature: 'Nature' };
+  const WANTS = { any: 'Anything', upload: 'Pictures', link: 'Links (music, video, articles, books…)', knowledge: 'Knowledge (history, facts, with sources)' };
+  const PRIORITY = { 1: 'Most wanted', 2: 'Wanted', 3: 'Nice to have' };
+  const ASTATUS = { open: 'Open', fulfilled: 'Filled', closed: 'Closed' };
+  async function archives(arg, msg = '') {
+    const { data: rows, error } = await sb.from('open_archive_requests').select('*').order('status').order('priority').order('created_at', { ascending: false }).limit(300);
+    if (error) return show('<h1>Open Archives</h1><p class="muted">Run migration 0013 to switch this on (docs/SETUP-ACCOUNTS.md, step 19).</p>');
+    const [gaps, answers] = await Promise.all([
+      sb.rpc('archive_gaps').then(r => r.data || []),
+      rows.length ? sb.from('submissions').select('id, user_id, title, status, archive_id, discovery_id').in('archive_id', rows.map(r => r.id)).in('status', ['pending', 'changes_requested', 'published']).order('created_at') .then(r => r.data || []) : []
+    ]);
+    const ids = [...new Set([...answers.map(a => a.user_id), ...rows.map(r => r.filled_by).filter(Boolean)])];
+    const people = ids.length ? must(await sb.from('profiles').select('id, username').in('id', ids)) : [];
+    const at = id => { const p = people.find(x => x.id === id); return p?.username ? '@' + esc(p.username) : 'a member'; };
+    const opts = (o, v) => Object.entries(o).map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? 'selected' : ''}>${esc(l)}</option>`).join('');
+    show(`<h1>Open Archives</h1>
+      <p class="muted">Ask members for something an aesthetic is missing. Requests are public (on the Open Archives page and the aesthetic’s page) and shown first to members whose interests or followed aesthetics match. Only post real gaps: no made-up urgency. When a published contribution answers a request well, press <b>Mark as filled</b>: its contributor is recognised on their profile and gets a notification.</p>
+      <h2>Gaps</h2>
+      ${gaps.length ? `<p class="muted">Aesthetics members follow, with the fewest published discoveries first.</p><div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Followers</th><th>Discoveries</th><th>Open requests</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr>
+        <td><a href="/#t-${esc(g.aesthetic)}" target="_blank" rel="noopener">${esc(g.title)}</a></td><td>${g.followers}</td><td>${g.discoveries}</td><td>${g.open_requests}</td>
+        <td><button type="button" class="quiet" data-gap="${esc(g.title)}">Write a request</button></td></tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">No gaps to suggest yet: nobody follows an aesthetic so far. You can still write a request.</p>'}
+      <h2>New request</h2>
+      <form class="stack box wide" id="oaform">
+        <label>Aesthetic (exact name, as on the site) <input type="text" name="aesthetic" list="oalist" required autocomplete="off" placeholder="e.g. Googie"></label><datalist id="oalist"></datalist>
+        <label>What’s missing (5–160 characters, shown publicly) <input type="text" name="title" required maxlength="160" placeholder="e.g. Historical architecture references from the 1950s"></label>
+        <label>More detail (optional) <textarea name="detail" rows="3" maxlength="800"></textarea></label>
+        <label>Kind of contribution <select name="wants">${opts(WANTS, 'any')}</select></label>
+        <label>Matching interest (optional) <select name="interest"><option value="">None</option>${opts(INTERESTS, '')}</select></label>
+        <label>Priority <select name="priority">${opts(PRIORITY, 2)}</select></label>
+        <div><button type="submit">Post request</button></div>
+        <p class="say" role="status" aria-live="polite">${esc(msg)}</p>
+      </form>
+      <h2>Requests</h2>
+      ${rows.length ? rows.map(r => { const ans = answers.filter(a => a.archive_id === r.id); return `<article class="box wide oareq" data-id="${esc(r.id)}">
+        <h3>${esc(r.title)} <span class="pill">${ASTATUS[r.status]}</span></h3>
+        <p class="muted"><a href="/#t-${esc(r.aesthetic)}" target="_blank" rel="noopener">${esc(r.aesthetic_title)}</a> · ${esc(WANTS[r.wants])}${r.interest ? ' · ' + esc(INTERESTS[r.interest]) : ''} · posted ${esc(new Date(r.created_at).toLocaleDateString())}</p>
+        ${r.detail ? `<p>${esc(r.detail)}</p>` : ''}
+        ${r.status === 'fulfilled' ? `<p>Filled by ${at(r.filled_by)}${r.resolved_note ? ': ' + esc(r.resolved_note) : ''}</p>` : r.status === 'closed' && r.resolved_note ? `<p class="muted">Closed: ${esc(r.resolved_note)}</p>` : ''}
+        <h4>Answers</h4>
+        ${ans.length ? `<ul>${ans.map(a => `<li>${a.discovery_id ? `<a href="/#d-${esc(a.discovery_id)}" target="_blank" rel="noopener">${esc(a.title)}</a>` : esc(a.title)} by ${at(a.user_id)} <span class="pill">${SUBSTATUS[a.status] || a.status}</span>
+          ${r.status === 'open' && a.status === 'published' ? ` <button type="button" class="quiet" data-fill="${esc(a.id)}">Mark as filled</button>` : ''}</li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
+        <div class="row">
+          ${r.status === 'open' ? `<label>Priority <select data-prio>${opts(PRIORITY, r.priority)}</select></label><button type="button" class="quiet" data-close>Close without filling</button>` : `<button type="button" class="quiet" data-reopen>Reopen</button>`}
+          <button type="button" class="danger" data-delreq>Delete</button>
+        </div></article>`; }).join('') : '<p class="muted">No requests yet.</p>'}`);
+    const f = $('#oaform'), out = f.querySelector('.say');
+    if (msg) out.className = 'say ok';
+    directoryNames().then(n => { if ($('#oalist')) $('#oalist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+    main.querySelectorAll('[data-gap]').forEach(b => b.onclick = () => { f.aesthetic.value = b.dataset.gap; f.title.focus(); });
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const names = await directoryNames();
+      const t = f.aesthetic.value.trim(), name = names.find(n => n.toLowerCase() === t.toLowerCase()) || (names.length ? null : t);
+      if (!name) return say(out, `“${t}” isn’t in the aesthetics list. Pick one of the suggestions.`);
+      if (f.title.value.trim().length < 5) return say(out, 'Say what’s missing (at least 5 characters).');
+      const { error: err } = await sb.from('open_archive_requests').insert({ aesthetic: slugOf(name), aesthetic_title: name, title: f.title.value.trim(),
+        detail: f.detail.value.trim() || null, wants: f.wants.value, interest: f.interest.value || null, priority: +f.priority.value });
+      if (err) return say(out, err.message);
+      archives(null, 'Posted. It’s now on the Open Archives page and on ' + name + '’s page.');
+    };
+    const upd = async (el, patch, done) => {
+      const { error: err } = await sb.from('open_archive_requests').update(patch).eq('id', el.closest('.oareq').dataset.id);
+      if (err) return alert(err.message);
+      archives(null, done);
+    };
+    main.querySelectorAll('[data-prio]').forEach(s => s.onchange = () => upd(s, { priority: +s.value }, 'Priority changed.'));
+    main.querySelectorAll('[data-close]').forEach(b => b.onclick = () => {
+      const note = prompt('Close this request without filling it. A short public reason (optional):', '');
+      if (note === null) return;
+      upd(b, { status: 'closed', resolved_note: note.trim().slice(0, 300) || null }, 'Closed.');
+    });
+    main.querySelectorAll('[data-reopen]').forEach(b => b.onclick = () => {
+      if (!confirm('Reopen this request? If it was filled, the recognition stays (remove it under Recognition if you want).')) return;
+      upd(b, { status: 'open', resolved_note: null }, 'Reopened.');
+    });
+    main.querySelectorAll('[data-delreq]').forEach(b => b.onclick = async () => {
+      if (!confirm('Delete this request? Contributions that answered it are kept. An Open Archives recognition for it is removed.')) return;
+      const { error: err } = await sb.from('open_archive_requests').delete().eq('id', b.closest('.oareq').dataset.id);
+      if (err) return alert(err.message);
+      archives(null, 'Deleted.');
+    });
+    main.querySelectorAll('[data-fill]').forEach(b => b.onclick = async () => {
+      const reason = prompt('Why this answers the request well (shown publicly on their profile, 5–300 characters):', '');
+      if (reason === null) return;
+      const { error: err } = await sb.rpc('fulfil_archive_request', { req: b.closest('.oareq').dataset.id, sub: b.dataset.fill, reason: reason.trim() });
+      if (err) return alert(err.message);
+      archives(null, 'Filled. The contributor is recognised on their profile and gets a notification.');
+    });
+  }
+
   function route() {
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
@@ -139,7 +236,7 @@
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
         ${s.reports_open != null ? stat(s.reports_open, 'reports waiting for a decision') : ''}
         ${s.suggestions_pending != null ? stat(s.suggestions_pending, 'suggested edits waiting') : ''}
-        ${s.recognitions != null ? stat(s.recognitions, 'recognitions given') : ''}${s.member_follows != null ? stat(s.member_follows, 'members following members') : ''}
+        ${s.recognitions != null ? stat(s.recognitions, 'recognitions given') : ''}${s.archive_open != null ? stat(s.archive_open, 'Open Archives requests open') + stat(s.archive_filled, 'Open Archives requests filled') : ''}${s.member_follows != null ? stat(s.member_follows, 'members following members') : ''}
         ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
@@ -322,6 +419,7 @@
             ${r.url ? `<dt>Link</dt><dd>${link(r.url)}${r.card?.kind ? ` <span class="muted">(shown as: ${esc({ video: 'YouTube video', embed: 'Spotify player', image: 'picture', link: 'link card' }[r.card.kind] || r.card.kind)})</span>` : ''}</dd>` : ''}
             ${r.sources?.length ? `<dt>Sources</dt><dd>${r.sources.map(link).join('<br>')}</dd>` : ''}
             ${r.creator ? `<dt>Made by</dt><dd>${esc(r.creator)}</dd>` : ''}${r.date_label ? `<dt>Date</dt><dd>${esc(r.date_label)}</dd>` : ''}
+            ${r.archive_id ? `<dt>Answers</dt><dd>An <a href="#archives">Open Archives</a> request</dd>` : ''}
             <dt>Aesthetics</dt><dd>${r.aesthetics.map(a => `<a href="/#t-${esc(a)}" target="_blank" rel="noopener">${esc(a.replace(/-/g, ' '))}</a>`).join(', ')} · ${esc(RELS[r.relationship] || r.relationship)}</dd>
             <dt>Rights</dt><dd>${esc(RIGHTS[r.rights_basis] || r.rights_basis)}${r.license ? ' · ' + esc(r.license) : ''}${r.width ? ` · ${r.width} × ${r.height} px, ${Math.round(r.file_size / 1024)} KB` : ''}</dd>
           </dl>

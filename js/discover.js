@@ -191,6 +191,8 @@
     box.addEventListener('click', onFeedClick);
     // People you follow (js/people.js): their newest posts, above the aesthetics you follow.
     const people = mode === 'following' && signed ? await window.RH_PEOPLE?.followingStrip(box.closest('.shelfwrap')) || 0 : 0;
+    // Open Archives requests that match this member (js/archives.js). Doesn't hold up the feed.
+    if (mode === 'foryou' && signed) window.RH_ARCHIVES?.discoverStrip(box.closest('.shelfwrap'));
     if (my !== run) return;
     if (mode === 'following' && !following().length) {
       if (people) { $('#dmore').innerHTML = 'Follow aesthetics too (press <b>Follow</b> on any rabbit hole) and more will show up here.'; return; }

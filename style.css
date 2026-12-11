@@ -771,3 +771,17 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .fpeople { margin-bottom: var(--s5); }
 .nprefs { border: 0; padding: 0; margin: var(--s4) 0; display: grid; gap: var(--s3); }
 .nprefs legend { font-weight: 700; margin-bottom: var(--s2); }
+
+/* Open Archives (js/archives.js) */
+.pill.match { background: var(--custard); color: var(--ink); }
+.oalist { list-style: none; margin: 0 0 var(--s5); padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+.oa { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s3) var(--s4); display: grid; gap: var(--s2); align-content: start; }
+.oa > * { margin: 0; }
+.oa h3 { font-size: 1.08rem; line-height: 1.3; }
+.oa .oa-aes { font-weight: 700; display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.oa.fulfilled { background: var(--pale-periwinkle); }
+.oa .oa-filled { font-weight: 600; }
+.oastrip { margin: 0 0 var(--s5); }
+.rec.archive { border-left-color: var(--custard); }
+.hero .poa { margin: .5rem 0 0; font-size: .92rem; }
+.hero .poa a { font-weight: 700; }

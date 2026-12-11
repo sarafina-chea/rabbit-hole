@@ -16,7 +16,7 @@
     reviews: ['Your contributions', 'When something you shared goes live, is sent back for a change, isn’t published or is taken down.'],
     edits: ['Your suggested edits', 'When a suggested edit is accepted or declined.'],
     impact: ['When your posts find people', 'Once a day per post: how many people saved it or reacted to it. Never who.'],
-    recognition: ['Recognition', 'When the founder names you a founding or featured contributor.']
+    recognition: ['Recognition', 'When the founder names you a founding or featured contributor, or your contribution fills an Open Archives request.']
   };
   const signedIn = () => !!ACC()?.session;
   const client = async () => { const acc = ACC(); const cfg = await acc?.ready; if (!cfg?.enabled || !acc.session) return null; return acc.client().catch(() => null); };
@@ -105,6 +105,8 @@
   // ---------- profiles: recognition and Follow ----------
   const badge = r => r.kind === 'founding'
     ? `<li class="rec founding"><b>Founding contributor</b><span>${esc(r.reason)}</span></li>`
+    : r.kind === 'archive'
+    ? `<li class="rec archive"><b>Filled an Open Archives request · <a href="#t-${esc(r.aesthetic)}" data-title="${esc(r.aesthetic_title)}">${esc(r.aesthetic_title)}</a></b><span>${esc(r.reason)}</span></li>`
     : `<li class="rec"><b>Featured contributor · <a href="#t-${esc(r.aesthetic)}" data-title="${esc(r.aesthetic_title)}">${esc(r.aesthetic_title)}</a></b><span>${esc(r.reason)}</span></li>`;
   async function profile(p, box, sb, mine) {
     const anchor = box.querySelector('.handle');
