@@ -97,10 +97,10 @@
   async function lanes(mode) {
     const names = await APP().getDirectory();
     const hiddenSet = new Set(hidden().map(m => m.aesthetic));
-    const ok = t => t && !hiddenSet.has(slug(t));
+    const ok = t => t && !hiddenSet.has(slug(t)) && APP().flagOf(t) === 'ok';   // no blocked or sensitive suggestions
     const fol = following().map(m => m.title);
     const personal = M.personalize && ACC()?.session;
-    if (mode === 'following') return { interests: { list: fol, why: t => 'you follow it' } };
+    if (mode === 'following') return { interests: { list: fol.filter(t => APP().flagOf(t) !== 'blocked'), why: t => 'you follow it' } };
     const g = await groups();
     const mine = personal ? M.interests.flatMap(k => (g[k] || []).map(t => [t, k])) : [];
     if (personal && !plan.near) {

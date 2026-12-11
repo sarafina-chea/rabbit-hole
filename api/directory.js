@@ -13,6 +13,7 @@ const GROUPS = {
 };
 // Categories too broad or not about the aesthetic itself (colours, suffixes, upkeep).
 const BROAD = /^(Red|Orange|Yellow|Green|Blue|Purple|Pink|Brown|Black|White|Gr[ae]y|Cream|Beige|Gold|Silver|Pastels|Neon|Needs work|Stubs?|.* Suffix|\d{4}s|\d+(st|nd|rd|th) Century|Fashion|Internet Aesthetics|Design Aesthetics|Subcultures)$/;
+const safety = require('./_safety.js');
 
 const UA = { 'User-Agent': 'RabbitHole/1.0 (editorial directory)' };
 async function wiki(params) {
@@ -78,16 +79,27 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'GET required' });
   }
 
+  // ?flags=1 -> the automatic safety list (for Studio). Names and reasons only.
+  if (req.query?.flags) {
+    res.setHeader('Cache-Control', 's-maxage=600');
+    return res.json({ generated: safety.generated(), flags: safety.automatic() });
+  }
+
   if (req.query?.groups || req.query?.near) {
     try {
       let out;
-      if (req.query.groups) out = await groups();
-      else {
+      const flags = await safety.flagged();
+      const fine = t => safety.levelOf(flags, t) === 'ok';   // suggestions skip blocked and sensitive ones
+      if (req.query.groups) {
+        out = await groups();
+        for (const k of Object.keys(out.groups)) out.groups[k] = out.groups[k].filter(fine);
+      } else {
         const titles = String(req.query.near).split('|').map(t => t.trim()).filter(t => t && t.length <= 200 && !/[\u0000-\u001f]/.test(t)).slice(0, 20);
         if (!titles.length) return res.status(400).json({ error: 'No titles' });
         out = await near(titles);
+        out.near = out.near.filter(n => fine(n.title));
       }
-      res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800');
+      res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=86400');
       return res.json(out);
     } catch (error) {
       res.setHeader('Cache-Control', 'no-store');
@@ -142,14 +154,22 @@ module.exports = async (req, res) => {
         .map(x => x.title)
     )].sort((a, b) => a.localeCompare(b));
 
+    // Blocked aesthetics are left out; sensitive ones are listed so pages can add a content note.
+    const flags = await safety.flagged();
+    const shown = names.filter(t => safety.levelOf(flags, t) !== 'blocked');
+    const sensitive = shown.filter(t => safety.levelOf(flags, t) === 'sensitive');
+    const blocked = [...flags].filter(([, v]) => v.level === 'blocked').map(([k]) => k);
+
     res.setHeader(
       'Cache-Control',
-      's-maxage=86400, stale-while-revalidate=604800'
+      's-maxage=600, stale-while-revalidate=86400'
     );
 
     return res.json({
-      total: names.length,
-      names
+      total: shown.length,
+      names: shown,
+      sensitive,
+      blocked
     });
 
   } catch (error) {

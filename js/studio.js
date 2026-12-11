@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, switches, invites, members, discoveries, log };
+  const VIEWS = { overview, switches, invites, members, discoveries, aesthetics, log };
   function route() {
     const k = location.hash.slice(1) || 'overview';
     const view = VIEWS[k] || overview;
@@ -211,6 +211,56 @@
       const tr = b.closest('tr');
       const { error } = await sb.from('discoveries').update({ status: tr.querySelector('[name=status]').value }).eq('id', tr.dataset.id);
       say($('#dsay'), error ? error.message : 'Saved.', !error);
+    });
+  }
+
+  // Safety decisions about whole aesthetics. The automatic list comes from scripts/safety-audit.js;
+  // a decision made here always wins over it, and is recorded in the activity log.
+  const LEVEL = { blocked: 'Blocked (never shown)', sensitive: 'Content note', ok: 'Allowed' };
+  async function aesthetics(msg = '') {
+    const [auto, rules] = await Promise.all([
+      fetch('/api/directory?flags=1').then(r => r.ok ? r.json() : { flags: [] }).catch(() => ({ flags: [] })),
+      sb.from('aesthetic_rules').select('title, level, note, updated_at').order('updated_at', { ascending: false })
+    ]);
+    if (rules.error) {
+      return show(`<h1>Aesthetics</h1><p class="say error">The rules table isn’t there yet. Run <code>supabase/migrations/0005_aesthetic_rules.sql</code> in the Supabase SQL Editor (see docs/SETUP.md), then reload this page.</p><p class="muted">(${esc(rules.error.message)})</p>`);
+    }
+    const mine = new Map(rules.data.map(r => [r.title.toLowerCase(), r]));
+    const autoRows = auto.flags.filter(f => !mine.has(f.title.toLowerCase())).sort((a, b) => a.level.localeCompare(b.level) || a.title.localeCompare(b.title));
+    const pick = (cur, label) => `<select name="level" aria-label="${esc(label)}">${Object.entries(LEVEL).map(([k, v]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
+    show(`<h1>Aesthetics</h1><p class="muted">Which aesthetics Rabbit Hole leaves out or shows behind a content note. <b>Blocked</b> ones never appear anywhere and can’t be opened or saved. <b>Content note</b> ones open only after a “Show it” button and are never suggested. Your decisions override the automatic list and reach the whole site within about 15 minutes.</p>
+      <p class="say" id="asay" role="status" aria-live="polite">${esc(msg)}</p>
+      <h2>Add a decision</h2>
+      <form class="row" id="fa"><label>Aesthetic (exact name, as on the site)<input name="title" required maxlength="200" list="alist" autocomplete="off"></label><datalist id="alist"></datalist>
+        <label>Decision${pick('blocked', 'Decision')}</label><label>Reason (optional, shown on the content note)<input name="note" maxlength="200"></label><button type="submit">Save</button></form>
+      <h2>Your decisions (${rules.data.length})</h2>
+      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Reason</th><th></th></tr></thead><tbody>
+      ${rules.data.map(r => `<tr data-title="${esc(r.title)}"><td>${esc(r.title)}<br><span class="muted">${when(r.updated_at)}</span></td><td>${pick(r.level, 'Decision for ' + r.title)}</td><td><input name="note" maxlength="200" value="${esc(r.note || '')}" aria-label="Reason for ${esc(r.title)}"></td>
+        <td><button class="quiet save" type="button">Save</button> <button class="quiet undo" type="button">Back to automatic</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">None yet.</td></tr>'}
+      </tbody></table></div>
+      <h2>Flagged automatically (${autoRows.length})</h2>
+      <p class="muted">Found by reading each aesthetic’s name and opening paragraph${auto.generated ? ` (checked ${when(auto.generated)})` : ''}. The program can be wrong both ways: change any of these, or add one it missed above.</p>
+      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Why</th><th></th></tr></thead><tbody>
+      ${autoRows.map(f => `<tr data-title="${esc(f.title)}"><td><a href="/#t-${esc(f.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" target="_blank" rel="noopener">${esc(f.title)}</a></td><td>${pick(f.level, 'Decision for ' + f.title)}</td>
+        <td>${esc(f.reason)}${f.because && f.because !== 'title' ? `<br><span class="muted">“${esc(f.because)}”</span>` : '<br><span class="muted">from its name</span>'}<input type="hidden" name="note" value="${esc(f.reason)}"></td>
+        <td><button class="quiet save" type="button">Save</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing flagged.</td></tr>'}
+      </tbody></table></div>`);
+    let names = [];
+    fetch('/api/directory').then(r => r.ok ? r.json() : null).then(d => { if (d?.names) { names = d.names; $('#alist').innerHTML = names.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); } }).catch(() => {});
+    const put = async (title, level, note) => {
+      // Use the site's own spelling, and an existing decision's, so one aesthetic never gets two rules.
+      title = [...mine.values()].find(r => r.title.toLowerCase() === title.toLowerCase())?.title || names.find(n => n.toLowerCase() === title.toLowerCase()) || title;
+      const { error } = await sb.from('aesthetic_rules').upsert({ title, level, note: note || null }, { onConflict: 'title' });
+      if (error) return say($('#asay'), error.message, false);
+      aesthetics(`Saved: ${title} is now “${LEVEL[level]}”.`);
+    };
+    $('#fa').onsubmit = e => { e.preventDefault(); const f = e.target; put(f.title.value.trim(), f.level.value, f.note.value.trim()); };
+    main.querySelectorAll('tbody .save').forEach(b => b.onclick = () => { const tr = b.closest('tr'); put(tr.dataset.title, tr.querySelector('[name=level]').value, tr.querySelector('[name=note]').value.trim()); });
+    main.querySelectorAll('tbody .undo').forEach(b => b.onclick = async () => {
+      const t = b.closest('tr').dataset.title;
+      const { error } = await sb.from('aesthetic_rules').delete().eq('title', t);
+      if (error) return say($('#asay'), error.message, false);
+      aesthetics(`${t} is back to the automatic decision.`);
     });
   }
 

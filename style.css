@@ -515,3 +515,8 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 #rh-toast.act { pointer-events: auto; }
 #rh-toast button { margin-left: 8px; font: inherit; font-weight: 700; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
 .acct .sentinel { color: var(--lobby-dim); text-align: center; padding: 24px 0; }
+
+/* Safety: content notes */
+.tcard .label small.cnote { color: var(--fg); opacity: .8; border: 1px solid currentColor; border-radius: 4px; padding: 0 .35em; justify-self: start; width: max-content; }
+.cnote-gate .kicker { text-transform: uppercase; letter-spacing: .12em; font-size: .8rem; }
+.cnote-gate .btn { cursor: pointer; }

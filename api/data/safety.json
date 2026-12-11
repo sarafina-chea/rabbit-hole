@@ -1,0 +1,131 @@
+{
+ "generated": "2026-12-11",
+ "checked": 1165,
+ "counts": {
+  "ok": 1141,
+  "sensitive": 14,
+  "blocked": 10
+ },
+ "entries": {
+  "2010s Dark Fandom": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "gore"
+  },
+  "Bondage Fashion": {
+   "level": "sensitive",
+   "reason": "explicit sexual themes",
+   "because": "title"
+  },
+  "Cannibalcore": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Dark Nymphet": {
+   "level": "blocked",
+   "reason": "sexualising minors",
+   "because": "title"
+  },
+  "Dark Triad": {
+   "level": "blocked",
+   "reason": "misogynist hate movement",
+   "because": "title"
+  },
+  "Fashwave": {
+   "level": "blocked",
+   "reason": "hate or extremism",
+   "because": "title"
+  },
+  "Goreweb": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Gurokawa": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Heroin Chic": {
+   "level": "sensitive",
+   "reason": "drug glamour",
+   "because": "title"
+  },
+  "Hyperborean": {
+   "level": "blocked",
+   "reason": "hate or extremism",
+   "because": "title"
+  },
+  "Incelcore": {
+   "level": "blocked",
+   "reason": "misogynist hate movement",
+   "because": "title"
+  },
+  "Lolicore": {
+   "level": "blocked",
+   "reason": "sexualising minors",
+   "because": "title"
+  },
+  "Larpercore": {
+   "level": "blocked",
+   "reason": "glorifying terrorism or real violence",
+   "because": "title"
+  },
+  "Meatcore": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Military Phonk": {
+   "level": "sensitive",
+   "reason": "real violence footage",
+   "because": "title"
+  },
+  "Nazi Chic": {
+   "level": "blocked",
+   "reason": "hate or extremism",
+   "because": "title"
+  },
+  "Morute": {
+   "level": "sensitive",
+   "reason": "self-harm, eating disorders or trauma",
+   "because": "eating disorders"
+  },
+  "Necrotrap": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Nymphet": {
+   "level": "blocked",
+   "reason": "sexualising minors",
+   "because": "title"
+  },
+  "Pastel Gore": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Slavic Violence Tumblr": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "gore"
+  },
+  "Splatterpunk": {
+   "level": "sensitive",
+   "reason": "gore",
+   "because": "title"
+  },
+  "Terrorwave": {
+   "level": "blocked",
+   "reason": "glorifying terrorism or real violence",
+   "because": "title"
+  },
+  "Traumacore": {
+   "level": "sensitive",
+   "reason": "self-harm, eating disorders or trauma",
+   "because": "title"
+  }
+ }
+}
