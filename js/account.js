@@ -1,6 +1,7 @@
 /* Rabbit Hole accounts.
  *
  * Pages: #signin  #join  #forgot  #reset  #settings  #u-<username>
+ * (js/library.js adds #library, #c-<collection> and #d-<discovery>.)
  *
  * Browsing never needs an account. The Supabase library (vendor/) is only downloaded
  * when someone opens an account page or already has a saved sign-in. If the site has no
@@ -13,6 +14,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const slugify = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 120);
   const httpsUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } };
   const LIB = '/vendor/supabase-2.120.0.js';
   const A = { cfg: null, sb: null, session: null, me: null, role: null, listeners: [] };
@@ -35,7 +37,7 @@
       A.session = session;
       if (event === 'SIGNED_OUT') { A.me = null; A.role = null; }
       // Supabase asks that no other Supabase call runs inside this callback.
-      setTimeout(() => refreshMe().then(nav), 0);
+      setTimeout(() => refreshMe().then(() => { nav(); window.RH_LIBRARY?.loadSaved(); }), 0);
     });
     const { data } = await A.sb.auth.getSession();
     A.session = data.session;
@@ -56,6 +58,9 @@
 
   function nav() {
     const a = $('#acct'); if (!a) return;
+    const lib = $('#libnav');
+    document.body.classList.toggle('accounts-on', !!A.cfg?.enabled);
+    if (lib) lib.hidden = !(A.cfg?.enabled && A.session);
     if (!A.cfg?.enabled) { a.hidden = true; return; }
     a.hidden = false;
     if (A.session) {
@@ -77,6 +82,14 @@
   const field = (name, label, type = 'text', attrs = '', hint = '') =>
     `<label class="field"><span>${label}</span><input name="${name}" type="${type}" ${attrs}>${hint ? `<small>${hint}</small>` : ''}</label>`;
   const status = '<p class="say" role="status" aria-live="polite"></p>';
+  // A one-time message for the next page. The page can be drawn twice in quick succession
+  // (for example right after an email link), so the message stays for a few seconds.
+  let flashMsg = null;
+  const takeFlash = () => {
+    const m = sessionStorage.getItem('rh-flash'); sessionStorage.removeItem('rh-flash');
+    if (m) flashMsg = { m, until: Date.now() + 5000 };
+    return flashMsg && Date.now() < flashMsg.until ? flashMsg.m : null;
+  };
   const goBack = () => { const b = sessionStorage.getItem('rh-back'); sessionStorage.removeItem('rh-back'); location.hash = b && b !== '#signin' ? b : '#'; };
 
   async function needAccounts() {
@@ -221,7 +234,7 @@
     const sb = await needSignIn(); if (!sb) return;
     await refreshMe(); nav();
     const p = A.me || {}, user = A.session.user;
-    const flash = sessionStorage.getItem('rh-flash'); sessionStorage.removeItem('rh-flash');
+    const flash = takeFlash();
     const isAdmin = A.role?.role === 'admin';
     page('Your account', `${flash ? `<p class="say ok" role="status">${esc(flash)}</p>` : ''}
       ${!p.username ? '<p class="say info" role="status">Welcome! Choose a username to finish your profile.</p>' : ''}
@@ -232,6 +245,16 @@
         <label class="field"><span>About you</span><textarea name="bio" maxlength="600" rows="4">${esc(p.bio || '')}</textarea><small>Up to 600 characters.</small></label>
         ${field('website', 'Website or portfolio', 'url', `value="${esc(p.website || '')}" placeholder="https://" maxlength="300"`)}
         <label class="check"><input type="checkbox" name="is_public" ${p.is_public !== false ? 'checked' : ''}> <span>Show my profile page to everyone. Untick to keep it private.</span></label>
+        <fieldset class="favs"><legend>Favorite aesthetics</legend>
+          <ul class="chips plain" id="favlist"></ul>
+          <div class="row"><label class="field"><span>Add one (up to 12)</span><input id="favin" list="favopts" autocomplete="off" placeholder="e.g. Cottagecore"></label><button type="button" class="btn quiet" id="favadd">Add</button></div>
+          <datalist id="favopts"></datalist>
+        </fieldset>
+        <fieldset class="pics"><legend>Profile picture and cover</legend>
+          <p class="muted">Choose from pictures you’ve saved that are public domain or openly licensed, so they can be shown and credited properly. Uploading your own pictures comes later, together with moderation.</p>
+          <label class="field"><span>Profile picture</span><select name="avatar_discovery"></select></label>
+          <label class="field"><span>Cover</span><select name="cover_discovery"></select></label>
+        </fieldset>
         <button class="btn" type="submit">Save profile</button>${status}
       </form></section>
 
@@ -259,12 +282,46 @@
       </section>`, true);
 
     const fp = $('#fp');
+    // Favorite aesthetics: chips with a remove button, suggestions from the directory.
+    let favs = [...(p.favorite_aesthetics || [])];
+    const names = new Map();
+    const drawFavs = () => {
+      $('#favlist').innerHTML = favs.map((f, i) => `<li><span>${esc(names.get(f) || f.replace(/-/g, ' '))}</span> <button type="button" class="x" data-i="${i}" aria-label="Remove ${esc(names.get(f) || f)}">×</button></li>`).join('') || '<li class="muted">None yet.</li>';
+    };
+    drawFavs();
+    $('#favlist').onclick = e => { const b = e.target.closest('.x'); if (b) { favs.splice(+b.dataset.i, 1); drawFavs(); } };
+    fetch('/api/directory').then(r => r.ok ? r.json() : null).then(d => {
+      const list = (Array.isArray(d?.names) ? d.names : []).filter(x => typeof x === 'string');
+      list.forEach(t => names.set(slugify(t), t));
+      $('#favopts').innerHTML = list.slice(0, 2000).map(t => `<option value="${esc(t)}">`).join('');
+      drawFavs();
+    }).catch(() => {});
+    const addFav = () => {
+      const t = $('#favin').value.trim(); if (!t) return;
+      const k = slugify(t);
+      if (!k) return;
+      if (favs.length >= 12) return say(fp, 'You can pick up to 12 favorites.');
+      if (!favs.includes(k)) favs.push(k);
+      if (!names.has(k)) names.set(k, t);
+      $('#favin').value = ''; drawFavs();
+    };
+    $('#favadd').onclick = addFav;
+    $('#favin').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addFav(); } };
+    // Picture choices: only saved discoveries that may be reused (public domain or open license).
+    sb.from('saves').select('discoveries(id, title, media_url, rights_status, status)').eq('user_id', user.id).limit(1000).then(({ data }) => {
+      const ok = (data || []).map(r => r.discoveries).filter(d => d && d.media_url && d.status === 'published' && ['public_domain', 'open_license'].includes(d.rights_status));
+      const opts = cur => '<option value="">None</option>' + ok.map(d => `<option value="${d.id}" ${d.id === cur ? 'selected' : ''}>${esc(d.title.slice(0, 80))}</option>`).join('')
+        + (cur && !ok.some(d => d.id === cur) ? `<option value="${esc(cur)}" selected>(current picture)</option>` : '');
+      fp.avatar_discovery.innerHTML = opts(p.avatar_discovery);
+      fp.cover_discovery.innerHTML = opts(p.cover_discovery);
+    });
     fp.username.addEventListener('input', () => { fp.username.value = fp.username.value.toLowerCase().replace(/\s+/g, '_'); });
     fp.onsubmit = async e => {
       e.preventDefault();
       const v = {
         username: fp.username.value.trim() || null, display_name: fp.display_name.value.trim() || null,
-        bio: fp.bio.value.trim() || null, website: fp.website.value.trim() || null, is_public: fp.is_public.checked
+        bio: fp.bio.value.trim() || null, website: fp.website.value.trim() || null, is_public: fp.is_public.checked,
+        favorite_aesthetics: favs, avatar_discovery: fp.avatar_discovery.value || null, cover_discovery: fp.cover_discovery.value || null
       };
       if (!v.username || !/^[a-z0-9_]{3,30}$/.test(v.username)) return say(fp, 'Use 3–30 lowercase letters, numbers or underscores.');
       if (v.website && !httpsUrl(v.website)) return say(fp, 'The website must start with https://');
@@ -311,12 +368,13 @@
   async function mfaPanel(sb) {
     const box = $('#mfa'); if (!box) return;
     const { data, error } = await sb.auth.mfa.listFactors();
+    if (!box.isConnected) return;   // the page was redrawn meanwhile
     if (error) { box.innerHTML = ''; return; }
     const on = (data.totp || []).find(f => f.status === 'verified');
     if (on) {
       box.innerHTML = `<div class="aform"><h3>Two-step sign-in</h3><p>On. You’ll be asked for a code from your authenticator app when opening Studio.</p>
         <button class="btn quiet" type="button" id="mfaoff">Turn off two-step sign-in</button>${status}</div>`;
-      $('#mfaoff').onclick = async () => {
+      box.querySelector('#mfaoff').onclick = async () => {
         const aal = (await sb.auth.mfa.getAuthenticatorAssuranceLevel()).data;
         if (aal?.currentLevel !== 'aal2') {
           const code = prompt('Enter the current code from your authenticator app to turn this off:');
@@ -332,7 +390,7 @@
     }
     box.innerHTML = `<div class="aform"><h3>Two-step sign-in</h3><p>Add a code from an authenticator app (such as Google Authenticator, 1Password or Authy) when signing in to sensitive areas.${A.role?.role === 'admin' ? ' <b>Required to open Studio.</b>' : ''}</p>
       <button class="btn quiet" type="button" id="mfaon">Set up two-step sign-in</button>${status}</div>`;
-    $('#mfaon').onclick = async () => {
+    box.querySelector('#mfaon').onclick = async () => {
       // Clear any half-finished setup first.
       for (const f of (data.all || []).filter(f => f.status !== 'verified')) await sb.auth.mfa.unenroll({ factorId: f.id });
       const { data: en, error: e1 } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Authenticator ' + new Date().toISOString().slice(0, 10) });
@@ -345,7 +403,7 @@
         <p>2. Enter the 6-digit code the app shows.</p>
         ${field('code', 'Code', 'text', 'inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required')}
         <button class="btn" type="submit">Turn on</button>${status}</form>`;
-      const f = $('#fmfa');
+      const f = box.querySelector('#fmfa');
       f.onsubmit = async e => {
         e.preventDefault();
         busy(f, true);
@@ -359,16 +417,18 @@
 
   async function exportData(sb) {
     const user = A.session.user;
-    const [p, r, f] = await Promise.all([
+    const [p, r, f, sv, cs] = await Promise.all([
       sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       sb.from('user_roles').select('role, restricted, suspended, updated_at').eq('user_id', user.id).maybeSingle(),
-      sb.auth.mfa.listFactors()
+      sb.auth.mfa.listFactors(),
+      sb.from('saves').select('created_at, discoveries(id, title, kind, creator, source_url, license, rights_status)').eq('user_id', user.id).limit(5000),
+      sb.from('collections').select('id, title, description, is_public, created_at, updated_at, collection_items(discovery_id, position, note, added_at)').eq('owner', user.id)
     ]);
     const out = {
       exported_at: new Date().toISOString(),
-      note: 'Everything Rabbit Hole stores about your account. Collections, saves and contributions will be added here as those features arrive.',
+      note: 'Everything Rabbit Hole stores about your account. Contributions will be added here when that feature arrives.',
       account: { id: user.id, email: user.email, created_at: user.created_at, email_confirmed_at: user.email_confirmed_at, last_sign_in_at: user.last_sign_in_at },
-      profile: p.data, role: r.data,
+      profile: p.data, role: r.data, saves: sv.data || [], collections: cs.data || [],
       two_step_sign_in: (f.data?.all || []).map(x => ({ type: x.factor_type, status: x.status, created_at: x.created_at }))
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
@@ -379,25 +439,59 @@
   // ---------- #u-<username> ----------
   async function profilePage(name) {
     const sb = await needAccounts(); if (!sb) return;
-    const { data: p } = await sb.from('profiles').select('id, username, display_name, bio, website, is_public, created_at').eq('username', name.toLowerCase()).maybeSingle();
+    const { data: p } = await sb.from('profiles').select('id, username, display_name, bio, website, is_public, created_at, favorite_aesthetics, avatar_discovery, cover_discovery').eq('username', name.toLowerCase()).maybeSingle();
     if (!p) return page('Not found', '<p class="lede">There’s no public profile at this address.</p><p><a class="btn" href="#">Back to Rabbit Hole</a></p>');
     const mine = A.session?.user.id === p.id;
+    const picIds = [p.avatar_discovery, p.cover_discovery].filter(Boolean);
+    const [pics, cols] = await Promise.all([
+      picIds.length ? sb.from('discoveries').select('id, title, media_url, creator, license').in('id', picIds) : { data: [] },
+      sb.from('collections').select('id, title, is_public, cover_discovery, updated_at, collection_items(count)').eq('owner', p.id).order('updated_at', { ascending: false }).limit(60)
+    ]);
+    const pic = id => (pics.data || []).find(d => d.id === id);
+    const img = d => (d && httpsUrl(d.media_url)) || '';
+    const av = pic(p.avatar_discovery), cv = pic(p.cover_discovery);
     const site = httpsUrl(p.website);
     const title = p.display_name || '@' + p.username;
     const since = new Date(p.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    const shown = (cols.data || []).filter(c => c.is_public || mine);
+    const credit = (label, d) => d ? `<a href="#d-${d.id}">${label}: ${esc(d.title)}${d.creator ? ', ' + esc(d.creator) : ''}${d.license ? ' (' + esc(d.license) + ')' : ''}</a>` : '';
+    const credits = [credit('Picture', av), credit('Cover', cv)].filter(Boolean).join(' · ');
     page(esc(title), `<p class="handle">@${esc(p.username)} · Exploring since ${esc(since)}${!p.is_public ? ' · <b>Private: only you can see this page</b>' : ''}</p>
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
       ${site ? `<p><a href="${esc(site)}" rel="noopener noreferrer nofollow" target="_blank">${esc(new URL(site).host + new URL(site).pathname.replace(/\/$/, ''))}</a></p>` : ''}
-      ${mine ? '<p><a class="btn quiet" href="#settings">Edit profile and settings</a></p>' : ''}`);
-    $('#app .acct').classList.add('profile');
-    $('#app .acct').style.setProperty('--initial', JSON.stringify((p.display_name || p.username)[0].toUpperCase()));
+      ${(p.favorite_aesthetics || []).length ? `<section aria-labelledby="h-fav"><h2 id="h-fav">Favorite aesthetics</h2><ul class="chips plain">${p.favorite_aesthetics.map(f => { const t = f.replace(/-/g, ' '); return `<li><a href="#t-${esc(f)}" data-title="${esc(t)}">${esc(t)}</a></li>`; }).join('')}</ul></section>` : ''}
+      <section aria-labelledby="h-cols"><h2 id="h-cols">${mine ? 'Your collections' : 'Collections'}</h2><ul class="ctiles" id="ptiles"></ul></section>
+      ${mine ? '<p><a class="btn quiet" href="#settings">Edit profile and settings</a> <a class="btn quiet" href="#library">Your library</a></p>' : ''}
+      ${credits ? `<p class="credits"><small>${credits}</small></p>` : ''}`, true);
+    const box = $('#app .acct');
+    box.classList.add('profile');
+    box.style.setProperty('--initial', JSON.stringify((p.display_name || p.username)[0].toUpperCase()));
+    if (img(cv)) { const c = document.createElement('div'); c.className = 'pcover'; c.innerHTML = `<img src="${esc(img(cv))}" alt="" referrerpolicy="no-referrer">`; box.prepend(c); box.classList.add('has-cover'); }
+    // The picture (or the first letter of the name) sits under the cover, before the name.
+    let a;
+    if (img(av)) { a = document.createElement('img'); a.src = img(av); a.alt = ''; a.referrerPolicy = 'no-referrer'; a.className = 'pavatar'; }
+    else { a = document.createElement('span'); a.className = 'pavatar mono'; a.setAttribute('aria-hidden', 'true'); a.textContent = (p.display_name || p.username)[0].toUpperCase(); }
+    box.querySelector('h1').before(a); box.classList.add('has-avatar');
+    const ul = $('#ptiles');
+    if (window.RH_LIBRARY && window.RH_APP) await window.RH_LIBRARY.drawTiles(ul, sb, shown, mine ? 'No collections yet. Save things from any rabbit hole to start one.' : 'No public collections yet.');
   }
 
   // ---------- routing (called by app.js) ----------
   const ROUTES = { signin: signinPage, join: joinPage, forgot: forgotPage, reset: resetPage, settings: settingsPage };
+  const extra = () => window.RH_EXTRA_ROUTES;
   window.RH_ROUTES = {
-    match: h => !!ROUTES[h.split('?')[0]] || /^u-[a-z0-9_]{3,30}$/i.test(h),
-    render: h => { const k = h.split('?')[0]; return ROUTES[k] ? ROUTES[k]() : profilePage(h.slice(2)); }
+    match: h => !!ROUTES[h.split('?')[0]] || /^u-[a-z0-9_]{3,30}$/i.test(h) || !!extra()?.match(h),
+    render: h => {
+      const k = h.split('?')[0];
+      if (ROUTES[k]) return ROUTES[k]();
+      if (/^u-[a-z0-9_]{3,30}$/i.test(h)) return profilePage(h.slice(2));
+      return extra().render(h);
+    }
+  };
+  // For js/library.js.
+  window.RH_ACCOUNT = {
+    ready: config(), client, page, say, busy, field, needSignIn, needAccounts, refreshMe, nav,
+    get session() { return A.session; }, get me() { return A.me; }, get role() { return A.role; }
   };
 
   // ---------- start ----------
@@ -418,6 +512,6 @@
       if (!ok && welcome) setTimeout(() => { const f = $('#f'); if (f) say(f, 'Your email is confirmed. Please sign in.', 'ok'); }, 400);
       return;
     }
-    if (hasSavedSession()) { try { await client(); nav(); } catch {} }
+    if (hasSavedSession()) { try { await client(); nav(); window.RH_LIBRARY?.loadSaved(); } catch {} }
   })();
 })();

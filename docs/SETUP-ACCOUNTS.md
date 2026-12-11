@@ -103,6 +103,15 @@ Studio is now available.
 
 Go to **Studio**, then **Invites**, then **Create invite**, and click **Copy link**. Send the link to a friend; it fills in the code for them. Each invite can be used once unless you choose more uses.
 
+## 9. Turn on saving, the Library and richer profiles (3 minutes)
+
+1. In Supabase, open **SQL Editor** and click **New query**, so you start with an **empty** tab.
+2. Open `supabase/migrations/0003_discoveries_and_library.sql` on GitHub, click the **Copy raw file** button, paste it into the empty tab and click **Run**.
+3. You should see **Success. No rows returned.** If you see an error instead, copy its text to Claude. Nothing is half-applied: the file runs as one piece.
+4. Reload the website. Every picture, song, video and fact now has a **Save** button (sign in first), and **Library** appears at the top.
+
+**Undo:** run `supabase/rollback/0003_discoveries_and_library.sql` the same way. **Warning:** that deletes all saves and collections.
+
 ---
 
 ### Emergency switches (Studio, then Switches)
