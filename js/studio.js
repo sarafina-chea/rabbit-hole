@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, switches, invites, members, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, reports, switches, invites, members, discoveries, pages, aesthetics, log };
   function route() {
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
@@ -83,6 +83,7 @@
       <h2>Archive</h2><div class="grid">
         ${stat(s.aesthetics_imported, 'wiki articles imported')}${stat(s.saved_themes, 'saved aesthetic themes')}
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
+        ${s.reports_open != null ? stat(s.reports_open, 'reports waiting for a decision') : ''}
         ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
@@ -217,7 +218,7 @@
 
   // ---------- Review: contributions waiting for a decision (migration 0007) ----------
   const SUBSTATUS = { pending: 'Waiting for review', changes_requested: 'Changes requested', published: 'Published', rejected: 'Not accepted', removed: 'Removed', withdrawn: 'Withdrawn' };
-  const RIGHTS = { own_work: 'Contributor’s own work', public_domain: 'Public domain (contributor says)', open_license: 'Open license (contributor says)', link_only: 'Link only' };
+  const RIGHTS = { found: 'Found by the contributor (credit optional)', own_work: 'Contributor’s own work', public_domain: 'Public domain (contributor says)', open_license: 'Open license (contributor says)', link_only: 'Link only' };
   const RELS = { historical_origin: 'Historical origin', cultural_context: 'Cultural context', influence: 'Influence', modern_interpretation: 'Modern take', personal_expression: 'Personal expression', adjacent_reference: 'Nearby reference' };
   async function call(action, body) {
     const { data: { session } } = await sb.auth.getSession();
@@ -279,6 +280,64 @@
         try {
           await call('review', { id: r.id, decision: d, message: f.message?.value || '', note: f.note.value });
           review(only, { publish: `Published “${r.title}”.`, changes: 'Sent back for changes.', reject: 'Not accepted; the contributor sees your message.', remove: 'Taken down.', note: 'Note saved.' }[d]);
+        } catch (e) { say($('#rsay'), e.message, false); a.querySelectorAll('button').forEach(x => x.disabled = false); }
+      });
+    });
+  }
+
+  // ---------- Reports and copyright notices (migration 0009) ----------
+  const REASON = { copyright: 'Copyright notice', hate: 'Hate or extremism', harassment: 'Harassment', sexual: 'Sexual content', violence: 'Violence or gore', self_harm: 'Self-harm', spam: 'Spam or scam', misinformation: 'Wrong information', wrong_aesthetic: 'Wrong aesthetic', other: 'Something else' };
+  const REPSTATUS = { open: 'Waiting', disputed: 'Disputed by the contributor', removed: 'Taken down', kept: 'Kept', restored: 'Put back' };
+  async function reports(only = 'waiting', msg = '') {
+    let q = sb.from('reports').select('*, discoveries(id, title, kind, media_url, source_url, status, origin, data)').order('created_at', { ascending: only === 'waiting' }).limit(100);
+    q = only === 'waiting' ? q.in('status', ['open', 'disputed']) : only === 'all' ? q : q.eq('status', only);
+    const res = await q;
+    if (res.error) return show(`<h1>Reports</h1><p class="say error">Reports aren’t set up yet. Run <code>supabase/migrations/0009_reports.sql</code> (docs/SETUP-ACCOUNTS.md, step 15), then reload.</p><p class="muted">(${esc(res.error.message)})</p>`);
+    const rows = res.data;
+    const people = rows.some(r => r.reporter_id || r.target_user) ? (await sb.rpc('admin_users', { search: '', max_rows: 500 })).data || [] : [];
+    const who = id => { const p = people.find(x => x.id === id); return p ? `@${esc(p.username || '(no username)')}` : 'a member'; };
+    const targets = [...new Set(rows.map(r => r.target_user).filter(Boolean))];
+    const strikes = {};
+    if (targets.length) {
+      const { data } = await sb.from('reports').select('target_user, discovery_id').eq('kind', 'copyright').eq('status', 'removed').in('target_user', targets);
+      for (const x of data || []) (strikes[x.target_user] ||= new Set()).add(x.discovery_id);
+    }
+    const others = {};   // how many reports each item has in this list
+    for (const r of rows) others[r.discovery_id] = (others[r.discovery_id] || 0) + 1;
+    const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u.length > 70 ? u.slice(0, 70) + '…' : u)}</a>` : '';
+    const pic = d => { const u = d?.media_url || d?.data?.thumb || (d?.data?.kind === 'image' ? d.data.url : ''); return /^https:\/\//.test(u || '') ? `<img src="${esc(u)}" alt="">` : `<span class="muted">${esc(d?.kind?.replace(/_/g, ' ') || '')}</span>`; };
+    show(`<h1>Reports</h1><p class="muted">What people reported, and copyright notices from owners. <b>Take down</b> hides it everywhere at once; a contributor’s post shows them as removed, with your message. Copyright takedowns of members’ posts count as strikes: at the limit (Switches → strike limit, normally 3) the member can no longer contribute. The contributor can dispute a copyright takedown once; then you can <b>Put it back</b>. If three different members report something, it’s hidden until you decide.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="rsay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="rf"><label>Show<select name="only">${[['waiting', 'Waiting for a decision'], ['removed', 'Taken down'], ['kept', 'Kept'], ['restored', 'Put back'], ['all', 'Everything']].map(([k, l]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button type="submit">Show</button></form>
+      <div class="queue">${rows.map(r => { const d = r.discoveries; return `<article class="sub rep" data-id="${esc(r.id)}">
+        <div class="subpic">${pic(d)}</div>
+        <div class="subbody">
+          <h2>${esc(REASON[r.reason] || r.reason)}: ${esc(d?.title || 'item')} <span class="pill">${esc(REPSTATUS[r.status] || r.status)}</span></h2>
+          <p class="muted">${r.kind === 'copyright' ? `From <b>${esc(r.claimant_name)}</b> &lt;${esc(r.claimant_email)}&gt;` : `Reported by ${who(r.reporter_id)}`} · ${when(r.created_at)}${others[r.discovery_id] > 1 ? ` · <b>${others[r.discovery_id]} reports</b> on this item` : ''}</p>
+          ${r.details ? `<p class="subnote">${esc(r.details)}</p>` : ''}
+          <dl>
+            <dt>The item</dt><dd>${d ? `<a href="/#d-${esc(d.id)}" target="_blank" rel="noopener">Open its page ↗</a> · ${esc(d.status === 'published' ? 'showing on the site' : d.status === 'quarantined' ? 'hidden while reports are looked at' : 'not showing')}${d.source_url ? ' · source: ' + link(d.source_url) : ''}` : 'Deleted'}</dd>
+            ${r.target_user ? `<dt>Shared by</dt><dd>${who(r.target_user)} · ${(strikes[r.target_user]?.size || 0)} copyright strike${strikes[r.target_user]?.size === 1 ? '' : 's'}</dd>` : `<dt>Shared by</dt><dd>Found by Rabbit Hole (not a member’s post)</dd>`}
+            ${r.kind === 'copyright' ? `${r.original_url ? `<dt>Their original</dt><dd>${link(r.original_url)}</dd>` : ''}<dt>Signed</dt><dd>${esc(r.signature)} (both statements ticked)</dd>` : ''}
+            ${r.counter_at ? `<dt>Dispute</dt><dd><b>${esc(r.counter_name)}</b>, ${when(r.counter_at)}: ${esc(r.counter_statement)}</dd>` : ''}
+            ${r.resolved_at ? `<dt>Decided</dt><dd>${when(r.resolved_at)}${r.decision_note ? ' · ' + esc(r.decision_note) : ''}</dd>` : ''}
+          </dl>
+          <form class="decide">
+            ${['open', 'disputed', 'removed'].includes(r.status) && r.target_user ? '<label>Message to the contributor (optional; a plain reason is sent if empty)<textarea name="message" rows="2" maxlength="1000"></textarea></label>' : ''}
+            ${['open', 'disputed', 'removed'].includes(r.status) ? '<label>Internal note (admins only)<textarea name="note" rows="1" maxlength="1000"></textarea></label>' : ''}
+            <p>${r.status === 'open' ? '<button type="button" data-d="remove">Take down</button> <button type="button" class="quiet" data-d="keep">Keep it</button>' : ''}${r.status === 'disputed' ? '<button type="button" data-d="restore">Put it back</button> <button type="button" class="quiet" data-d="remove">Leave it down</button>' : ''}${r.status === 'removed' ? '<button type="button" class="quiet" data-d="restore">Put it back</button>' : ''}${r.kind === 'copyright' ? ` <a href="mailto:${esc(r.claimant_email)}?subject=${encodeURIComponent('Your copyright notice to Rabbit Hole')}">Email them</a>` : ''}</p>
+          </form>
+        </div></article>`; }).join('') || '<p class="muted">Nothing here.</p>'}</div>`);
+    $('#rf').onsubmit = e => { e.preventDefault(); reports(e.target.only.value); };
+    main.querySelectorAll('article.rep').forEach(a => {
+      const r = rows.find(x => x.id === a.dataset.id);
+      a.querySelectorAll('.decide button').forEach(b => b.onclick = async () => {
+        const f = a.querySelector('.decide'), d = b.dataset.d;
+        if (d === 'remove' && r.status === 'open' && !confirm('Take this down from the whole site?')) return;
+        a.querySelectorAll('button').forEach(x => x.disabled = true);
+        try {
+          const j = await call('resolve', { id: r.id, decision: d, message: f.message?.value || '', note: f.note?.value || '' });
+          reports(only, { remove: 'Taken down.' + (j.restricted ? ' That member has reached the strike limit and can no longer contribute (undo in Members).' : '') + (j.warning ? ' ' + j.warning : ''), keep: 'Kept. The report is closed.', restore: 'Put back on the site.' }[d]);
         } catch (e) { say($('#rsay'), e.message, false); a.querySelectorAll('button').forEach(x => x.disabled = false); }
       });
     });

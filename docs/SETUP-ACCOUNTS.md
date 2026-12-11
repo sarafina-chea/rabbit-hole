@@ -178,3 +178,18 @@ Run `supabase/migrations/0008_found_pictures.sql` in a **new, empty** SQL tab an
 Run the files in number order. **0006 before 0007 before 0008.** Each file is all-or-nothing, so if one fails, nothing changed: run the missing earlier file, then try again.
 
 **Undo:** `supabase/rollback/0008_found_pictures.sql`.
+
+## 15. Turn on reports and copyright notices (1 minute)
+
+Run `supabase/migrations/0009_reports.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **A small flag button** on every card, and a **Report** button on each item's page. Members choose what's wrong; visitors are asked to sign in.
+- **A copyright notice form** at `/#copyright`. Anyone can use it, with or without an account.
+- **Studio → Reports**, where you choose **Take down**, **Keep it** or **Put it back**. Taking something down hides it everywhere at once.
+- **Automatic hiding:** if three different members report the same thing, it's hidden until you decide.
+- **Disputes:** a member whose post was taken down for copyright can dispute it once, from Contribute → Your contributions.
+- **Strikes:** copyright takedowns count against the member who posted. At 3 (Studio → Switches → strike limit), they can no longer contribute. You can lift that in Members.
+
+**Undo:** `supabase/rollback/0009_reports.sql`. That deletes all reports. Anything already taken down stays down.
+

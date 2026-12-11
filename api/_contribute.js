@@ -425,4 +425,4 @@ async function publish(s, { supa, secret, store, reviewer, username, message }) 
   return { discovery_id: d.id };
 }
 
-module.exports = { handle, _test: { inspectImage, stripJpegMetadata, checkUrl, cardForLink } };
+module.exports = { handle, storage, clean, PENDING, PUBLIC, _test: { inspectImage, stripJpegMetadata, checkUrl, cardForLink } };
