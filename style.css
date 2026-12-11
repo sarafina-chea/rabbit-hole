@@ -616,3 +616,28 @@ body.accounts-on .card > .rep:hover, body.accounts-on .card > .rep:focus-visible
 .dreport { margin: 12px 0 0; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; font-size: .9rem; }
 .crform .opt { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
 .dispute { margin-top: 10px; }
+
+/* ---------- Appreciate and New to me (js/reactions.js) ---------- */
+.card > .react { display: none; }
+body.accounts-on .card > .react { position: absolute; top: 8px; left: 8px; z-index: 2; display: flex; gap: 6px; opacity: 0; transition: opacity .15s; }
+body.accounts-on .card:hover > .react, body.accounts-on .card:focus-within > .react, body.accounts-on .card > .react:has(.on) { opacity: 1; }
+@media (hover: none) { body.accounts-on .card > .react { opacity: .85; } }
+.card > .react button { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 99px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.35); background: rgba(20,14,26,.72); color: #fff; backdrop-filter: blur(6px); }
+.card > .react button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+body.accounts-on .card:not(:hover):not(:focus-within) > .react:has(.on) button:not(.on) { opacity: 0; }
+.react svg path, .dreact svg path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.react button.on, .dreact button.on { background: var(--lobby-accent); color: #20170a; border-color: transparent; }
+.react button.on svg path, .dreact button.on svg path { fill: currentColor; }
+.react button:focus-visible, .dreact button:focus-visible { outline: 3px solid var(--lobby-accent); outline-offset: 2px; }
+body.accounts-on .card:has(> .dlink) > .react { top: 7px; left: 84px; }
+.dreact { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
+.dreact button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; cursor: pointer;
+  border: 1px solid var(--lobby-line); background: transparent; color: var(--lobby-fg); font: 600 .9rem/1 var(--ui); }
+.mynote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--lobby-accent); background: rgba(255,255,255,.04); border-radius: 0 10px 10px 0; }
+.lfilter { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.lfilter button { padding: 7px 14px; border-radius: 99px; border: 1px solid var(--lobby-line); background: transparent; color: var(--lobby-fg); font: 600 .88rem/1 var(--ui); cursor: pointer; }
+.lfilter button[aria-pressed="true"] { background: var(--lobby-accent); color: #20170a; border-color: transparent; }
+.sbox .pnote textarea { width: 100%; }
+.sbox .pnote small { font-weight: 400; color: var(--lobby-dim); }
+.sublist .impact { margin: 6px 0 0; }

@@ -16,7 +16,7 @@ pull request as the work it describes.
 | 3–4 (second slice): Discover feed, Follow, welcome step, feed settings | ✅ Built and tested locally (this pull request, migration 0004). Goes live once the founder runs 0004. |
 | Safety and picture quality | ✅ Built and tested locally (this pull request, migration 0005). The filter works as soon as it's merged; 0005 adds Studio's Aesthetics tab. |
 | 2–4 (third slice): richer aesthetic pages, Studio Pages tab | ✅ Built and tested locally (migration 0006). |
-| 2–4 (still to do) | Notes on saved items, Appreciate / New to Me |
+| 2–4: Notes, Appreciate, New to me | ✅ Built and tested locally (migration 0010) |
 | 5 (first slice): Contribute and Review | ✅ Built and tested locally (migration 0007): pictures, links and knowledge; automatic screening; private storage for pending pictures; Studio review queue; credits on cards and profiles. |
 | 5: Reports and copyright | ✅ Built and tested locally (migration 0009): report button on cards and item pages, copyright notice form (no account needed), Studio → Reports, disputes, strikes. |
 | 5 (still to do) | Trust levels changing over time, suggested edits to aesthetic facts, adding a contribution to a collection while sending it |
@@ -57,6 +57,14 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Appreciate and New to me are private.**
+  - **What they mean:** "I love this" and "I'd never seen this before".
+  - **Who sees what:** nobody sees who reacted, and no public counts are shown, as the spec asks.
+  - **What the poster sees:** a member who shared something sees private totals on their own posts. Their own reactions aren't counted.
+  - **Where they're kept:** in the database (`reactions`), so the For You page can use them later.
+  - **Not relevant:** this third reaction from the plan is left for the For You work, where it will have a purpose.
+- 2026-12-11: **Private notes are stored on the save itself** (`saves.note`, up to 2,000 characters). Only the owner can read or change them. The database allows changing only the note column. "Download my data" now includes notes, reactions and contributions.
 
 - 2026-12-11: **Reports and copyright work the way most sharing sites do: notice and takedown.**
   - **Reports:** members report with a reason (hate, harassment, sexual content, violence, self-harm, spam, wrong information, wrong aesthetic, other). They need to be signed in, and can send 20 a day.
@@ -128,6 +136,15 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, migration 0010 (reactions and notes):** applied, undone and reapplied locally. New `reactions.test.js`: 22/22 pass. It covers:
+  - **Reacting:** appreciate a live card (it's stored, and still marked after a reload); New to me and Appreciate on an item page; pressing again undoes; visitors are sent to sign in.
+  - **Privacy:** others and visitors can't see your reactions; nobody can react in someone else's name or to something taken down.
+  - **Impact:** the poster sees private totals that leave out their own reaction; nobody else can get those totals.
+  - **Notes:** a private note is saved from the save box; others can't read or change it; only the note column can be changed.
+  - **Library:** search finds your notes; the Appreciated and New to me filters work.
+  
+  All other suites still pass: reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, Library 59/59, safety 31/31, accounts 69/69. **Not tested:** the live site.
 
 - **2026-12-11, migration 0009 (reports):** applied, undone and reapplied locally. New `reports.test.js`: 41/41 pass. It covers:
   - **Reporting:** from an item's page and from a live card on an aesthetic page; reasons required; duplicate reports refused; visitors asked to sign in.
