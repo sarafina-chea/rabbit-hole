@@ -147,7 +147,7 @@ const notes = (id, kind) => Number(sql(`select count(*) from public.notification
   check('founding contributor is given only once', /already a founding contributor/.test(await A.locator('#rform .say').textContent()));
   await A.screenshot({ path: SHOTS + '/p6-studio-recognition.png', fullPage: true });
   check('the member is notified of both', notes(memberId, 'recognition') === 2);
-  check('it’s in the activity log', sql("select count(*) from public.audit_log where action='recognition.awarded'") >= '2');
+  check('it’s in the activity log', Number(sql("select count(*) from public.audit_log where action='recognition.awarded'")) >= 2);
   await go(V, '/#u-mae_s', 3000);
   const recs = await V.locator('.recs').textContent().catch(() => '');
   check('visitors see it on the profile, with the reason', /Founding contributor/.test(recs) && /Featured contributor · Cottagecore/.test(recs) && /well-sourced/.test(recs), recs);

@@ -73,7 +73,7 @@ const curate = (page, body) => page.evaluate(async body => {
   await toHide.hover(); await (await toHide.$('.adm button[data-op=hide]')).click(); await wait(1500);
   check('the hidden picture leaves the page at once', !(await A.evaluate(u => [...document.querySelectorAll('#feed .card.k-image')].some(c => c._item.url.replace(/\/\d+px-/, '/') === u), hideUrl)));
   check('hide records the picture for this page', sql("select array_length(hidden_media,1) from public.aesthetic_pages where aesthetic='cottagecore'") === '1');
-  check('feature and hide are in the activity log with who did it', sql(`select count(*) from public.audit_log where actor='${adminId}' and action in ('discovery.feature','page.edit')`) >= '2');
+  check('feature and hide are in the activity log with who did it', Number(sql(`select count(*) from public.audit_log where actor='${adminId}' and action in ('discovery.feature','page.edit')`)) >= 2);
 
   // 3. Studio: intro, decade, facts and related aesthetics.
   await go(A, '/studio.html#pages/cottagecore'); await A.waitForSelector('#fpage', { timeout: 15000 });

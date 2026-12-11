@@ -73,7 +73,7 @@ const notes = (id, kind) => Number(sql(`select count(*) from public.notification
   await A.selectOption('#oaform [name=wants]', 'link'); await A.selectOption('#oaform [name=interest]', 'architecture');
   await A.click('#oaform button[type=submit]'); await A.waitForSelector('#oaform .say.ok');
   const googie = sql("select id from public.open_archive_requests where aesthetic='googie'"), cottage = sql("select id from public.open_archive_requests where aesthetic='cottagecore'");
-  check('it’s in the activity log', sql("select count(*) from public.audit_log where action='archive_request.insert'") >= '2');
+  check('it’s in the activity log', Number(sql("select count(*) from public.audit_log where action='archive_request.insert'")) >= 2);
   await A.screenshot({ path: SHOTS + '/oa-studio.png', fullPage: true });
 
   // 2. Only admins manage requests.
