@@ -25,3 +25,5 @@ To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -
 Notes:
 - **Paths and keys:** the scripts use scratchpad paths, so adjust them before reuse. Keys are generated locally (`keys.json`, `jwt_secret`) and are never committed.
 - **Order matters:** create the database roles (`anon`, `authenticated`, `service_role`, `authenticator`, `supabase_auth_admin`) and an `auth` schema owned by `supabase_auth_admin` *before* starting the login server (it creates its own tables), then apply the migrations.
+
+**Match production permissions.** The real project does not grant new tables or functions to `anon`/`authenticated` automatically. Before testing, revoke the default privileges (see migration 0002), or tests can pass locally and still fail live.

@@ -9,8 +9,6 @@ drop function if exists public.handle_new_user(), public.set_user_role(uuid, pub
   public.admin_users(text, int), public.is_admin(), public.my_role();
 drop type if exists public.app_role;
 drop policy if exists "Themes are public" on public.rh_designs;
--- Returns the two existing tables to how they were (assumes RLS was off before; check the
--- inventory result: if it said rls_enabled true, delete these two lines).
-alter table public.aesthetics disable row level security;
-alter table public.rh_designs disable row level security;
+-- The two existing tables keep Row Level Security on: the 2026-12-11 inventory showed
+-- it was already on before 0001, so undoing 0001 must not turn it off.
 commit;
