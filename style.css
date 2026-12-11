@@ -657,10 +657,10 @@ body.accounts-on .card > .rep:hover, body.accounts-on .card > .rep:focus-visible
 .rbox fieldset { border: 0; padding: 0; margin: 0 0 10px; display: grid; gap: 2px; }
 .rbox .opt { padding: 4px 8px; }
 .rbox legend { font-weight: 700; margin-bottom: 6px; }
-.rbox .opt { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
-.rbox .opt:hover { background: var(--selected); }
-.rbox .opt span { display: grid; gap: 2px; }
-.rbox .opt small { color: var(--lobby-dim); }
+.rbox .opt, #fbf .opt { display: flex; gap: 10px; align-items: flex-start; padding: 6px 8px; border-radius: 10px; cursor: pointer; }
+.rbox .opt:hover, #fbf .opt:hover { background: var(--selected); }
+.rbox .opt span, #fbf .opt span { display: grid; gap: 2px; }
+.rbox .opt small, #fbf .opt small { color: var(--lobby-dim); }
 .rbox textarea { width: 100%; }
 .rbox .crlink, .crform .what { font-size: .9rem; }
 .small { font-size: .85rem; }
@@ -843,3 +843,16 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .etile small { color: var(--text-muted); }
 .e-discovery_week .shelfwrap { max-width: 34rem; }
 .rthing svg { vertical-align: -2px; margin-right: 4px; }
+
+/* Beta feedback (js/beta.js) */
+.fbtab { position: fixed; right: 16px; bottom: 16px; z-index: 40; padding: 9px 16px; border-radius: 99px; background: var(--action); color: var(--action-text);
+  font: 600 .9rem/1 var(--ui); text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,.18); border: 2px solid var(--action); }
+.fbtab:hover { text-decoration: underline; }
+.fbtab:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.fbtab[hidden] { display: none; }
+.fblist { list-style: none; padding: 0; display: grid; gap: 12px; }
+.fblist li { padding: 12px 16px; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; }
+.fblist li p { margin: 4px 0; }
+.fbreply { padding: 8px 12px; border-left: 3px solid var(--selected); background: var(--background); }
+@media print { .fbtab { display: none; } }
+#fbf fieldset { border: 1px solid var(--control-line); border-radius: 10px; }

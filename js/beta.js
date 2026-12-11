@@ -32,9 +32,7 @@
     t.hidden = !ACC()?.session || location.hash === '#feedback';
   }
   addEventListener('hashchange', tab);
-  ACC()?.ready?.then(() => setTimeout(tab, 0));
-  const poll = setInterval(() => { if (ACC()?.session !== undefined) tab(); }, 1500);
-  setTimeout(() => clearInterval(poll), 15000);
+  // account.js calls tab() whenever someone signs in or out.
 
   // ---------- #feedback ----------
   async function page(msg = '') {

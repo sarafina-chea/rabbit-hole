@@ -69,6 +69,7 @@
       a.href = name ? '#u-' + name : '#settings';
     } else { a.textContent = 'Sign in'; a.href = '#signin'; }
     window.RH_PEOPLE?.nav();
+    window.RH_BETA?.tab();
     // After signing in, come back to the page you were on.
     a.onclick = () => { if (!A.session && location.hash !== '#signin') sessionStorage.setItem('rh-back', location.hash || '#'); };
   }

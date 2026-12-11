@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, beta, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -681,6 +681,75 @@
         } catch (e) { say($('#rsay'), e.message, false); a.querySelectorAll('button').forEach(x => x.disabled = false); }
       });
     });
+  }
+
+  // ---------- Beta: real numbers, and members' feedback (migration 0018) ----------
+  const FBKIND = { idea: 'Idea', problem: 'Something’s wrong', praise: 'Something they love', other: 'Something else' };
+  const FBSTATUS = { new: 'New', read: 'Read', done: 'Done' };
+  async function beta(only = 'new', msg = '') {
+    let q = sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(200);
+    if (only !== 'all') q = q.eq('status', only);
+    const [n, fb] = await Promise.all([sb.rpc('beta_numbers'), q]);
+    if (n.error || fb.error) return show(`<h1>Beta</h1><p class="say error">The beta tools aren’t set up yet. Run <code>supabase/migrations/0018_beta.sql</code> (docs/SETUP-ACCOUNTS.md, step 24), then reload.</p><p class="muted">(${esc((n.error || fb.error).message)})</p>`);
+    const N = n.data, rows = fb.data || [];
+    const people = rows.length ? (await sb.rpc('admin_users', { search: '', max_rows: 500 })).data || [] : [];
+    const who = id => { const p = people.find(x => x.id === id); return p?.username ? '@' + esc(p.username) : 'a member'; };
+    const stat = (v, label) => `<div class="stat"><b>${esc(v ?? '—')}</b><span>${esc(label)}</span></div>`;
+    const mb = b => b == null ? 'not available here' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+    const share = (b, limit) => b == null ? '' : ` (${Math.max(b / limit * 100, 0).toFixed(b / limit < .01 ? 2 : 0)}%)`;
+    const hours = h => h == null ? '—' : h < 1 ? 'under an hour' : h < 48 ? `${h} hours` : `${(h / 24).toFixed(1)} days`;
+    const speed = (d, what) => !d || !d.decided ? `<p>No ${what} decided in the last 30 days.</p>` : `<p><b>${esc(d.decided)}</b> ${what} decided in the last 30 days. Half were decided within <b>${esc(hours(d.median_hours))}</b>; 9 in 10 within <b>${esc(hours(d.p90_hours))}</b>.</p>`;
+    const W = N.waiting, P = N.people, A = N.activity_7d, Z = N.size;
+    show(`<h1>Beta</h1>
+      <p class="muted">Real numbers from the database, for running the invite-only beta: who joined and came back, how much moderation there is, and how close you are to the free plan’s limits. Nothing here is estimated.</p>
+      <h2>People</h2><div class="grid">
+        ${stat(P.members, 'members')}${stat(P.joined_7d, 'joined in the last 7 days')}${stat(P.active_7d, 'signed in during the last 7 days')}${stat(P.active_30d, 'signed in during the last 30 days')}${stat(P.onboarded, 'finished the welcome steps')}${stat(P.invite_uses + ' of ' + P.invites, 'invites used (of invites made)')}
+      </div>
+      <h3>In the last 7 days</h3><div class="grid">
+        ${stat(A.saves, 'saves')}${stat(A.submissions, 'contributions sent')}${stat(A.trails, 'trails saved')}${stat(A.reports, 'reports sent')}${stat(A.feedback, 'feedback sent')}
+      </div>
+      <h2>Moderation</h2>
+      <div class="grid">
+        ${stat(W.submissions, 'contributions waiting' + (W.oldest_submission_hours != null ? ` (oldest: ${hours(W.oldest_submission_hours)})` : ''))}
+        ${stat(W.reports, 'reports waiting' + (W.oldest_report_hours != null ? ` (oldest: ${hours(W.oldest_report_hours)})` : ''))}
+        ${stat(W.edits, 'suggested edits waiting')}${stat(W.connections, 'suggested connections waiting')}${stat(W.feedback, 'new feedback')}
+      </div>
+      <h3>How long decisions take</h3>
+      ${speed(N.decisions_30d.submissions, 'contributions')}${speed(N.decisions_30d.reports, 'reports')}
+      <p class="muted">Time is counted from when something was sent until you decided it. It isn’t your working time, but it shows whether the queue is keeping up.</p>
+      <h2>Space on the free plan</h2>
+      <ul class="plain">
+        <li><b>Database:</b> ${mb(Z.database_bytes)} of 500 MB${share(Z.database_bytes, 500 * 1048576)}.</li>
+        <li><b>Files</b> (contributed pictures): ${mb(Z.storage_bytes)}${Z.storage_bytes != null ? ' of 1 GB' + share(Z.storage_bytes, 1024 * 1048576) : ''}.${(Z.storage_buckets || []).length ? ' ' + Z.storage_buckets.map(b => `${esc(b.bucket)}: ${esc(b.files)} files, ${mb(b.bytes)}`).join('; ') + '.' : ''}</li>
+        <li><b>Members signing in each month:</b> ${esc(P.active_30d)} of 50,000.</li>
+        <li><b>Biggest tables:</b> ${(Z.biggest_tables || []).map(t => `${esc(t.table)} ${mb(t.bytes)}`).join(', ')}.</li>
+      </ul>
+      <p class="muted">These are the Supabase Free plan’s limits as of the Phase 0 audit. Website traffic and server time are counted by Vercel, which Studio can’t read: see your Vercel dashboard → Usage.</p>
+      <h2 id="fb">Feedback</h2>
+      <p class="say ${msg ? 'ok' : ''}" id="fsay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="ff"><label>Show<select name="only">${[['new', 'New'], ['read', 'Read'], ['done', 'Done'], ['all', 'Everything']].map(([k, l]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button type="submit">Show</button></form>
+      <div class="queue">${rows.map(f => `<article class="sub fbitem" data-id="${esc(f.id)}">
+        <div class="subbody">
+          <h3>${esc(FBKIND[f.kind] || f.kind)} <span class="pill">${esc(FBSTATUS[f.status] || f.status)}</span></h3>
+          <p class="muted">From ${who(f.user_id)} · ${when(f.created_at)}${f.page ? ` · on <a href="/${esc(f.page)}" target="_blank" rel="noopener">${esc(f.page)}</a>` : ''}</p>
+          <p class="subnote">${esc(f.message)}</p>
+          <form class="decide">
+            <label>Your reply (they see it, and get a notification)<textarea name="reply" rows="2" maxlength="1000">${esc(f.reply || '')}</textarea></label>
+            <p><button type="button" data-f="reply">Save reply</button>
+            ${f.status !== 'read' ? '<button type="button" class="quiet" data-f="read">Mark as read</button>' : ''}
+            ${f.status !== 'done' ? '<button type="button" class="quiet" data-f="done">Mark as done</button>' : ''}
+            <button type="button" class="danger" data-f="delete">Delete</button></p>
+          </form>
+        </div></article>`).join('') || '<p class="muted">Nothing here.</p>'}</div>`);
+    $('#ff').onsubmit = e => { e.preventDefault(); beta(e.target.only.value); };
+    main.querySelectorAll('article.fbitem').forEach(a => a.querySelectorAll('[data-f]').forEach(b => b.onclick = async () => {
+      const id = a.dataset.id, d = b.dataset.f, reply = a.querySelector('[name=reply]').value.trim();
+      if (d === 'delete' && !confirm('Delete this feedback for good?')) return;
+      const r = d === 'delete' ? await sb.from('feedback').delete().eq('id', id)
+        : await sb.from('feedback').update(d === 'reply' ? { reply: reply || null, status: 'read' } : { status: d }).eq('id', id);
+      if (r.error) return say($('#fsay'), r.error.message, false);
+      beta(only, { reply: reply ? 'Reply saved. They’ll get a notification.' : 'Reply removed.', read: 'Marked as read.', done: 'Marked as done.', delete: 'Deleted.' }[d]);
+    }));
   }
 
   // ---------- Edits: members' suggested changes to aesthetic pages (migration 0011) ----------

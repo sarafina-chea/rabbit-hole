@@ -296,3 +296,21 @@ What it adds:
 - **The owner is told** when it's made private and when it can be public again. They're never told who reported it.
 
 **Undo:** `supabase/rollback/0017_member_reports.sql`. It deletes reports about trails, collections and profiles (reports about finds are kept). Anything taken down stays private; its owner can make it public again.
+
+## 24. Turn on feedback and Studio → Beta (1 minute)
+
+Run `supabase/migrations/0018_beta.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **A Feedback button** in the corner for signed-in members. They choose "An idea", "Something's wrong", "Something you love" or "Something else" and write a message. They can also include the page they were on (its address only). They see their earlier feedback and your replies.
+- **Studio → Beta** shows real numbers from the database:
+  - **People:** members, who joined, who came back, and invites used.
+  - **Activity:** in the last 7 days.
+  - **Moderation:** what's waiting and how old it is, and how long decisions took over the last 30 days.
+  - **Space:** the database and files against the free plan's limits.
+  - **Feedback:** reply (the member is notified), mark as read or done, or delete.
+- **Limits:** at most 10 pieces of feedback a day per member; suspended members can't send any.
+
+`docs/BETA.md` is the checklist for starting the beta.
+
+**Undo:** `supabase/rollback/0018_beta.sql`. It deletes all feedback.

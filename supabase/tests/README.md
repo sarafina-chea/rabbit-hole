@@ -30,6 +30,7 @@ To run the test, use `accounts.test.js` with Playwright (`NODE_PATH=$(npm root -
 `pages.test.js` (migration 0006) covers richer aesthetic pages: featuring and hiding cards, Studio's Pages tab (intro, facts, related), what visitors see, filters and Discover's editorial share. It also needs internet access.
 
 `phase6.test.js` (migration 0012) covers following people, recognition in Studio, notifications (each kind, the bell, settings, privacy) and the data export.
+`beta.test.js` (migration 0018) covers the beta's feedback (sending, privacy, limits, replies) and Studio → Beta's numbers.
 `member-reports.test.js` (migration 0017) covers reporting shared trails, public collections and profiles: who sees the button, the three-report hide, the lock while taken down, notifications, and Studio's decisions.
 `editorial.test.js` (migration 0016) covers editorial sections: picking in Studio, what each section accepts, scheduling and ending, what visitors see, and that private or removed things disappear.
 `connections.test.js` (migration 0015) covers Aesthetic DNA (editing, sources, page history), connections (adding, suggesting, reviewing, who may do what), the page and the map.
