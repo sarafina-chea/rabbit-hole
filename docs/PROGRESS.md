@@ -200,6 +200,17 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0017 and theme colours (fixes before the beta):** applied, undone and reapplied locally.
+  - **Reporting test:** new `member-reports.test.js`, 41/41. It covers:
+    - who sees the button, and that visitors must sign in;
+    - no reporting your own things or private things, and no duplicates;
+    - the three-report hide, and the owner's notification;
+    - the lock: the owner can't re-share or clear it, but can still edit;
+    - Studio's Keep, Take down and Put back for a trail, a collection and a profile;
+    - members can't decide reports.
+  - **Regression suites:** reports 41, trails 29, library 59, phase6 40, pages 32, editorial 23 and accounts 69. All pass.
+  - **Accessibility (axe):** before the fix, Cottagecore had 10 contrast problems and many other themes had a few. Afterwards, two random sweeps of 40 aesthetic pages each, plus about 20 named ones (Rococo, Dark Academia, Vaporwave, Y2K, Barbiecore, Witchcore, Halloween and others), show 0 problems.
+  - **Not tested:** the live site. Themes saved by the art director that weren't sampled could still have a weak spot; the same automatic fix applies to them.
 - **2026-12-11, migration 0016 (editorial sections):** applied, undone and reapplied locally. New `editorial.test.js`: 23/23 pass.
   - **Bug found and fixed after merging:** the home page's "From the editors" block loaded the sign-in library for every visitor, and the accounts suite caught it. Picks are public, so they're now read with a plain request.
   - **Whole regression run:** phase6 40, phase5 43, contribute 59, pages 32, discover 39, reactions 22, reports 41, safety 31, library 59, archives 39, trails 29, connections 31, editorial 23 and accounts 69. All pass.

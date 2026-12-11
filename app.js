@@ -189,9 +189,16 @@
     let fill = acc;
     const away = lum(on) > .5 ? [0, 0, 0] : [255, 255, 255];
     for (let k = .04; k <= 1.0001 && ratio(on, fill) < 4.5; k += .04) fill = acc.map((v, i) => v + (away[i] - v) * k);
-    const toward = lum(bg) > .35 ? [0, 0, 0] : [255, 255, 255];
-    let ink = acc;
-    for (let k = 0; k <= 1.0001 && Math.min(ratio(ink, bg), ratio(ink, surf)) < 4.5; k += .05) ink = acc.map((v, i) => v + (toward[i] - v) * k);
+    // The accent as text has to read on every card background the theme uses (see .card.v1–v3).
+    const mix = (x, y, w) => x.map((v, i) => v * w + y[i] * (1 - w));
+    const grounds = [bg, surf, mix(rgbOf(t.secondary), surf, .38), mix(acc, surf, .12)];
+    const reads = c => Math.min(...grounds.map(g => ratio(c, g))) >= 4.5;
+    let ink = null;
+    for (const toward of lum(bg) > .35 ? [[0, 0, 0], [255, 255, 255]] : [[255, 255, 255], [0, 0, 0]]) {
+      for (let k = 0; k <= 1.0001 && !ink; k += .05) { const c = acc.map((v, i) => v + (toward[i] - v) * k); if (reads(c)) ink = c; }
+      if (ink) break;
+    }
+    if (!ink) ink = fg;   // no shade of the accent reads everywhere: use the theme's own text colour
     return { "on-accent": toHex(on), "accent-fill": toHex(fill), "accent-ink": toHex(ink) };
   }
 
