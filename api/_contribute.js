@@ -134,13 +134,13 @@ async function screen(f, ctx, { existing } = {}) {
   const out = {
     kind, title: clean(f.title, 200), note: clean(f.note, 2000), url: clean(f.url, 1000) || null, creator: clean(f.creator, 200) || null,
     date_label: clean(f.date_label, 80) || null, relationship: REL.includes(f.relationship) ? f.relationship : null,
-    rights_basis: ['own_work', 'public_domain', 'open_license', 'link_only'].includes(f.rights_basis) ? f.rights_basis : null,
+    rights_basis: ['own_work', 'found', 'public_domain', 'open_license', 'link_only'].includes(f.rights_basis) ? f.rights_basis : null,
     license: clean(f.license, 120) || null, attribution: clean(f.attribution, 600) || null,
     sources: [...new Set((Array.isArray(f.sources) ? f.sources : []).map(s => clean(s, 1000)).filter(Boolean))].slice(0, 5)
   };
   if (out.title.length < 2) problems.push('Give it a title.');
   if (!out.relationship) problems.push('Say how it relates to the aesthetic.');
-  if (f.declaration !== true) problems.push('Please tick the box to confirm the information and your right to share it.');
+  if (f.declaration !== true) problems.push('Please tick the box at the bottom first.');
 
   // Aesthetics: real ones from the directory, never blocked ones.
   const wanted = [...new Set((Array.isArray(f.aesthetics) ? f.aesthetics : []).map(a => clean(a, 200)).filter(Boolean))].slice(0, 5);
@@ -170,7 +170,7 @@ async function screen(f, ctx, { existing } = {}) {
   let linkInfo = null, u = null;
   if (out.url) u = checkUrl(out.url, 'The link', problems);
   if (u) out.url = u.href;
-  if (u && SOCIAL.test(u.hostname)) flags.push('Social media link (Pinterest, Instagram, TikTok…): shown as a link only. Check it credits the original creator.');
+  if (u && SOCIAL.test(u.hostname)) flags.push('Social media link (Pinterest, Instagram, TikTok…): shown as a link only.');
 
   if (kind === 'link') {
     if (!out.url) problems.push('Paste the link you want to share.');
@@ -186,14 +186,12 @@ async function screen(f, ctx, { existing } = {}) {
     out.rights_basis = 'link_only';
   }
   if (kind === 'upload') {
-    if (!['own_work', 'public_domain', 'open_license'].includes(out.rights_basis)) problems.push('Say where the picture comes from: your own work, public domain, or an open license.');
+    // Like other sharing sites, members don't have to prove rights. Credit is welcome but optional;
+    // copyright owners get a takedown route instead (still to build).
+    if (!out.rights_basis || out.rights_basis === 'link_only') out.rights_basis = 'found';
     if (out.rights_basis === 'own_work') {
       if (!OWN_LICENSES.includes(out.license)) problems.push('Choose how others may use your picture.');
-    } else if (out.rights_basis) {
-      if (!out.url) problems.push('Add the link where you found the picture, so its rights can be checked.');
-      if (out.rights_basis === 'open_license' && !out.license) problems.push('Name the license (for example CC BY 4.0).');
-      if (!out.creator) problems.push('Name who made the picture (or “Unknown”).');
-    }
+    } else if (out.rights_basis === 'found') out.license = null;
   }
 
   // Duplicates
@@ -292,13 +290,16 @@ async function handle(action, req, res, h) {
     if (role.restricted) return fail(403, 'Your account can’t contribute right now. Contact the founder if you think this is a mistake.');
     if (!user.email_confirmed_at && !user.confirmed_at) return fail(403, 'Please confirm your email address first.');
     if (!username) return fail(403, 'Choose a username first (in Settings), so your contributions can be credited.');
-    if (!admin && settings.submissions_paused !== false) return fail(403, 'Contributions aren’t open yet. The founder will open them soon.');
-    if (!admin && body.kind === 'upload' && settings.uploads_paused !== false) return fail(403, 'Picture uploads aren’t open yet. You can share a link or some knowledge instead.');
+    // Posting isn't a privileged action: the admin role may post while contributions are closed,
+    // even without two-step sign-in. Reviewing still needs it.
+    const poster = admin || role.role === 'admin';
+    if (!poster && settings.submissions_paused !== false) return fail(403, 'Contributions aren’t open yet. The founder will open them soon.');
+    if (!poster && body.kind === 'upload' && settings.uploads_paused !== false) return fail(403, 'Picture uploads aren’t open yet. You can share a link or some knowledge instead.');
     if (!existing) {
       const limit = role.role === 'member' || !LIMITS[role.role] ? Number(settings.daily_submissions_new) || 3 : LIMITS[role.role];
       const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
       const c = await supa(`/rest/v1/submissions?select=id&user_id=eq.${user.id}&created_at=gte.${since}`, { key: secret });
-      if (!admin && (c.data || []).length >= limit) return fail(429, `You can send ${limit} contribution${limit > 1 ? 's' : ''} a day for now. Try again tomorrow.`);
+      if (!poster && (c.data || []).length >= limit) return fail(429, `You can send ${limit} contribution${limit > 1 ? 's' : ''} a day for now. Try again tomorrow.`);
     }
 
     let names = [];
@@ -393,7 +394,7 @@ async function publish(s, { supa, secret, store, reviewer, username, message }) 
       await store.put(PUBLIC, pub, buf, s.file_type);
     } catch (e) { console.error(e.message); return { error: 'Couldn’t move the picture to public storage.' }; }
     media = store.publicUrl(PUBLIC, pub);
-    rights = s.rights_basis === 'own_work' ? (/All rights reserved/.test(s.license || '') ? 'contributor_permission' : s.license === 'CC0 1.0' ? 'public_domain' : 'open_license') : s.rights_basis;
+    rights = s.rights_basis === 'found' ? 'unknown' : s.rights_basis === 'own_work' ? (/All rights reserved/.test(s.license || '') ? 'contributor_permission' : s.license === 'CC0 1.0' ? 'public_domain' : 'open_license') : s.rights_basis;
     licenseUrl = LICENSE_URL[s.license] || null;
     if (s.rights_basis === 'public_domain' && !license) license = 'Public domain';
     card = { kind: 'image', url: media, w: s.width, h: s.height, title: s.title, artist: s.creator || (s.rights_basis === 'own_work' ? username : ''), license: license || '', ...(s.url ? { source: s.url } : {}) };

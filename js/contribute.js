@@ -15,8 +15,8 @@
   const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const REL = [['historical_origin', 'Historical origin: where it comes from'], ['cultural_context', 'Cultural context: the world around it'], ['influence', 'Influence: something it shaped or was shaped by'],
     ['modern_interpretation', 'Modern take: a recent version of it'], ['personal_expression', 'Personal expression: how someone lives it'], ['adjacent_reference', 'Nearby: related, but not quite it']];
-  const OWN = ['CC BY 4.0', 'CC BY-SA 4.0', 'CC0 1.0', 'All rights reserved (shown on Rabbit Hole with my permission)'];
-  const OWN_HELP = { 'CC BY 4.0': 'Anyone may reuse it if they credit you.', 'CC BY-SA 4.0': 'Anyone may reuse it if they credit you and share alike.', 'CC0 1.0': 'You give up all rights: anyone may use it freely.', [OWN[3]]: 'Only Rabbit Hole may show it. It can’t be used as anyone’s profile picture.' };
+  const OWN = ['All rights reserved (shown on Rabbit Hole with my permission)', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC0 1.0'];
+  const OWN_HELP = { 'CC BY 4.0': 'Anyone may reuse it if they credit you.', 'CC BY-SA 4.0': 'Anyone may reuse it if they credit you and share alike.', 'CC0 1.0': 'You give up all rights: anyone may use it freely.', [OWN[0]]: 'Only Rabbit Hole may show it. It can’t be used as anyone’s profile picture.' };
   const STATUS = { pending: ['Waiting for review', 'info'], changes_requested: ['Changes requested', 'warn'], rejected: ['Not accepted', 'error'], published: ['Published', 'ok'], removed: ['Removed', 'error'], withdrawn: ['Withdrawn', 'muted'] };
 
   const api = async (action, body) => {
@@ -72,7 +72,7 @@
       <p class="lede">Share something that belongs in a rabbit hole. It’s checked automatically, then a person reviews it before it appears, credited to you.</p>
       <form id="cf" class="cform" novalidate>
         <fieldset class="kinds" ${edit ? 'disabled' : ''}><legend>What are you sharing?</legend>
-          ${[['upload', 'A picture', 'Something you made or photographed, or a free-to-use picture.'], ['link', 'A link', 'A song, video, article, website, book, film or font.'], ['knowledge', 'Some knowledge', 'History, a fact or a correction, with sources.']].map(([k, t, d]) =>
+          ${[['upload', 'A picture', 'Something you made, or a picture you found.'], ['link', 'A link', 'A song, video, article, website, book, film or font.'], ['knowledge', 'Some knowledge', 'History, a fact or a correction, with sources.']].map(([k, t, d]) =>
             `<label class="kind"><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><b>${t}</b><small>${d}</small></label>`).join('')}
         </fieldset>
         ${sw.uploadsClosed && !isAdmin ? '<p class="muted only-upload">Picture uploads aren’t open yet.</p>' : ''}
@@ -81,14 +81,13 @@
           <label class="field"><span>Picture ${edit?.file_path ? '(leave empty to keep the one you sent)' : ''}</span><input type="file" name="file" accept="image/jpeg,image/png,image/webp"><small>JPEG, PNG or WebP. It’s resized to at most 2,048 pixels, and hidden photo data (like where it was taken) is removed.</small></label>
           <div id="prev" class="cprev"></div>
           <fieldset><legend>Where is it from?</legend>
-            ${[['own_work', 'I made it (my own photo, drawing, design…)'], ['public_domain', 'It’s in the public domain (very old, or the creator gave up rights)'], ['open_license', 'It has an open license (for example Creative Commons, on Wikimedia Commons)']].map(([k, t]) =>
-              `<label class="opt"><input type="radio" name="rights_basis" value="${k}" ${k === (v.rights_basis || 'own_work') ? 'checked' : ''}> ${t}</label>`).join('')}
+            ${[['found', 'I found it (online, in a book, anywhere)'], ['own_work', 'I made it (my own photo, drawing, design…)']].map(([k, t]) =>
+              `<label class="opt"><input type="radio" name="rights_basis" value="${k}" ${k === (v.rights_basis === 'own_work' ? 'own_work' : 'found') ? 'checked' : ''}> ${t}</label>`).join('')}
           </fieldset>
           <label class="field only-own"><span>How may others use it?</span><select name="own_license">${OWN.map(l => `<option ${l === v.license ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><small id="ownhelp"></small></label>
-          <label class="field only-open"><span>License name</span><input name="license" maxlength="120" placeholder="e.g. CC BY-SA 4.0" value="${esc(v.rights_basis === 'open_license' ? v.license || '' : '')}"></label>
         </div>
 
-        <label class="field only-link only-found"><span class="lab-url">Link</span><input name="url" type="url" maxlength="1000" placeholder="https://…" value="${esc(v.url || '')}"><small class="only-link">YouTube and Spotify links play on the page. Other links open the original site. Please link to the original or an official source.</small><small class="only-found">Where you found the picture, so its rights can be checked.</small></label>
+        <label class="field only-link only-found"><span class="lab-url">Link</span><input name="url" type="url" maxlength="1000" placeholder="https://…" value="${esc(v.url || '')}"><small class="only-link">YouTube and Spotify links play on the page. Other links open the original site. Please link to the original or an official source.</small><small class="only-found">Optional. Helps credit the person who made it. Any site is fine.</small></label>
         <label class="field"><span>Title</span><input name="title" required maxlength="200" value="${esc(v.title || '')}"></label>
         <label class="field"><span class="lab-note">Why it belongs here (optional)</span><textarea name="note" rows="4" maxlength="2000">${esc(v.note || '')}</textarea><small class="only-knowledge">At least a couple of sentences. Say what’s documented and what’s your reading.</small></label>
         <label class="field only-knowledge"><span>Sources (one link per line, up to 5)</span><textarea name="sources" rows="3" placeholder="https://…">${esc((v.sources || []).join('\n'))}</textarea></label>
@@ -101,7 +100,7 @@
           <div class="addrow"><input id="aes" list="aeslist" placeholder="Type an aesthetic" autocomplete="off" aria-label="Add an aesthetic"><datalist id="aeslist">${names.slice(0, 3000).map(n => `<option value="${esc(n)}">`).join('')}</datalist><button type="button" class="btn quiet" id="aesadd">Add</button></div>
         </fieldset>
         <label class="field"><span>How does it relate?</span><select name="relationship">${REL.map(([k, t]) => `<option value="${k}" ${k === (v.relationship || 'personal_expression') ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-        <label class="opt decl"><input type="checkbox" name="declaration"> <span class="only-upload">I confirm what I’ve said about this picture is true, and I have the right to share it.</span><span class="not-upload">I confirm this is accurate to the best of my knowledge, and links go to the original or an official source.</span></label>
+        <label class="opt decl"><input type="checkbox" name="declaration"> <span class="only-upload">I’m not sharing anything hateful or illegal, and I’ve credited the creator if I know who it is.</span><span class="not-upload">I confirm this is accurate to the best of my knowledge, and links go to the original or an official source.</span></label>
         <div class="say" role="status" aria-live="polite"></div>
         <p><button class="btn" type="submit">${edit ? 'Send again for review' : 'Send for review'}</button></p>
       </form>`, true);
@@ -127,9 +126,9 @@
     const sync = () => {
       const k = f.kind.value, rb = f.rights_basis.value;
       f.dataset.kind = k; f.dataset.rights = rb;
-      f.querySelector('.lab-url').textContent = k === 'upload' ? 'Where you found it' : 'Link';
+      f.querySelector('.lab-url').textContent = k === 'upload' ? 'Where you found it (optional)' : 'Link';
       f.querySelector('.lab-note').textContent = k === 'knowledge' ? 'What you know' : 'Why it belongs here (optional)';
-      f.querySelector('.lab-creator').textContent = k === 'upload' && rb !== 'own_work' ? 'Who made it' : 'Made by (optional)';
+      f.querySelector('.lab-creator').textContent = k === 'upload' && rb !== 'own_work' ? 'Who made it (optional, if you know)' : 'Made by (optional)';
       $('#ownhelp').textContent = OWN_HELP[f.own_license.value] || '';
     };
     f.addEventListener('change', sync); sync();
@@ -149,7 +148,7 @@
         kind: k, title: f.title.value, note: f.note.value, url: f.url.value.trim(), creator: f.creator.value, date_label: f.date_label.value,
         aesthetics: list, relationship: f.relationship.value, declaration: f.declaration.checked,
         sources: k === 'knowledge' ? f.sources.value.split('\n').map(s => s.trim()).filter(Boolean) : [],
-        ...(k === 'upload' ? { rights_basis: rb, license: rb === 'own_work' ? f.own_license.value : rb === 'open_license' ? f.license.value : '', file: file ? { data: file.data, type: file.type } : undefined } : {})
+        ...(k === 'upload' ? { rights_basis: rb, license: rb === 'own_work' ? f.own_license.value : '', file: file ? { data: file.data, type: file.type } : undefined } : {})
       };
       if (k === 'upload' && rb === 'own_work') body.url = '';
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;

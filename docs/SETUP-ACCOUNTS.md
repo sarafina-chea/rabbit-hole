@@ -153,6 +153,8 @@ Then:
 
 New members can send 3 contributions a day (Studio → Switches → daily limit). Everything waits for your review.
 
+**Then run `supabase/migrations/0008_found_pictures.sql` the same way** (step 14 below).
+
 **Undo:** `supabase/rollback/0007_contributions.sql`. That deletes all submissions. Published contributions stay on the site, and pictures stay in Storage until you delete them there.
 
 ---
@@ -168,3 +170,11 @@ New members can send 3 contributions a day (Studio → Switches → daily limit)
 - **Website:** in Vercel's **Deployments**, choose the previous deployment and click **Instant Rollback**.
 - **Accounts only:** delete the `SUPABASE_PUBLISHABLE_KEY` variable in Vercel and redeploy. The Sign in link disappears and everything else keeps working.
 - **Database:** run the rollback file from step 3. **Warning:** this deletes all profiles and invites.
+
+## 14. Let people share pictures they found (1 minute)
+
+Run `supabase/migrations/0008_found_pictures.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.** After this, the picture form offers **"I found it"** (no license needed; where it's from and who made it are optional) or **"I made it"**.
+
+Run the files in number order. **0006 before 0007 before 0008.** Each file is all-or-nothing, so if one fails, nothing changed: run the missing earlier file, then try again.
+
+**Undo:** `supabase/rollback/0008_found_pictures.sql`.
