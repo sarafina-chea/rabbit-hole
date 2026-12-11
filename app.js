@@ -209,7 +209,7 @@
         html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${credit({ ...it, credit: it.credit || 'Wikipedia, CC BY-SA 4.0' })}</div>`; break;
       case 'notes':   // the founder's facts for this aesthetic (js/pages.js)
         html = `<div class="pad"><h3>${esc(it.heading || 'Notes from Rabbit Hole')}</h3><ul class="facts">${(it.facts || []).map(f =>
-          `<li><span class="fk ${f.kind === 'documented' ? 'doc' : 'int'}">${f.kind === 'documented' ? 'Documented' : 'Interpretation'}</span> ${esc(f.text)}${f.source && safeUrl(f.source) ? ` <a class="fsrc" href="${esc(safeUrl(f.source))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</li>`).join('')}</ul></div>`; break;
+          `<li><span class="fk ${f.kind === 'documented' ? 'doc' : 'int'}">${f.kind === 'documented' ? 'Documented' : 'Interpretation'}</span> ${esc(f.text)}${f.source && safeUrl(f.source) ? ` <a class="fsrc" href="${esc(safeUrl(f.source))}" target="_blank" rel="noopener noreferrer">source</a>` : ''}${credits(f)}</li>`).join('')}</ul>${(it.credits || []).length ? `<p class="pcredits">Improved by ${it.credits.filter(u => /^[a-z0-9_]{3,30}$/.test(u)).map(u => `<a href="#u-${esc(u)}">@${esc(u)}</a>`).join(', ')}</p>` : ''}</div>`; break;
       case 'quote':
         html = `<blockquote>“${esc(it.text)}”<cite>${esc(it.context || '')} ${it.source ? '· ' + ext(it.source, 'source') : ''}</cite></blockquote>`; break;
       case 'fact':
@@ -296,6 +296,15 @@
     window.RH_REACTIONS?.decorate(el, it);        // Appreciate and New to me (js/reactions.js)
     window.RH_REPORTS?.decorate(el, it);          // the Report button (js/reports.js)
     return el;
+  }
+
+  // Who added or improved a fact on an aesthetic page (suggested edits, migration 0011).
+  function credits(f) {
+    const ok = u => typeof u === 'string' && /^[a-z0-9_]{3,30}$/.test(u);
+    const by = ok(f.by) ? [f.by] : [], imp = (Array.isArray(f.improved_by) ? f.improved_by : []).filter(ok);
+    if (!by.length && !imp.length) return '';
+    const link = u => `<a href="#u-${esc(u)}">@${esc(u)}</a>`;
+    return ` <small class="fby">${by.length ? 'added by ' + link(by[0]) : ''}${by.length && imp.length ? ', ' : ''}${imp.length ? 'improved by ' + imp.map(link).join(', ') : ''}</small>`;
   }
 
   // ---------- sizes: some things big, some small ----------

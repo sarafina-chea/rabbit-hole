@@ -205,3 +205,16 @@ What it adds:
 
 **Undo:** `supabase/rollback/0010_reactions_and_notes.sql`. That deletes all reactions and notes on saves. The saves themselves stay.
 
+## 17. Turn on trust levels and suggested edits (1 minute)
+
+Run `supabase/migrations/0011_trust_and_suggestions.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **Trust levels that change on their own.** A member becomes **Established** after 5 published posts and **Trusted** after 20. A post taken down in the last 90 days moves them back to **New member**. Higher levels can send more each day; Trusted members' links and knowledge can go live without waiting (only while **Pause auto-publish** is off). You can change the numbers in **Studio → Switches**.
+- **Your say wins.** If you set someone's level by hand in **Studio → Members**, it stops changing on its own. **Back to automatic** undoes that. Members also has **Can't contribute** and **Suspended** checkboxes and a record of each member's posts and takedowns.
+- **Suggest an edit.** Every aesthetic page has a **Suggest an edit** link. Members can add or correct a fact, suggest a related aesthetic, a decade or a better introduction. You decide in **Studio → Edits**. Accepted edits are credited on the page ("Improved by @name").
+- **Earlier versions** of each page are kept. Studio's page editor can restore one.
+- **Add to a collection:** while sharing something, members can pick one of their collections. It's added once the post is published.
+
+**Undo:** `supabase/rollback/0011_trust_and_suggestions.sql`. It deletes all suggested edits and earlier page versions, and turns off automatic trust levels. Members keep their current levels.
+

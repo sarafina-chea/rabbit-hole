@@ -9,7 +9,7 @@
 // the discovery's status to "removed", which hides it everywhere at once (migration 0003);
 // a contributed picture also leaves the public storage bucket.
 const crypto = require('crypto');
-const { storage, clean, PENDING, PUBLIC } = require('./_contribute.js');
+const { storage, clean, refreshTrust, PENDING, PUBLIC } = require('./_contribute.js');
 
 const MEMBER_REASONS = ['hate', 'harassment', 'sexual', 'violence', 'self_harm', 'spam', 'misinformation', 'wrong_aesthetic', 'other'];
 const REASON_TEXT = { copyright: 'a copyright notice from its owner', hate: 'hate or extremism', harassment: 'harassment', sexual: 'sexual content', violence: 'violence or gore', self_harm: 'self-harm', spam: 'spam', misinformation: 'wrong information', wrong_aesthetic: 'being in the wrong aesthetic', other: 'a report' };
@@ -152,6 +152,7 @@ async function handle(action, req, res, h) {
         await db('/rest/v1/submissions?id=eq.' + sub.id, { method: 'PATCH', body: { status: 'removed', reviewed_by: user.id, reviewed_at: now,
           review_note: message || `Taken down after ${REASON_TEXT[rep.reason] || 'a report'}.`, disputable: copyright && rep.status !== 'disputed' } });
         await move(PUBLIC, PENDING);
+        await refreshTrust(supa, secret, sub.user_id);
       }
       // Copyright strikes: at the limit, the member can no longer contribute.
       let restricted = false;
@@ -184,6 +185,7 @@ async function handle(action, req, res, h) {
       if (sub?.status === 'removed') {
         await move(PENDING, PUBLIC);
         await db('/rest/v1/submissions?id=eq.' + sub.id, { method: 'PATCH', body: { status: 'published', disputable: false, reviewed_by: user.id, reviewed_at: now, review_note: message || 'Put back after review.' } });
+        await refreshTrust(supa, secret, sub.user_id);
       }
       return res.json({ ok: true });
     }

@@ -133,7 +133,8 @@
     ACC()?.ready?.then(cfg => {
       if (!cfg?.enabled || token !== APP().token()) return;
       const c = document.createElement('a'); c.className = 'pcontrib'; c.href = '#contribute/' + slug; c.textContent = '+ Contribute to this aesthetic';
-      world.querySelector('header.hero')?.appendChild(c);
+      const e = document.createElement('a'); e.className = 'psuggest'; e.href = '#suggest/' + slug; e.textContent = 'Suggest an edit';
+      world.querySelector('header.hero')?.append(c, e);
     });
     let data = null;
     try { const r = await fetch('/api/rh?action=page&slug=' + encodeURIComponent(slug)); if (r.ok) data = await r.json(); } catch {}
@@ -148,7 +149,7 @@
     filters(world, items);
 
     const top = [];
-    if (page?.facts?.length) top.push({ id: 'pnotes-' + slug, kind: 'notes', facts: page.facts });
+    if (page?.facts?.length) top.push({ id: 'pnotes-' + slug, kind: 'notes', facts: page.facts, credits: data?.credits || [] });
     if (page?.related?.length) top.push({ id: 'prel-' + slug, kind: 'links', heading: 'Related aesthetics', style: 'related', links: page.related.map(t => ({ title: t, blurb: 'chosen by Rabbit Hole' })) });
     const cards = items.map(cardOf);
     top.push(...cards.filter(c => c._featured));

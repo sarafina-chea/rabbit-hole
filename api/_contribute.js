@@ -310,6 +310,13 @@ async function handle(action, req, res, h) {
       return fail(400, sc.problems[0], sc.problems);
     }
     const o = sc.out;
+    // Optionally, one of the member's own collections to add it to once it's published.
+    let collectionId = null;
+    if (typeof body.collection_id === 'string' && /^[0-9a-f-]{36}$/.test(body.collection_id)) {
+      const c = await supa(`/rest/v1/collections?select=id&id=eq.${body.collection_id}&owner=eq.${user.id}`, { key: secret });
+      if (!c.data?.length) return fail(400, 'That collection wasn’t found.');
+      collectionId = body.collection_id;
+    }
     const id = existing?.id || crypto.randomUUID();
     let filePath = existing?.file_path || null, fileMeta = {};
     if (sc.file) {
@@ -324,7 +331,7 @@ async function handle(action, req, res, h) {
     const row = {
       kind: o.kind, title: o.title, note: o.note || null, url: o.url, creator: o.creator, date_label: o.date_label,
       aesthetics: o.aesthetics, relationship: o.relationship, rights_basis: o.rights_basis, license: o.license, attribution: o.attribution,
-      sources: o.sources, file_path: filePath, ...fileMeta,
+      sources: o.sources, file_path: filePath, ...fileMeta, ...(collectionId || !existing ? { collection_id: collectionId } : {}),
       card: sc.linkInfo ? { ...sc.linkInfo.card, _dkind: sc.linkInfo.dkind, _rights: sc.linkInfo.rights, _media: sc.linkInfo.media || null } : {},
       screening: { checked_at: new Date().toISOString(), flags: sc.flags, passed: true }, status: 'pending'
     };
@@ -370,11 +377,18 @@ async function handle(action, req, res, h) {
       if (s.status !== 'published') return res.status(409).json({ error: 'Only published contributions can be removed.' });
       if (s.discovery_id) await supa('/rest/v1/discoveries?id=eq.' + s.discovery_id, { key: secret, method: 'PATCH', body: { status: 'removed' } });
       await patch({ status: 'removed', review_note: message || null });
+      await refreshTrust(supa, secret, s.user_id);
       return res.json({ ok: true });
     }
     return res.status(400).json({ error: 'Unknown decision' });
   }
   return res.status(404).json({ error: 'Unknown action' });
+}
+
+// Trust levels (migration 0011): the database works out the member's level from their record.
+async function refreshTrust(supa, secret, userId) {
+  const r = await supa('/rest/v1/rpc/refresh_trust', { key: secret, method: 'POST', body: { target: userId } });
+  if (!r.ok && r.status !== 404) console.error('refresh_trust', r.status, r.data?.message);
 }
 
 async function nameOf(supa, secret, id) {
@@ -422,7 +436,14 @@ async function publish(s, { supa, secret, store, reviewer, username, message }) 
     body: s.aesthetics.map(a => ({ discovery_id: d.id, aesthetic: a, relationship: s.relationship, linked_by: s.user_id })) });
   await supa('/rest/v1/submissions?id=eq.' + s.id, { key: secret, method: 'PATCH',
     body: { status: 'published', discovery_id: d.id, reviewed_by: reviewer, reviewed_at: new Date().toISOString(), review_note: message || null, file_path: filePath, card } });
+  // Added to the collection the member chose when sending it (if it's still theirs).
+  if (s.collection_id) {
+    const c = await supa(`/rest/v1/collections?select=id&id=eq.${s.collection_id}&owner=eq.${s.user_id}`, { key: secret });
+    if (c.data?.length) await supa('/rest/v1/collection_items?on_conflict=collection_id,discovery_id', { key: secret, method: 'POST', prefer: 'resolution=ignore-duplicates,return=minimal',
+      body: { collection_id: s.collection_id, discovery_id: d.id, position: Math.floor(Date.now() / 1000) } });
+  }
+  await refreshTrust(supa, secret, s.user_id);
   return { discovery_id: d.id };
 }
 
-module.exports = { handle, storage, clean, PENDING, PUBLIC, _test: { inspectImage, stripJpegMetadata, checkUrl, cardForLink } };
+module.exports = { handle, storage, clean, refreshTrust, checkUrl, slugOf, LIMITS, PENDING, PUBLIC, _test: { inspectImage, stripJpegMetadata, checkUrl, cardForLink } };
