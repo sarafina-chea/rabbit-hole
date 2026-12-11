@@ -1,233 +1,65 @@
-// /api/feed?topic=City%20pop&cursor=...
+// /api/feed?topic=City%20Pop&cursor=...
 //
-// Builds an endless, cursor-paginated feed for one topic from free, openly
-// licensed sources. No database and no API keys are needed.
+// Builds an endless, cursor-paginated feed for one topic. The aesthetic's own
+// Aesthetics Wiki page is the backbone: its infobox (key motifs, colours,
+// creators, iconic figures, related aesthetics, related media) and its lists
+// (music artists, songs, films, TV, books, fashion, activities) decide what the
+// feed goes looking for. Wikipedia is the fallback for topics the wiki has no
+// page for (people, songs, places you fall into from an aesthetic).
 //
-//   Text, quotes, dates  -> English Wikipedia (CC BY-SA 4.0)
-//   Images               -> Wikimedia Commons (only CC BY, CC BY-SA, CC0, public domain)
-//   Related topics       -> links inside the Wikipedia article, ranked by how often
-//                           the article mentions them. Each one is a new rabbit hole.
+//   Text                -> Aesthetics Wiki (CC BY-SA 3.0), else Wikipedia (CC BY-SA 4.0)
+//   Images, no key      -> Wikimedia Commons, Openverse (CC BY, CC BY-SA, CC0, public domain only)
+//   Museum art, no key  -> Art Institute of Chicago, Cleveland Museum of Art (public domain / CC0)
+//   Music, no key       -> Apple iTunes Search (30 second previews, album art, link to Apple Music)
+//   Playlist            -> the wiki's "Official Aesthetics Wiki Playlist" as a Spotify embed
+//   Optional keys       -> YOUTUBE_API_KEY (videos), TMDB_API_KEY (film and TV posters)
 //
-// Vercel caches every response at the edge, so a page that has been visited once
-// costs nothing to serve again.
+// Every source is optional (see soft()). Wiki images are never used: their
+// license is unclear. Vercel caches every response at the edge.
 
 const seeds = require('./data/aesthetics.json');
 
+const FANDOM = 'https://aesthetics.fandom.com/api.php';
+const FANDOM_PAGE = 'https://aesthetics.fandom.com/wiki/';
 const WIKI = 'https://en.wikipedia.org/w/api.php';
 const COMMONS = 'https://commons.wikimedia.org/w/api.php';
 // Wikimedia asks for a contact in the User-Agent. Set CONTACT_EMAIL in Vercel's settings.
-const UA = 'RabbitHole/2.0 (editorial discovery prototype' + (process.env.CONTACT_EMAIL ? '; ' + process.env.CONTACT_EMAIL : '') + ')';
+const UA = 'RabbitHole/3.0 (editorial discovery prototype' + (process.env.CONTACT_EMAIL ? '; ' + process.env.CONTACT_EMAIL : '') + ')';
 
-const SKIP_SECTIONS = /^(see also|references|external links|further reading|notes|sources|bibliography|citations|footnotes|gallery|footnotes and references)$/i;
-const BAD_IMAGE_TITLE = /logo|flag|\bmap\b|icon|diagram|coat of arms|signature|screenshot|\bscan\b|\bpage \d|cover|stamp|chart|graph|\.svg|\.gif|\.tif/i;
+const SKIP_SECTIONS = /^(see also|references|references and notes|external links|further reading|notes|sources|bibliography|citations|footnotes|gallery|navigation|resources|official aesthetics wiki playlist|playlists?|sites|communities|vendors|articles|reddit|lists and guides|youtube channels)$/i;
+const BAD_IMAGE_TITLE = /logo|flag|\bmap\b|icon|diagram|coat of arms|signature|screenshot|\bscan\b|\bpage \d|stamp|chart|graph|\.svg|\.gif|\.tif/i;
 const GOOD_LICENSE = /^(cc[ -]?by|cc0|cc[ -]?zero|public domain|pd[ -]|attribution)/i;
 const BAD_LICENSE = /(\bnc\b|non-?commercial|\bnd\b|no.?deriv)/i;
-const PAGE_TEXT = 4;
-const PAGE_IMAGES = 10;
-const PAGE_LINKS = 4;
+
+const PER_PAGE = { text: 3, commons: 5, openverse: 4, museum: 3, music: 3 };
+
+// ---------------------------------------------------------------- plumbing
 
 const cache = new Map(); // small in-memory cache per serverless instance
 function remember(key, ttl, make) {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.value;
-  const value = make();
+  const value = Promise.resolve().then(make);
   cache.set(key, { at: Date.now(), value });
   value.catch(() => cache.delete(key));
-  if (cache.size > 200) cache.delete(cache.keys().next().value);
+  if (cache.size > 400) cache.delete(cache.keys().next().value);
   return value;
 }
 
+async function getJSON(url, headers = {}) {
+  const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(9000) });
+  if (!r.ok) throw Error('Upstream HTTP ' + r.status + ' from ' + new URL(url).hostname);
+  return r.json();
+}
 async function api(base, params) {
-  const url = base + '?' + new URLSearchParams({ format: 'json', formatversion: '2', ...params });
-  const r = await fetch(url, { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(9000) });
-  if (!r.ok) throw Error('Upstream HTTP ' + r.status);
-  const d = await r.json();
-  if (d.error) throw Error('Upstream ' + d.error.code);
+  const d = await getJSON(base + '?' + new URLSearchParams({ format: 'json', formatversion: '2', ...params }));
+  if (d.error) throw Object.assign(Error('Upstream ' + d.error.code), { code: d.error.code });
   return d;
-}
-
-const stripHtml = s =>
-  String(s || '')
-    // Commons hides machine-readable Wikidata codes in invisible spans; drop them.
-    .replace(/<(span|div)[^>]*display:\s*none[^>]*>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<[^>]*>/g, '')
-    .replace(/(label|title|desc) QS:[^,\s]+(,"[^"]*")?/g, '')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;/g, "'")
-    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
-    .replace(/\s+/g, ' ').trim();
-
-const seedFor = topic => seeds[String(topic).trim().toLowerCase()];
-
-// Turn what the visitor typed into a real Wikipedia page title.
-async function resolveTitle(input) {
-  const seed = seedFor(input);
-  const guess = seed?.wiki || input;
-  const d = await api(WIKI, { action: 'query', titles: guess, redirects: '1', prop: 'info' });
-  const page = d.query?.pages?.[0];
-  if (page && !page.missing && !page.invalid) return page.title;
-  const s = await api(WIKI, { action: 'query', list: 'search', srsearch: input, srlimit: '1', srnamespace: '0' });
-  const hit = s.query?.search?.[0];
-  if (!hit) throw Object.assign(Error('No article found for "' + input + '"'), { status: 404 });
-  return hit.title;
-}
-
-// Full article text, cut into blocks: text, quote and fact.
-async function getArticle(title) {
-  return remember('article:' + title, 10 * 60 * 1000, async () => {
-    const d = await api(WIKI, {
-      action: 'query', prop: 'extracts|description', explaintext: '1', exsectionformat: 'wiki',
-      redirects: '1', titles: title
-    });
-    const page = d.query.pages[0];
-    const raw = page.extract || '';
-    const lines = raw.split('\n').map(l => l.trim()).filter(Boolean);
-    const url = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(page.title.replace(/ /g, '_'));
-
-    const blocks = [];
-    let heading = '';
-    let skip = false;
-    let buffer = '';
-    const flush = () => {
-      if (buffer.trim().length > 60) blocks.push({ kind: 'text', heading, body: buffer.trim() });
-      buffer = '';
-      heading = '';
-    };
-    for (const line of lines) {
-      const h = line.match(/^=+\s*(.+?)\s*=+$/);
-      if (h) {
-        flush();
-        skip = SKIP_SECTIONS.test(h[1]);
-        heading = skip ? '' : h[1];
-        continue;
-      }
-      if (skip) continue;
-      buffer += (buffer ? ' ' : '') + line;
-      if (buffer.length > 520) { flush(); }
-    }
-    flush();
-    // The first block belongs to the lead section and has no heading. Keep as is.
-
-    const quotes = [];
-    const facts = [];
-    for (const b of blocks) {
-      for (const m of b.body.matchAll(/[“"]([^”"]{50,240})[”"]/g)) {
-        quotes.push({ kind: 'quote', text: m[1].trim(), context: b.heading || page.title });
-      }
-      for (const s of b.body.split(/(?<=[.!?])\s+/)) {
-        const y = s.match(/^(?:(?:In|By|On|Since|During)\s+)?(?:[A-Z][a-z]+ (?:\d{1,2}, )?)?(1[0-9]{3}|20[0-2][0-9])\b/);
-        if (y && s.length > 50 && s.length < 230) facts.push({ kind: 'fact', big: y[1], label: s });
-      }
-    }
-    const textBlocks = blocks.map(b => ({ ...b, source: url }));
-    return {
-      title: page.title, description: page.description || '', url,
-      text: textBlocks,
-      quotes: quotes.slice(0, 12).map(q => ({ ...q, source: url })),
-      facts: facts.slice(0, 16).map(f => ({ ...f, source: url })),
-      plain: raw
-    };
-  });
-}
-
-// Links inside the article, ranked by how often the article text mentions them.
-async function getLinks(title, plain) {
-  return remember('links:' + title, 10 * 60 * 1000, async () => {
-    const found = [];
-    let cont = {};
-    for (let i = 0; i < 3; i++) {
-      const d = await api(WIKI, { action: 'query', prop: 'links', titles: title, redirects: '1', pllimit: '500', plnamespace: '0', ...cont });
-      found.push(...(d.query.pages[0].links || []).map(l => l.title));
-      if (!d.continue) break;
-      cont = d.continue;
-    }
-    const lower = plain.toLowerCase();
-    const scored = [...new Set(found)]
-      .filter(t => !/^\d{1,4}$/.test(t) && !/^(List of|Index of|Outline of)/i.test(t) && !/disambiguation/i.test(t) && t !== title)
-      .map(t => ({ t, n: lower.split(t.toLowerCase()).length - 1 }))
-      .filter(x => x.n > 0)
-      .sort((a, b) => b.n - a.n || a.t.localeCompare(b.t))
-      .slice(0, 48)
-      .map(x => x.t);
-    return scored;
-  });
-}
-
-// Short descriptions and thumbnails for the link cards.
-async function describe(titles) {
-  if (!titles.length) return [];
-  const d = await api(WIKI, {
-    action: 'query', prop: 'pageimages|description', piprop: 'thumbnail', pithumbsize: '480',
-    redirects: '1', titles: titles.join('|')
-  });
-  const byTitle = new Map((d.query.pages || []).map(p => [p.title, p]));
-  const redirects = new Map((d.query.redirects || []).map(r => [r.from, r.to]));
-  return titles.map(t => {
-    const p = byTitle.get(redirects.get(t) || t);
-    return { title: t, blurb: p?.description || '', thumb: p?.thumbnail?.source || null };
-  });
-}
-
-// One page of Commons search results, license-filtered.
-async function getImages(query, offset) {
-  return remember('img:' + query + ':' + offset, 30 * 60 * 1000, async () => {
-    const d = await api(COMMONS, {
-      action: 'query', generator: 'search', gsrsearch: query + ' filetype:bitmap', gsrnamespace: '6',
-      gsrlimit: '20', gsroffset: String(offset), prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata',
-      iiurlwidth: '720', iiextmetadatafilter: 'LicenseShortName|Artist|Credit|ObjectName'
-    });
-    const pages = (d.query?.pages || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
-    const items = [];
-    for (const p of pages) {
-      const i = p.imageinfo?.[0];
-      if (!i || !/^image\/(jpeg|png|webp)$/.test(i.mime) || i.width < 600 || i.height < 400) continue;
-      if (BAD_IMAGE_TITLE.test(p.title)) continue;
-      const meta = i.extmetadata || {};
-      const license = stripHtml(meta.LicenseShortName?.value);
-      if (!GOOD_LICENSE.test(license) || BAD_LICENSE.test(license)) continue;
-      if (!/^https:\/\/upload\.wikimedia\.org\//.test(i.thumburl || '')) continue;
-      items.push({
-        kind: 'image',
-        url: i.thumburl, w: i.thumbwidth, h: i.thumbheight,
-        title: stripHtml(meta.ObjectName?.value) || p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
-        artist: stripHtml(meta.Artist?.value).slice(0, 120),
-        license, source: i.descriptionurl
-      });
-    }
-    return { items, next: d.continue?.gsroffset ?? null };
-  });
-}
-
-// Deterministic shuffle so the same page always has the same order (cache friendly).
-function rng(seed) {
-  let a = seed >>> 0;
-  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-}
-const hash = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
-function weave(textish, images, extras, seed) {
-  const r = rng(seed);
-  const out = [];
-  let ti = 0, ii = 0;
-  while (ti < textish.length || ii < images.length) {
-    const takeText = ti < textish.length && (ii >= images.length || r() < textish.length / (textish.length + images.length) + 0.1);
-    if (takeText) out.push(textish[ti++]);
-    else out.push(images[ii++]);
-  }
-  for (const e of extras) out.splice(Math.min(out.length, 2 + Math.floor(r() * 6)), 0, e);
-  return out;
-}
-
-const encodeCursor = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-function decodeCursor(c) {
-  try {
-    const o = JSON.parse(Buffer.from(c, 'base64url').toString());
-    const n = v => (Number.isInteger(v) && v >= 0 && v < 100000 ? v : 0);
-    return { p: n(o.p), t: n(o.t), q: n(o.q), o: n(o.o), l: n(o.l) };
-  } catch { return { p: 0, t: 0, q: 0, o: 0, l: 0 }; }
 }
 
 // Every source is optional: if one is down or refuses us (Wikimedia answers
 // "429 too many requests" to busy cloud servers), the page is built from the
-// others instead of failing as a whole. Failures are logged and counted.
+// others instead of failing as a whole.
 async function soft(label, work, fallback, failed) {
   try { return await work(); } catch (e) {
     console.warn('feed: ' + label + ' failed: ' + e.message);
@@ -236,67 +68,668 @@ async function soft(label, work, fallback, failed) {
   }
 }
 
-async function buildPage(input, cursorText) {
-  const cur = cursorText ? decodeCursor(cursorText) : { p: 0, t: 0, q: 0, o: 0, l: 0 };
-  const failed = [];
-  const seed0 = seedFor(input);
-  const title = await soft('title', () => remember('title:' + input.toLowerCase(), 60 * 60 * 1000, () => resolveTitle(input)), seed0?.wiki || input, failed);
-  const seed = seed0 || seedFor(title);
-  const article = await soft('article', () => getArticle(title),
-    { title, description: '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')), text: [], quotes: [], facts: [], plain: '' }, failed);
+const decode = s => String(s || '')
+  .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&nbsp;/g, ' ')
+  .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(+n));
 
-  // Text: quotes and facts are woven in between paragraphs.
-  const textish = [];
-  const pool = article.text;
-  const slice = pool.slice(cur.t, cur.t + PAGE_TEXT);
-  const quote = article.quotes[cur.p % Math.max(1, article.quotes.length)];
-  const fact = article.facts[cur.p % Math.max(1, article.facts.length)];
-  textish.push(...slice);
-  if (quote && cur.p < article.quotes.length) textish.splice(1, 0, quote);
-  if (fact && cur.p < article.facts.length) textish.splice(3, 0, fact);
+const stripHtml = s =>
+  decode(String(s || '')
+    // Commons hides machine-readable Wikidata codes in invisible spans; drop them.
+    .replace(/<(span|div)[^>]*display:\s*none[^>]*>[\s\S]*?<\/\1>/gi, '')
+    .replace(/<[^>]*>/g, '')
+    .replace(/(label|title|desc) QS:[^,\s]+(,"[^"]*")?/g, ''))
+    .replace(/\s+/g, ' ').trim();
 
-  // Images: walk through the aesthetic's image queries, then the title itself.
-  const queries = seed?.imageQueries?.length ? seed.imageQueries : [title, title + ' art', title + ' photograph'];
-  let { q, o } = cur;
-  const images = [];
-  let guard = 0;
-  while (images.length < PAGE_IMAGES && guard++ < queries.length * 2) {
-    const res = await soft('images', () => getImages(queries[q % queries.length], o), { items: [], next: null }, failed);
-    if (failed.includes('images')) break; // Commons refused: don't hammer it, try again on the next visit
-    const seen = new Set(images.map(i => i.url));
-    images.push(...res.items.filter(i => !seen.has(i.url)).slice(0, PAGE_IMAGES - images.length));
-    if (res.next == null || !res.items.length) { q++; o = 0; } else { o = res.next; }
-    if (q >= queries.length * 3) break;
+const uniq = (arr, key = x => String(x).toLowerCase()) => {
+  const seen = new Set();
+  return arr.filter(x => { const k = key(x); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+};
+const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const seedFor = topic => seeds[String(topic).trim().toLowerCase()];
+
+// ---------------------------------------------------------------- wikitext
+
+// Remove a balanced construct such as {{...}} or [[File:...]] wherever it starts.
+function stripBalanced(s, open, close, test = () => true) {
+  let out = '', i = 0;
+  while (i < s.length) {
+    if (s.startsWith(open, i)) {
+      let depth = 0, j = i;
+      while (j < s.length) {
+        if (s.startsWith(open, j)) { depth++; j += open.length; continue; }
+        if (s.startsWith(close, j)) { depth--; j += close.length; if (!depth) break; continue; }
+        j++;
+      }
+      const chunk = s.slice(i, j);
+      if (test(chunk)) { i = j; continue; }
+      out += chunk; i = j; continue;
+    }
+    out += s[i++];
   }
+  return out;
+}
 
-  // Related topics: four new rabbit holes per page.
-  const links = article.plain ? await soft('links', () => getLinks(title, article.plain), [], failed) : [];
-  const extras = [];
-  if (links.length) {
-    const start = (cur.l * PAGE_LINKS) % links.length;
-    const picks = [];
-    for (let i = 0; i < Math.min(PAGE_LINKS, links.length); i++) picks.push(links[(start + i) % links.length]);
-    extras.push({ kind: 'links', heading: 'Fall further', links: await soft('describe', () => describe(picks), picks.map(t => ({ title: t, blurb: '', thumb: null })), failed) });
-  }
-  if (cur.p === 0 && seed?.media?.length) {
-    extras.push({ kind: 'media', heading: 'Listen and watch', links: seed.media.map(m => ({ label: m.label, url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(m.q) })) });
-  }
+// Wiki markup -> plain text.
+function plain(s) {
+  let t = String(s || '');
+  t = t.replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<ref[^>]*\/>/gi, '').replace(/<ref[\s\S]*?<\/ref>/gi, '')
+    .replace(/<gallery[\s\S]*?<\/gallery>/gi, '');
+  t = stripBalanced(t, '{{', '}}');
+  t = stripBalanced(t, '[[', ']]', c => /^\[\[\s*(file|image|category)\s*:/i.test(c));
+  t = t.replace(/\{\|[\s\S]*?\|\}/g, '');
+  t = t.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, '$1')            // [[target|label]] -> label
+    .replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, '$1')              // [url label] -> label
+    .replace(/\[https?:\/\/[^\]]+\]/g, '')
+    .replace(/'{2,}/g, '')
+    .replace(/<br\s*\/?>/gi, ', ')
+    .replace(/<[^>]+>/g, '');
+  return decode(t).replace(/[ \t]+/g, ' ').trim();
+}
 
-  const items = weave(textish, images, extras, hash(title) + cur.p * 101).map((it, i) => ({ id: `${slug(title)}-${cur.p}-${i}`, ...it }));
-  const more = images.length > 0 || cur.t + PAGE_TEXT < pool.length || links.length > 0;
-  const next = more && cur.p < 400 ? encodeCursor({ p: cur.p + 1, t: cur.t + PAGE_TEXT, q, o, l: cur.l + 1 }) : null;
-
-  if (failed.length && !images.length && !textish.length) { // only hand-set cards left: say so instead of ending the feed
-    throw Object.assign(Error('Sources are busy (' + [...new Set(failed)].join(', ') + '). Try again in a minute.'), { status: 503 });
+// Split an infobox value on <br>, commas and semicolons (not inside parentheses).
+function listValue(raw) {
+  const parts = [];
+  let depth = 0, cur = '';
+  const s = String(raw || '').replace(/<br\s*\/?>/gi, '\n').replace(/'''[^']*:'''/g, '\n');
+  for (const ch of s) {
+    if (ch === '(' || ch === '[') depth++;
+    if (ch === ')' || ch === ']') depth = Math.max(0, depth - 1);
+    if (!depth && (ch === ',' || ch === ';' || ch === '\n')) { parts.push(cur); cur = ''; continue; }
+    cur += ch;
   }
+  parts.push(cur);
+  return parts.map(p => plain(p).replace(/^(and|or)\s+/i, '').replace(/\.$/, '').trim()).filter(p => p && p.length < 90);
+}
+
+// Internal link targets, e.g. related aesthetics: [[Baroque]] -> "Baroque".
+const linkTargets = raw => [...String(raw || '').matchAll(/\[\[([^\]|#]+)(?:\|[^\]]*)?\]\]/g)]
+  .map(m => m[1].trim()).filter(t => !/^(file|image|category|wikipedia)\s*:/i.test(t));
+
+function parseInfobox(w) {
+  const start = w.search(/\{\{\s*(aesthetic|infobox)/i);
+  if (start < 0) return {};
+  let depth = 0, j = start;
+  for (; j < w.length; j++) {
+    if (w.startsWith('{{', j)) { depth++; j++; continue; }
+    if (w.startsWith('}}', j)) { depth--; j++; if (!depth) break; }
+  }
+  const body = w.slice(start + 2, j - 1);
+  const fields = {};
+  let d = 0, cur = '';
+  const parts = [];
+  for (let i = 0; i < body.length; i++) {
+    const two = body.slice(i, i + 2);
+    if (two === '{{' || two === '[[') { d++; cur += two; i++; continue; }
+    if (two === '}}' || two === ']]') { d--; cur += two; i++; continue; }
+    if (body[i] === '|' && d === 0) { parts.push(cur); cur = ''; continue; }
+    cur += body[i];
+  }
+  parts.push(cur);
+  for (const p of parts.slice(1)) {
+    const eq = p.indexOf('=');
+    if (eq > 0) fields[p.slice(0, eq).trim().toLowerCase()] = p.slice(eq + 1).trim();
+  }
+  return fields;
+}
+
+// "''Picnic at Hanging Rock'' (1975)"  -> { title: 'Picnic at Hanging Rock', year: '1975' }
+// "\"NEON\" by Yukika"                  -> { title: 'NEON', by: 'Yukika' }
+function parseItem(raw) {
+  const quoted = raw.match(/^\s*(?:''+|")(.+?)(?:''+|")\s*(.*)$/);
+  const t = plain(quoted ? quoted[1] : raw), r = plain(quoted ? quoted[2] : '');
+  const year = (t.match(/\((\d{4})[^)]*\)\s*$/) || r.match(/\((\d{4})[^)]*\)/) || [])[1] || '';
+  let name = t.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  let by = (r.match(/\bby\s+(.+?)(?:\s*\(|$)/i) || (quoted ? [] : t.match(/\bby\s+(.+?)$/i)) || [])[1] || '';
+  if (!quoted && by) name = name.replace(/\s+by\s+.+$/i, '').trim();
+  if (!quoted) {
+    const dash = name.match(/^(.+?)\s+[-–—]\s+(.+)$/);  // "Artist - Song"
+    if (dash && !by) { by = dash[1]; name = dash[2]; }
+  }
+  name = name.replace(/^["“]|["”]$/g, '').trim();
+  return { title: name, year, by: by.replace(/\.$/, '').trim() };
+}
+
+// One artist per list line: "Daniel Lopatin (a.k.a Chuck Person)" -> "Daniel Lopatin"
+const cleanName = s => plain(s).replace(/\s*\(.*?\)\s*/g, ' ').split(/\s+\/\s+/)[0].replace(/\s+/g, ' ').trim();
+
+const CATEGORY = [
+  ['songs', /songs|tracks|singles|albums|playlist/],
+  ['stage', /musicals|plays|opera|theat/],
+  ['artists', /\bmusic\b|artists|musicians|bands|singers|composers|djs|producers/],
+  ['films', /movies|films?\b|cinema/],
+  ['tv', /television|\btv\b|series|shows|cartoons/],
+  ['anime', /anime|manga/],
+  ['books', /literature|books|novels|poetry|authors|comics|magazines/],
+  ['games', /video games|games/],
+  ['fashion', /fashion|clothing|tops|bottoms|dresses|outerwear|shoes|footwear|accessories|jewel|hair|make-?up|gowns|suits|men's|women's/],
+  ['activities', /activities|hobbies/],
+  ['places', /architecture|places|locations|landmarks/]
+];
+
+function parseSections(w) {
+  const path = [];
+  let cur = { path: [], heading: '', prose: [], items: [] };
+  const sections = [cur];
+  for (const line of w.split('\n')) {
+    const h = line.match(/^(={2,6})\s*(.+?)\s*\1\s*$/);
+    if (h) {
+      const level = h[1].length;
+      path.length = Math.max(0, level - 2);
+      path[level - 2] = plain(h[2]);
+      cur = { path: path.slice(), heading: plain(h[2]), prose: [], items: [] };
+      sections.push(cur);
+      continue;
+    }
+    const li = line.match(/^\*+\s*(.+)$/);
+    if (li) { cur.items.push(li[1]); continue; }
+    cur.prose.push(line);
+  }
+  return sections;
+}
+
+// Names given in prose: "Famous City Pop artists include, Mariya Takeuchi, Anri, ... etc."
+function proseNames(text) {
+  const out = [];
+  for (const m of text.matchAll(/\b(artists|musicians|singers|bands|painters|designers|figures|architects|photographers|illustrators)\b[^.]{0,40}?\b(include|including|such as|like)\b[,:]?\s+([^.]+)/gi)) {
+    for (let n of m[3].split(/,|\band\b/)) {
+      n = plain(n).replace(/\betc\b.*$/i, '').replace(/\(.*?\)/g, '').trim();
+      if (/^[A-Z][\w'’.\-]*(\s+(&\s+)?[A-Z][\w'’.\-]*){0,3}$/.test(n) && n.length > 2) out.push({ name: n, kind: m[1].toLowerCase() });
+    }
+  }
+  return out;
+}
+
+// Paragraphs -> text blocks of a readable length.
+function blocksFrom(prose, heading, source) {
+  const out = [];
+  const paras = prose.join('\n').split(/\n\s*\n/).map(plain).map(p => p.replace(/\s+/g, ' ').trim())
+    .filter(p => p.length > 90 && !/:\s*$/.test(p));
+  for (const p of paras) {
+    let body = p;
+    if (body.length > 640) {
+      const cut = body.slice(0, 640).replace(/\s+\S*$/, '');
+      const end = cut.lastIndexOf('. ');
+      body = end > 300 ? cut.slice(0, end + 1) : cut + '…';
+    }
+    out.push({ kind: 'text', heading: out.length ? '' : heading, body, source });
+  }
+  return out;
+}
+
+// Pull everything useful out of an Aesthetics Wiki article.
+function profileFromWiki(title, w) {
+  const url = FANDOM_PAGE + encodeURIComponent(title.replace(/ /g, '_'));
+  const ib = parseInfobox(w);
+  const p = {
+    source: 'aesthetics-wiki', title, url, credit: 'Aesthetics Wiki, CC BY-SA 3.0',
+    text: [], motifs: [], colours: [], values: [], otherNames: [], related: [], people: [], artists: [], songs: [],
+    films: [], tv: [], anime: [], books: [], games: [], fashion: [], activities: [], places: [], media: [],
+    decade: plain(ib.decade_of_origin || ''), location: plain(ib.location_of_origin || ''), playlist: null
+  };
+  p.motifs = listValue(ib.key_motifs);
+  p.colours = listValue(ib.key_colours || ib.key_colors);
+  p.values = listValue(ib.key_values);
+  p.otherNames = listValue(ib.other_names);
+  p.related = uniq([...linkTargets(ib.related_aesthetics), ...linkTargets(ib.subgenres), ...linkTargets(ib.overlaps_with), ...linkTargets(ib.preceded_by), ...linkTargets(ib.succeeded_by)]);
+  p.people = uniq([...listValue(ib['creator/s'] || ib.creators), ...listValue(ib.iconic_figures)].map(cleanName)).filter(n => n && n.split(' ').length <= 5);
+  p.media = listValue(ib.related_media).map(m => m.replace(/^["“]|["”]$/g, ''));
+  const pl = w.match(/open\.spotify\.com\/(?:embed\/)?playlist\/([A-Za-z0-9]{10,30})/);
+  if (pl) p.playlist = pl[1];
+
+  const bold = [];
+  for (const s of parseSections(w)) {
+    const key = s.path.join(' > ').toLowerCase();
+    const top = (s.path[0] || '').toLowerCase();
+    if (s.path.some(h => SKIP_SECTIONS.test(h))) continue;
+
+    // Prose -> text cards. The lead section has no heading.
+    p.text.push(...blocksFrom(s.prose, s.heading, url));
+    for (const n of proseNames(s.prose.join(' '))) {
+      if (/artists|musicians|singers|bands/.test(n.kind) && (/music/.test(key) || /music/i.test(w.slice(0, 3000)))) p.artists.push(n.name);
+      else p.people.push(n.name);
+    }
+    // Bold phrases in visual sections are the page's own image vocabulary.
+    if (/visual|architecture|\bart\b|design|motif/.test(key)) {
+      for (const m of s.prose.join('\n').matchAll(/'''([^']{3,40})'''/g)) bold.push(...plain(m[1]).split(/,\s*|\s+and\s+/));
+    }
+    // Lists, sorted by the heading they sit under.
+    const cat = (CATEGORY.find(([, re]) => re.test(s.heading.toLowerCase())) || CATEGORY.find(([, re]) => re.test(key)) || [])[0];
+    for (const raw of s.items) {
+      const it = parseItem(raw);
+      if (!it.title || it.title.length > 90) continue;
+      if (cat === 'songs' || (/music/.test(top) && /^\s*["“]/.test(raw))) { if (it.by) p.songs.push({ title: it.title, artist: cleanName(it.by) }); }
+      else if (cat === 'artists' && /\bmusic\b/.test(key + ' ' + top)) p.artists.push(cleanName(it.title));
+      else if (cat === 'artists') p.people.push(cleanName(it.title));
+      else if (['films', 'tv', 'anime', 'books', 'games'].includes(cat)) p[cat].push(it);
+      else if (['fashion', 'activities', 'places'].includes(cat)) p[cat].push(it.title);
+    }
+  }
+  p.motifs = uniq([...p.motifs, ...bold.map(b => b.trim()).filter(b => b.length > 2)]);
+  p.artists = uniq(p.artists.filter(a => a && a.length < 60));
+  p.people = uniq(p.people);
+  p.songs = uniq(p.songs, s => (s.title + '|' + s.artist).toLowerCase());
+  for (const k of ['films', 'tv', 'anime', 'books', 'games']) p[k] = uniq(p[k], x => x.title.toLowerCase());
+  for (const k of ['fashion', 'activities', 'places']) p[k] = uniq(p[k]);
+
+  // The intro card shows the first two sentences in large type; the rest follows as a normal card.
+  if (p.text[0] && p.text[0].body.length > 300) {
+    const b = p.text[0].body, m = b.match(/^(.{80,300}?[.!?])\s+(?=[A-Z"“(])/);
+    if (m && b.length - m[1].length > 90) p.text.splice(0, 1, { ...p.text[0], body: m[1] }, { ...p.text[0], body: b.slice(m[1].length).trim() });
+  }
+  const lead = p.text[0]?.body || '';
+  p.description = (lead.match(/^.{40,260}?[.!?](?=\s|$)/) || [lead.slice(0, 200)])[0];
+  return p;
+}
+
+// Topics with no Aesthetics Wiki page (people, songs, places): use Wikipedia.
+async function profileFromWikipedia(input) {
+  const seed = seedFor(input);
+  const d = await api(WIKI, { action: 'query', titles: seed?.wiki || input, redirects: '1', prop: 'info' });
+  let title = d.query?.pages?.[0];
+  title = title && !title.missing && !title.invalid ? title.title : null;
+  if (!title) {
+    const s = await api(WIKI, { action: 'query', list: 'search', srsearch: input, srlimit: '1', srnamespace: '0' });
+    title = s.query?.search?.[0]?.title;
+    if (!title) throw Object.assign(Error('No article found for "' + input + '"'), { status: 404 });
+  }
+  const a = await api(WIKI, { action: 'query', prop: 'extracts|description', explaintext: '1', exsectionformat: 'wiki', redirects: '1', titles: title });
+  const page = a.query.pages[0];
+  const url = 'https://en.wikipedia.org/wiki/' + encodeURIComponent(page.title.replace(/ /g, '_'));
+  const text = [];
+  let heading = '', skip = false, buf = [];
+  const flush = () => { if (buf.length) text.push(...blocksFrom([buf.join(' ')], heading, url)); buf = []; };
+  for (const line of String(page.extract || '').split('\n')) {
+    const h = line.match(/^=+\s*(.+?)\s*=+$/);
+    if (h) { flush(); skip = SKIP_SECTIONS.test(h[1]); heading = skip ? '' : h[1]; continue; }
+    if (!skip && line.trim()) buf.push(line.trim());
+  }
+  flush();
+  const desc = page.description || '';
+  const musician = /singer|musician|band|composer|rapper|songwriter|\bgroup\b|\bdj\b|producer|duo|pianist|guitarist/i.test(desc);
+  const links = await soft('links', () => wikiLinks(page.title, page.extract || ''), [], []);
   return {
-    topic: { title, display: seed?.display || title, description: article.description, url: article.url },
-    items, next,
-    partial: failed.length > 0 // some sources failed: cache briefly so the full page arrives soon
+    source: 'wikipedia', title: page.title, url, credit: 'Wikipedia, CC BY-SA 4.0', description: desc,
+    text, motifs: [], colours: [], values: [], otherNames: [], related: [], people: [], artists: musician ? [page.title] : [], songs: [],
+    films: [], tv: [], anime: [], books: [], games: [], fashion: [], activities: [], places: [], media: [], links,
+    decade: '', location: '', playlist: null
   };
 }
 
-const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+// Links inside a Wikipedia article, ranked by how often the article mentions them.
+async function wikiLinks(title, extract) {
+  const found = [];
+  let cont = {};
+  for (let i = 0; i < 2; i++) {
+    const d = await api(WIKI, { action: 'query', prop: 'links', titles: title, redirects: '1', pllimit: '500', plnamespace: '0', ...cont });
+    found.push(...(d.query.pages[0].links || []).map(l => l.title));
+    if (!d.continue) break;
+    cont = d.continue;
+  }
+  const lower = extract.toLowerCase();
+  return [...new Set(found)]
+    .filter(t => !/^\d{1,4}$/.test(t) && !/^(List of|Index of|Outline of)/i.test(t) && !/disambiguation/i.test(t) && t !== title)
+    .map(t => ({ t, n: lower.split(t.toLowerCase()).length - 1 }))
+    .filter(x => x.n > 0)
+    .sort((a, b) => b.n - a.n || a.t.localeCompare(b.t))
+    .slice(0, 40).map(x => x.t);
+}
+
+async function getProfile(input) {
+  return remember('profile:' + input.toLowerCase(), 60 * 60 * 1000, async () => {
+    const seed = seedFor(input);
+    const candidates = uniq([seed?.fandom, seed?.display, input, input.replace(/\b\w/g, c => c.toUpperCase())].filter(Boolean));
+    let wikiError = null;
+    for (const name of candidates) {
+      try {
+        const d = await api(FANDOM, { action: 'parse', page: name, prop: 'wikitext', redirects: '1' });
+        const w = d.parse?.wikitext || '';
+        if (/^#redirect/i.test(w) || w.length < 300) continue;
+        return withSeed(profileFromWiki(d.parse.title, w), seed);
+      } catch (e) {
+        if (e.code !== 'missingtitle' && e.code !== 'invalidtitle') { wikiError = e; break; }
+      }
+    }
+    try { return withSeed(await profileFromWikipedia(input), seed); }
+    catch (e) { throw wikiError && e.status !== 404 ? wikiError : e; }
+  });
+}
+
+// Hand-written curation in data/aesthetics.json adds to (never replaces) the wiki.
+function withSeed(p, seed) {
+  if (!seed) return p;
+  p.display = seed.display;
+  p.imageQueries = seed.imageQueries || [];
+  p.museumQueries = seed.museumQueries || [];
+  p.songs = uniq([...(seed.songs || []), ...p.songs], s => (s.title + '|' + s.artist).toLowerCase());
+  p.artists = uniq([...(seed.artists || []), ...p.artists]);
+  if (seed.playlist) p.playlist = seed.playlist;
+  p.videoQueries = seed.videoQueries || [];
+  return p;
+}
+
+// ---------------------------------------------------------------- what to search for
+
+const yearOf = s => { const m = String(s || '').match(/(\d{3,4})/); return m ? +m[1] : null; };
+
+function plan(p) {
+  if (p._plan) return p._plan;
+  const topic = p.display || p.title;
+  // Short, searchable phrases: "Sweaters, sweater vests, cardigans" -> "Sweaters".
+  const short = q => q.replace(/\(.*?\)/g, ' ').split(/,|;|:/)[0].replace(/\s+/g, ' ').trim().split(' ').slice(0, 5).join(' ');
+  const ctx = q => { q = short(q); return q.split(/\s+/).length < 2 ? topic + ' ' + q : q; };
+  const motif = m => ctx(m.replace(/\//g, ' '));
+  // Interleave sources of image ideas so the feed changes subject as you scroll.
+  const groups = [
+    p.imageQueries || [],
+    p.motifs.map(motif),
+    p.fashion.slice(0, 16).map(ctx),
+    p.people.slice(0, 10),
+    p.activities.slice(0, 8).map(ctx),
+    p.places.slice(0, 8)
+  ];
+  const images = [];
+  for (let i = 0; groups.some(g => i < g.length); i++) for (const g of groups) if (g[i]) images.push(g[i]);
+  images.push(topic);
+
+  const y = yearOf(p.decade);
+  const historic = y && y < 1950;
+  const museum = uniq([...(p.museumQueries || []), ...(historic ? [...p.people.slice(0, 6), topic] : [])]);
+
+  const songs = p.songs.map(s => ({ type: 'song', term: s.title + ' ' + s.artist, title: s.title, artist: s.artist }));
+  const rest = [...p.artists.slice(0, 30).map(a => ({ type: 'artist', term: a, artist: a })), ...(p.source === 'aesthetics-wiki' ? [{ type: 'topic', term: topic }] : [])];
+  // Spread songs and artists so it isn't ten songs by one artist in a row.
+  const music = [];
+  while (songs.length || rest.length) { if (songs.length) music.push(songs.shift()); if (rest.length) music.push(rest.shift()); }
+
+  const screen = [...p.films.map(f => ({ ...f, type: 'film' })), ...p.tv.map(f => ({ ...f, type: 'tv' })), ...p.anime.map(f => ({ ...f, type: 'anime' }))];
+  const people = uniq([...p.people, ...p.artists]);
+  const video = [...(p.videoQueries || []), ...p.songs.map(s => s.title + ' ' + s.artist), ...p.artists.slice(0, 10).map(a => a + ' live')];
+  return (p._plan = { images, museum, music, screen, people, video });
+}
+
+// ---------------------------------------------------------------- sources
+
+async function commonsImages(query, offset) {
+  return remember('commons:' + query + ':' + offset, 6 * 60 * 60 * 1000, async () => {
+    const d = await api(COMMONS, {
+      action: 'query', generator: 'search', gsrsearch: query + ' filetype:bitmap', gsrnamespace: '6',
+      gsrlimit: '20', gsroffset: String(offset * 20), prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata',
+      iiurlwidth: '960', iiextmetadatafilter: 'LicenseShortName|Artist|ObjectName'
+    });
+    const pages = (d.query?.pages || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
+    const items = [];
+    for (const pg of pages) {
+      const i = pg.imageinfo?.[0];
+      if (!i || !/^image\/(jpeg|png|webp)$/.test(i.mime) || i.width < 600 || i.height < 400) continue;
+      if (BAD_IMAGE_TITLE.test(pg.title)) continue;
+      const meta = i.extmetadata || {};
+      const license = stripHtml(meta.LicenseShortName?.value);
+      if (!GOOD_LICENSE.test(license) || BAD_LICENSE.test(license)) continue;
+      if (!/^https:\/\/upload\.wikimedia\.org\//.test(i.thumburl || '')) continue;
+      items.push({
+        kind: 'image', url: i.thumburl, w: i.thumbwidth, h: i.thumbheight, hi: i.width >= 1600,
+        title: stripHtml(meta.ObjectName?.value) || pg.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '').replace(/_/g, ' '),
+        artist: stripHtml(meta.Artist?.value).slice(0, 120), license, source: i.descriptionurl, via: 'Wikimedia Commons', about: query
+      });
+    }
+    return { items, next: d.continue?.gsroffset ?? null };
+  });
+}
+
+const OV_LICENSE = { by: 'CC BY', 'by-sa': 'CC BY-SA', cc0: 'CC0', pdm: 'Public domain' };
+async function openverseImages(query, page) {
+  return remember('openverse:' + query + ':' + page, 6 * 60 * 60 * 1000, async () => {
+    const d = await getJSON('https://api.openverse.org/v1/images/?' + new URLSearchParams({ q: query, license: 'by,by-sa,cc0,pdm', mature: 'false', page_size: '12', page: String(page + 1) }));
+    const items = (d.results || []).filter(r => r.id && (r.width || 800) >= 500 && !BAD_IMAGE_TITLE.test(r.title || '') && r.source !== 'wikimedia').map(r => ({
+      kind: 'image', url: 'https://api.openverse.org/v1/images/' + r.id + '/thumb/', w: r.width || 4, h: r.height || 3, hi: (r.width || 0) >= 1600,
+      title: stripHtml(r.title || query).slice(0, 140), artist: stripHtml(r.creator || '').slice(0, 120),
+      license: (OV_LICENSE[r.license] || 'CC ' + String(r.license).toUpperCase()) + (r.license_version && !/cc0|pdm/.test(r.license) ? ' ' + r.license_version : ''),
+      source: 'https://openverse.org/image/' + r.id, via: 'Openverse' + (r.provider ? ' / ' + r.provider : ''), about: query
+    }));
+    return { items, next: d.page_count > page + 1 ? page + 1 : null };
+  });
+}
+
+async function museumImages(query, page) {
+  return remember('museum:' + query + ':' + page, 24 * 60 * 60 * 1000, async () => {
+    const [aic, cma] = await Promise.all([
+      getJSON('https://api.artic.edu/api/v1/artworks/search?' + new URLSearchParams({
+        q: query, 'query[term][is_public_domain]': 'true', fields: 'id,title,artist_title,date_display,image_id,thumbnail', limit: '8', page: String(page + 1)
+      }), { 'AIC-User-Agent': UA }).catch(() => null),
+      getJSON('https://openaccess-api.clevelandart.org/api/artworks/?' + new URLSearchParams({ q: query, cc0: '1', has_image: '1', limit: '8', skip: String(page * 8) })).catch(() => null)
+    ]);
+    if (!aic && !cma) throw Error('museums unavailable');
+    const a = (aic?.data || []).filter(x => x.image_id).map(x => ({
+      kind: 'image', art: true, url: `https://www.artic.edu/iiif/2/${x.image_id}/full/843,/0/default.jpg`,
+      w: x.thumbnail?.width || 4, h: x.thumbnail?.height || 5, hi: true,
+      title: stripHtml(x.title) + (x.date_display ? ', ' + x.date_display : ''), artist: stripHtml(x.artist_title || ''),
+      license: 'Public domain (CC0)', source: 'https://www.artic.edu/artworks/' + x.id, via: 'Art Institute of Chicago', about: query
+    }));
+    const c = (cma?.data || []).filter(x => x.images?.web?.url).map(x => ({
+      kind: 'image', art: true, url: x.images.web.url, w: +x.images.web.width || 4, h: +x.images.web.height || 5, hi: true,
+      title: stripHtml(x.title) + (x.creation_date ? ', ' + x.creation_date : ''), artist: stripHtml((x.creators?.[0]?.description || '').replace(/\s*\(.*$/, '')),
+      license: 'CC0', source: x.url, via: 'Cleveland Museum of Art', about: query
+    }));
+    const items = [];
+    for (let i = 0; i < Math.max(a.length, c.length); i++) { if (a[i]) items.push(a[i]); if (c[i]) items.push(c[i]); }
+    return { items, next: items.length >= 8 ? page + 1 : null };
+  });
+}
+
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]+/g, ' ').trim();
+async function music(job) {
+  return remember('music:' + job.type + ':' + job.term, 24 * 60 * 60 * 1000, async () => {
+    const d = await getJSON('https://itunes.apple.com/search?' + new URLSearchParams({ term: job.term, media: 'music', entity: 'song', limit: job.type === 'topic' ? '25' : '10', country: 'US' }));
+    let r = (d.results || []).filter(t => t.previewUrl && t.trackName);
+    // Pop: the artist is the singer. Classical: iTunes names the performer, so the
+    // composer's surname has to appear in the track or album title instead.
+    if (job.artist) {
+      const a = norm(job.artist), last = a.split(' ').pop();
+      r = r.filter(t => { const n = norm(t.artistName); return (n && (n.includes(a) || a.includes(n))) || (last.length > 3 && norm(t.trackName + ' ' + t.collectionName).includes(last)); });
+    }
+    if (job.type === 'song') { const s = norm(job.title); r = r.filter(t => norm(t.trackName).includes(s)).slice(0, 1); }
+    else if (job.type === 'artist') r = r.slice(0, 2);
+    else { const k = norm(job.term); r = r.filter(t => norm(t.collectionName + ' ' + t.trackName + ' ' + t.primaryGenreName).includes(k)).slice(0, 4); }
+    return r.map(t => ({
+      kind: 'music', title: t.trackName, artist: t.artistName, album: t.collectionName || '', year: (t.releaseDate || '').slice(0, 4),
+      art: String(t.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'), preview: t.previewUrl, link: t.trackViewUrl, via: 'Apple Music'
+    }));
+  });
+}
+
+// Short descriptions and free-licensed thumbnails for people and topics.
+async function describe(titles) {
+  if (!titles.length) return [];
+  const d = await api(WIKI, { action: 'query', prop: 'pageimages|description', piprop: 'thumbnail|name', pithumbsize: '400', pilicense: 'free', redirects: '1', titles: titles.join('|') });
+  const byTitle = new Map((d.query.pages || []).map(p => [p.title, p]));
+  const normalized = new Map((d.query.normalized || []).map(r => [r.from, r.to]));
+  const redirects = new Map((d.query.redirects || []).map(r => [r.from, r.to]));
+  return titles.map(t => {
+    const n = normalized.get(t) || t;
+    const p = byTitle.get(redirects.get(n) || n);
+    const ok = p && !p.missing && !/same term|disambiguation/i.test(p.description || '');
+    return {
+      title: t, blurb: ok ? p.description || '' : '',
+      thumb: ok ? p.thumbnail?.source || null : null,
+      thumbSource: ok && p.pageimage ? 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(p.pageimage) : null
+    };
+  });
+}
+
+async function youtube(q) {
+  const key = process.env.YOUTUBE_API_KEY;
+  if (!key) return [];
+  return remember('yt:' + q, 7 * 24 * 60 * 60 * 1000, async () => {
+    const d = await getJSON('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({ part: 'snippet', type: 'video', videoEmbeddable: 'true', safeSearch: 'strict', maxResults: '2', q, key }));
+    return (d.items || []).filter(v => v.id?.videoId).map(v => ({
+      kind: 'video', provider: 'youtube', id: v.id.videoId, title: stripHtml(v.snippet.title), channel: stripHtml(v.snippet.channelTitle),
+      thumb: v.snippet.thumbnails?.high?.url || v.snippet.thumbnails?.medium?.url, source: 'https://www.youtube.com/watch?v=' + v.id.videoId
+    }));
+  });
+}
+
+async function posters(list) {
+  const key = process.env.TMDB_API_KEY;
+  if (!key) return list.map(x => ({ ...x, poster: null }));
+  return Promise.all(list.map(x => remember('tmdb:' + x.type + ':' + x.title + ':' + x.year, 7 * 24 * 60 * 60 * 1000, async () => {
+    const kind = x.type === 'film' ? 'movie' : 'tv';
+    const q = { query: x.title, api_key: key, include_adult: 'false' };
+    if (x.year) q[kind === 'movie' ? 'year' : 'first_air_date_year'] = x.year;
+    const d = await getJSON(`https://api.themoviedb.org/3/search/${kind}?` + new URLSearchParams(q)).catch(() => ({}));
+    const hit = (d.results || [])[0];
+    return { ...x, poster: hit?.poster_path ? 'https://image.tmdb.org/t/p/w342' + hit.poster_path : null, tmdb: hit ? `https://www.themoviedb.org/${kind}/${hit.id}` : null };
+  })));
+}
+
+// ---------------------------------------------------------------- the page
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+const hash = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
+
+const CURSOR_KEYS = ['p', 't', 'cv', 'ov', 'mv', 'mu', 'pe', 'li', 've', 'sc'];
+const encodeCursor = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+function decodeCursor(c) {
+  const out = Object.fromEntries(CURSOR_KEYS.map(k => [k, 0]));
+  if (!c) return out;
+  try {
+    const o = JSON.parse(Buffer.from(c, 'base64url').toString());
+    for (const k of CURSOR_KEYS) out[k] = Number.isInteger(o[k]) && o[k] >= 0 && o[k] < 100000 ? o[k] : 0;
+  } catch {}
+  return out;
+}
+
+// Visit the queries in turn (motif, fashion piece, person, motif, ...) so the
+// subject keeps changing as you scroll. Visit v uses query v % n, result page
+// floor(v / n), and keeps a few pictures from it.
+async function walk(queries, v, want, perVisit, fetchPage, seen, label, failed, maxCalls = 3) {
+  const out = [];
+  const n = queries.length;
+  for (let calls = 0; out.length < want && calls < maxCalls && n; calls++, v++) {
+    const res = await soft(label, () => fetchPage(queries[v % n], Math.floor(v / n)), null, failed);
+    if (!res) { v++; break; } // the source refused: don't hammer it, try again on the next visit
+    let took = 0;
+    for (const it of res.items) {
+      const twin = (it.title + '|' + it.artist).toLowerCase(); // the same photo uploaded twice
+      if (seen.has(it.url) || seen.has(twin) || out.length >= want || took >= perVisit) continue;
+      seen.add(it.url); seen.add(twin); out.push(it); took++;
+    }
+  }
+  return { items: out, v };
+}
+
+function chipsCard(p, n) {
+  const options = [
+    p.motifs.length && { kind: 'chips', heading: 'Key motifs', chips: p.motifs.slice(0, 14) },
+    p.colours.length && { kind: 'chips', heading: 'Key colours', chips: p.colours.slice(0, 10), swatch: true },
+    p.fashion.length && { kind: 'chips', heading: 'Wear it', chips: p.fashion.slice(0, 18) },
+    p.activities.length && { kind: 'chips', heading: 'Things to do', chips: p.activities.slice(0, 14) },
+    p.values.length && { kind: 'chips', heading: 'Key values', chips: p.values.slice(0, 10) },
+    p.otherNames.length && { kind: 'chips', heading: 'Also called', chips: p.otherNames.slice(0, 8) },
+    p.books.length && { kind: 'chips', heading: 'Read', chips: p.books.slice(0, 10).map(b => b.title + (b.by ? ' · ' + b.by : '')) },
+    p.games.length && { kind: 'chips', heading: 'Play', chips: p.games.slice(0, 10).map(b => b.title) }
+  ].filter(Boolean);
+  return options.length ? { ...options[n % options.length], source: p.url, credit: p.credit } : null;
+}
+
+const cycle = (list, start, n) => (list.length ? Array.from({ length: Math.min(n, list.length) }, (_, i) => list[(start + i) % list.length]) : []);
+
+async function buildPage(input, cursorText) {
+  const cur = decodeCursor(cursorText);
+  const failed = [];
+  const p = await getProfile(input);
+  const P = plan(p);
+  const topic = p.display || p.title;
+  const seen = new Set();
+  const r = rng(hash(p.title) + cur.p * 7919);
+
+  // Fetch everything for this page at once.
+  const musicJobs = cycle(P.music, cur.mu, 3); // iTunes allows about 20 searches a minute
+  const peoplePick = cur.p % 2 === 0 ? cycle(P.people, cur.pe, 4) : [];
+  const screenPick = cur.p % 3 === 1 ? cycle(P.screen, cur.sc, 5) : [];
+  const [commons, openverse, museum, tracks, people, videos, screen] = await Promise.all([
+    walk(P.images, cur.cv, PER_PAGE.commons, 3, commonsImages, seen, 'commons', failed),
+    walk(P.images, cur.ov + 1, PER_PAGE.openverse, 2, openverseImages, seen, 'openverse', failed), // one query ahead, so the sources differ
+    P.museum.length ? walk(P.museum, cur.mv, PER_PAGE.museum, 2, museumImages, seen, 'museums', failed, 2) : { items: [], v: 0 },
+    Promise.all(musicJobs.map(j => soft('music', () => music(j), [], failed))).then(a => uniq(a.flat(), t => t.preview).slice(0, PER_PAGE.music)),
+    peoplePick.length ? soft('people', () => describe(peoplePick), peoplePick.map(t => ({ title: t })), failed) : null,
+    P.video.length && process.env.YOUTUBE_API_KEY ? soft('youtube', () => youtube(P.video[cur.ve % P.video.length]), [], failed) : [],
+    screenPick.length ? soft('posters', () => posters(screenPick), screenPick, failed) : null
+  ]);
+
+  const images = [...museum.items, ...commons.items, ...openverse.items];
+  const other = [];
+
+  // Text from the wiki, in order. The very first paragraph is the big intro card.
+  const text = p.text.slice(cur.t, cur.t + PER_PAGE.text).map((b, i) => ({ ...b, credit: p.credit, lead: cur.p === 0 && i === 0 }));
+
+  // First page: when and where it began, and how it sounds.
+  if (cur.p === 0) {
+    if (p.decade) {
+      // "2010s (inspired by the 19th century)" -> big "2010s", the rest underneath.
+      const big = p.decade.replace(/\s*[(,;].*$/, '').trim(), more = p.decade.slice(big.length).replace(/^[\s(,;]+|\)\s*$/g, '');
+      other.push({ kind: 'fact', big, label: ['Decade of origin' + (more ? ' (' + more + ')' : ''), p.location].filter(Boolean).join(' · '), source: p.url, credit: p.credit });
+    }
+    if (p.playlist) other.push({ kind: 'embed', provider: 'spotify', id: p.playlist, heading: 'Official Aesthetics Wiki playlist', source: 'https://open.spotify.com/playlist/' + p.playlist });
+    if (!process.env.YOUTUBE_API_KEY && p.songs.length) {
+      other.push({ kind: 'media', heading: 'Watch', links: p.songs.slice(0, 4).map(s => ({ label: s.title + ', ' + s.artist, url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(s.title + ' ' + s.artist) })) });
+    }
+  }
+  const chips = chipsCard(p, cur.p);
+  if (chips) other.push(chips);
+
+  // Related aesthetics open new themed worlds; people and wiki links open plain topics.
+  if (p.related.length && cur.p % 2 === 0) {
+    other.push({ kind: 'links', style: 'aesthetics', heading: 'Related aesthetics', links: cycle(p.related, cur.li * 6, 6).map(t => ({ title: t })) });
+  }
+  if (people) other.push({ kind: 'links', style: 'people', heading: p.source === 'wikipedia' ? 'Fall further' : 'People of ' + topic, links: people });
+  else if (p.links?.length) {
+    const pick = cycle(p.links, cur.li * 4, 4);
+    other.push({ kind: 'links', heading: 'Fall further', links: await soft('describe', () => describe(pick), pick.map(t => ({ title: t })), failed) });
+  }
+  if (screen?.length) other.push({ kind: 'screen', heading: 'On screen', items: screen.map(s => ({ title: s.title, year: s.year, type: s.type, poster: s.poster || null, link: s.tmdb || null })) });
+  other.push(...tracks, ...videos);
+
+  // Mix: images are about half; the first page opens with a big picture and the intro.
+  const rest = [...text, ...other];
+  for (let i = rest.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+  const leadAt = rest.findIndex(x => x.lead);
+  const items = [];
+  const imgs = images.slice();
+  if (cur.p === 0 && imgs.length) {
+    const best = imgs.findIndex(i => i.hi && i.w >= i.h);
+    items.push({ ...imgs.splice(Math.max(0, best), 1)[0], feature: true });
+  }
+  if (leadAt >= 0) items.push(...rest.splice(leadAt, 1));
+  while (rest.length || imgs.length) {
+    if (imgs.length && (!rest.length || r() < imgs.length / (imgs.length + rest.length) + 0.05)) items.push(imgs.shift());
+    else items.push(rest.shift());
+  }
+
+  if (!images.length && !text.length && !tracks.length && failed.length) {
+    throw Object.assign(Error('Sources are busy (' + [...new Set(failed)].join(', ') + '). Try again in a minute.'), { status: 503 });
+  }
+
+  const next = cur.p < 300 ? encodeCursor({
+    p: cur.p + 1, t: cur.t + PER_PAGE.text,
+    cv: commons.v, ov: openverse.v - 1, mv: museum.v,
+    mu: cur.mu + musicJobs.length, pe: cur.pe + peoplePick.length, li: cur.li + 1, ve: cur.ve + 1, sc: cur.sc + screenPick.length
+  }) : null;
+
+  return {
+    topic: {
+      title: p.title, display: topic, description: p.description, url: p.url, source: p.source, credit: p.credit,
+      decade: p.decade.replace(/\s*[(,;].*$/, '').trim(), colours: p.colours.slice(0, 6)
+    },
+    items: items.filter(Boolean).map((it, i) => ({ id: `${slug(p.title)}-${cur.p}-${i}`, ...it })),
+    next,
+    partial: failed.length > 0 // some sources failed: cache briefly so the full page arrives soon
+  };
+}
 
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET required' });
@@ -304,7 +737,7 @@ module.exports = async (req, res) => {
   if (typeof topic !== 'string' || !topic.trim() || topic.length > 120 || /[\x00-\x1f]/.test(topic)) {
     return res.status(400).json({ error: 'Invalid topic' });
   }
-  const cursor = typeof req.query.cursor === 'string' && req.query.cursor.length < 400 ? req.query.cursor : '';
+  const cursor = typeof req.query.cursor === 'string' && req.query.cursor.length < 600 ? req.query.cursor : '';
   try {
     const page = await buildPage(topic.trim(), cursor);
     res.setHeader('Cache-Control', page.partial ? 's-maxage=300' : 's-maxage=86400, stale-while-revalidate=604800');
@@ -315,4 +748,4 @@ module.exports = async (req, res) => {
     return res.status(e.status || 502).json({ error: e.message });
   }
 };
-module.exports._test = { buildPage, getArticle, getImages, getLinks, stripHtml };
+module.exports._test = { buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };
