@@ -827,3 +827,18 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .clist p { margin: 0 0 var(--s1); }
 .cmap svg { margin: 0 auto; }
 .cmap .clabel { font: 500 11px/1 "Bricolage Grotesque", system-ui, sans-serif; fill: var(--muted-ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+
+/* Editorial sections (js/editorial.js, migration 0016) */
+.elobby { margin: var(--s6) 0 var(--s5); }
+.esec { margin: 0 0 var(--s6); }
+.esec .esub { margin: 0 0 var(--s3); }
+.elobby .esec h3 { font-size: 1.3rem; margin: var(--s4) 0 var(--s1); }
+.enotes { display: grid; gap: var(--s2); margin: 0 0 var(--s3); }
+.enote { margin: 0; max-width: 46rem; font-style: italic; }
+.enotes .enote b { font-style: normal; }
+.etiles { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.etile { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s3) var(--s4); display: grid; gap: var(--s1); align-content: start; }
+.etile img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: calc(var(--r) - 2px); }
+.etile b { font-size: 1.05rem; }
+.etile small { color: var(--text-muted); }
+.e-discovery_week .shelfwrap { max-width: 34rem; }

@@ -172,7 +172,7 @@
     if (my !== run) return;
     const signed = !!acc?.session;
     const tabs = [['foryou', 'For you', '#discover'], ['following', 'Following', '#discover/following']];
-    if (cfg?.enabled) tabs.push(['new', 'Newly saved', '#discover/new']);
+    if (cfg?.enabled) tabs.push(['new', 'Newly saved', '#discover/new'], ['editorial', 'Editorial', '#editorial']);
     const prompt = signed && !M.onboarded && !following().length && !M.interests.length
       ? '<p class="say info dprompt">Tell Rabbit Hole what you like and this feed will lean that way. <a href="#welcome">Pick your interests</a> · it takes a minute and you can skip it.</p>'
       : !signed && cfg?.enabled ? '<p class="muted dprompt">A fresh mix of aesthetics. <a href="#signin">Sign in</a> to follow the ones you love.</p>' : '';

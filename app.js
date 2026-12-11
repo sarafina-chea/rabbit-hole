@@ -689,6 +689,7 @@
     } catch {
       if (token === S.token) $('#picks').innerHTML = cardGrid(picks.map(title => ({ title })));
     }
+    window.RH_EDITORIAL?.lobby(token);   // "From the editors" (js/editorial.js), only if something is picked
   }
 
   // #all            -> page 1, A to Z

@@ -26,7 +26,7 @@ pull request as the work it describes.
 | 6 (optional) | Weekly email digest: needs a Brevo key in Vercel and a schedule. Waiting for the founder to decide. |
 | 7 (first part): Rabbit Trails | ✅ Built and tested locally (migration 0014). |
 | 7 (second part): Aesthetic DNA, connections, map | ✅ Built and tested locally (migration 0015). |
-| 7 (still to do) | Editorial sections |
+| 7 (last part): Editorial sections | ✅ Built and tested locally (migration 0016). **Phase 7 is complete.** |
 | 8 | Not started: the beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
@@ -43,6 +43,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (editorial):** after that pull request is merged (last of the four), run `supabase/migrations/0016_editorial.sql` (SETUP step 22). Then pick a Discovery of the Week in Studio → Editorial.
 
 **Status 2026-12-11 (DNA and connections):** after that pull request is merged (after Trails), run `supabase/migrations/0015_dna_and_connections.sql` (SETUP step 21). Then add some DNA and a few connections to your favourite aesthetics in Studio, so the map has something to show.
 
@@ -71,6 +73,11 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Phase 7, editorial sections.**
+  - **The six sections are the spec's:** Discovery of the Week, Through Their Eyes, Forgotten Worlds, Sounds from the Rabbit Hole, From the Archives and Hidden Gems. Each section only takes the kinds of thing that fit it; for example, Forgotten Worlds takes aesthetics.
+  - **Picked by a person, never by a formula** (the spec allows signal-based nominations later, with the founder having the final say). Each pick can carry a note in the founder's words.
+  - **No fabricated editorial activity:** a pick is shown only while it's live and only if what it points to is still public. A find taken down, or a collection or profile made private, disappears from the sections automatically. Empty sections aren't shown.
+  - **Discovery of the Week** ends after seven days by default, so an old pick doesn't sit there forever unnoticed.
 - 2026-12-11: **Phase 7, Aesthetic DNA and connections.**
   - **DNA lives with the page:** it's stored with the aesthetic page, so page history and restore cover it. Every entry must say whether it's documented (with a source), an interpretation or an editorial suggestion. That keeps history apart from modern readings (the spec).
   - **The connection types are the spec's list:** influence, shared origins, looks alike, fashion, art, music, architecture, typography, materials, colour palette and neighbouring internet subculture. Only influence has a direction.
