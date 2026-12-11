@@ -20,6 +20,7 @@ pull request as the work it describes.
 | 5 (first slice): Contribute and Review | ✅ Built and tested locally (migration 0007): pictures, links and knowledge; automatic screening; private storage for pending pictures; Studio review queue; credits on cards and profiles. |
 | 5: Reports and copyright | ✅ Built and tested locally (migration 0009): report button on cards and item pages, copyright notice form (no account needed), Studio → Reports, disputes, strikes. |
 | 5: Trust levels, suggested edits, add to a collection | ✅ Built and tested locally (migration 0011). **Phase 5 is complete.** |
+| Brand refresh (pause between phases) | ✅ Built and checked locally: the founder's logo kit, colours and type across the site and Studio; aesthetic worlds unchanged. See `docs/BRAND.md`. |
 | 6–8 | Not started: rewards and recognition, Open Archives, Rabbit Trails, beta |
 
 ## Real database (inventory run 2026-12-11, before 0001)
@@ -57,6 +58,14 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Brand refresh** (founder's Brand Guide v1.0 and logo kit).
+  - **Look:** light paper pages with ink text, a periwinkle top bar and home splash, deep periwinkle buttons and links, custard for Contribute and highlights.
+  - **Aesthetic worlds keep their own look.**
+  - **Fonts:** kept the existing ones (Fraunces upright for headings, Bricolage Grotesque for the interface), so nothing new was added. The guide leaves final typefaces for later.
+  - **Quiet buttons:** "Cancel" and similar small buttons are white with an ink outline, not custard. Custard on every small button would be too loud. Custard is kept for Contribute and `.btn.secondary`.
+  - **Admin buttons on cards:** the founder's Feature/Hide buttons moved to the bottom left, because they covered the Save button.
+  - **No changes** to features, data, routes or wording, apart from one sentence: "You can send no daily limit" became "There's no daily limit for you".
 
 - 2026-12-11: **Trust levels change on their own** (founder approved the defaults).
   - **The rule:** Established after 5 published posts, Trusted after 20. Any takedown in the last 90 days means back to New member. All three numbers are switches in Studio.

@@ -1,0 +1,75 @@
+# Rabbit Hole brand: how it's built
+
+This page explains how the site follows the founder's **Rabbit Hole Visual Identity & Implementation Guide v1.0**. The guide is the source of truth; this page only records how the code applies it.
+
+## The logo files
+
+The founder's logo kit is in `brand/`, unchanged. It holds the wordmark, the rabbit mark, horizontal and stacked lockups in nine colours, app icons and favicons (see `brand/README.txt`).
+
+- Never redraw the rabbit or retype the wordmark with live text.
+- Pick the file that suits the background.
+
+| Where | File |
+| --- | --- |
+| Top bar (periwinkle) | `brand/horizontal/horizontal-ink.svg`, 44px tall (about 163px wide; minimum 150px) |
+| Top bar on phones (560px wide or less) | `brand/logomark/logomark-ink.svg` |
+| Studio header | `brand/horizontal/horizontal-ink.svg`, 36px tall |
+| Browser tab icon | `brand/favicons/favicon-ink.svg` |
+| Phone home-screen icon | `brand/app-icons/icon-periwinkle-ink-180.png`. Made from `icon-periwinkle-ink.svg` with square corners, because phones round them. |
+
+The home link's accessible name is "Rabbit Hole home". The logo image itself has empty alt text.
+
+## Colours
+
+All colours are set once, at the top of `style.css` (and repeated at the top of `studio.css`):
+
+- **Brand colours:** periwinkle `#9299DE`, custard `#EED36D`, dusty red `#C44D43`, deep periwinkle `#353D83`, deep red `#A73530`, ink `#242129`, paper `#FAF8F0`, muted ink `#595661`, pale periwinkle `#E8E9F8`.
+- **Semantic roles:** components use these, not the brand colours directly.
+  - `--background`, `--surface`, `--text`, `--text-muted`
+  - `--action` / `--action-text`
+  - `--secondary-action` / `--secondary-action-text`
+  - `--link`, `--error`, `--selected`, `--focus`
+  - `--control-line`: outlines on forms and buttons, 3:1 or more
+  - `--rule`: decorative dividers
+  - `--overlay`: buttons that sit on pictures
+- **Older names:** `--lobby-*` still exist and point at the new roles, so older rules follow the brand.
+
+How each role is used:
+
+| Element | Look |
+| --- | --- |
+| Top bar and home-page splash | Periwinkle with ink text |
+| Primary buttons (Search, Send, Sign in) | Deep periwinkle with white text |
+| Contribute (top bar) and `.btn.secondary` | Custard with ink text and an ink outline |
+| Quiet buttons (Cancel and similar) | White with an ink outline |
+| Destructive buttons | Deep red with white text, and an explicit label |
+| Selected filters, letters and pages | Pale periwinkle with a deep periwinkle outline, plus a ✓ or underline |
+| Saved / Appreciated on cards | Custard with ink |
+| Links | Deep periwinkle on paper, underlined. On periwinkle, links are ink. |
+| Focus | 3px deep periwinkle ring with a white inner ring |
+| Status messages | Text plus a sign (✓, ⚠, !), never colour alone |
+| Section headings | Fraunces, with a custard highlighter stripe (home page shelves) |
+
+## Type
+
+The site keeps its existing fonts, so nothing new was added. Both are open-source (SIL Open Font License) and load from Google Fonts as before.
+
+- **Fraunces** (upright, not italic) for display headings.
+- **Bricolage Grotesque** for the interface and body text.
+
+Studio keeps the system font, because its security settings allow no outside fonts. The guide says final typefaces aren't approved yet; changing them is a later decision.
+
+## Aesthetic worlds keep their own look
+
+Each aesthetic page (Rococo, Gothic, Cottagecore…) keeps its own palette, fonts and decorations. Only the top bar is Rabbit Hole's.
+
+Shared controls inside a world use that world's own text and background colours (`.world .dfilter`), so they always match it.
+
+## Checks
+
+These were run on a local copy only:
+
+- **Automated:** axe-core (WCAG 2.0 to 2.2 A/AA rules) on the home page, All rabbit holes, Sign in, Join, Discover, Library, Contribute, Settings, Suggest an edit and three Studio tabs. No violations remain.
+- **By eye:** keyboard focus, a 320px-wide screen, 200% text size, a dark world (Gothic), a light world (Cottagecore), Rococo, the save and report boxes.
+
+Automated checks alone don't prove WCAG compliance. A person using a screen reader and a keyboard on real devices should still try the site.

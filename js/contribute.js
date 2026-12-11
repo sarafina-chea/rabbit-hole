@@ -51,8 +51,8 @@
   const LEVEL = { member: ['New member', null], established: ['Established', 10], trusted: ['Trusted', 25], curator: ['Curator', 50], admin: ['Admin', null] };
   const levelLine = (role, daily) => {
     const [name, n] = LEVEL[role] || LEVEL.member;
-    const limit = role === 'admin' ? 'no daily limit' : `up to ${n || daily} a day`;
-    return `<p class="level"><span class="pill">${name}</span> You can send ${limit}. ${role === 'admin' ? '' : role === 'trusted' || role === 'curator' ? 'Thank you for all you’ve shared.' : 'As more of your posts are published, you can send more.'}</p>`;
+    const limit = role === 'admin' ? 'There’s no daily limit for you' : `You can send up to ${n || daily} a day`;
+    return `<p class="level"><span class="pill">${name}</span> ${limit}. ${role === 'admin' ? '' : role === 'trusted' || role === 'curator' ? 'Thank you for all you’ve shared.' : 'As more of your posts are published, you can send more.'}</p>`;
   };
 
   const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute"><a href="#contribute" ${mode === 'new' ? 'aria-current="page"' : ''}>Share something</a><a href="#contribute/mine" ${mode === 'mine' ? 'aria-current="page"' : ''}>Your contributions${n ? ` (${n})` : ''}</a></nav>`;

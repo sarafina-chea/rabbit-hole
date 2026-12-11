@@ -6,6 +6,8 @@ Start every session by reading these three files:
 - `docs/AUDIT-AND-PLAN.md`: the Phase 0 audit, roadmap and reasons.
 - `docs/PROGRESS.md`: what is done, verified, decided, and waiting on the founder. Update it with every pull request.
 
+For anything visual, also read `docs/BRAND.md`: the brand colours, logo files and rules. Use its colour roles (`--action`, `--link`, `--selected` and the rest), never new colours, and leave each aesthetic world's own theme alone.
+
 ## Ground rules
 
 - **The founder:** a solo founder who is not a programmer. Explain in plain words and small steps, and say plainly what was and wasn't tested.
