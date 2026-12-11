@@ -303,7 +303,7 @@
 
   // ---------- masonry grid with virtualization ----------
   const ROW = 6;                                     // grid rows are 6px; a card spans as many as it needs
-  const gap = () => parseFloat(getComputedStyle($('#feed')).columnGap) || 16;
+  const gap = () => { const f = $('#feed'); return (f && parseFloat(getComputedStyle(f).columnGap)) || 16; };
   function columnCountFor(t) {
     const feed = $('#feed'), w = feed ? feed.clientWidth : innerWidth - 32;
     const min = t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
@@ -620,6 +620,9 @@
   function route() {
     const h = location.hash.slice(1);
     $('#viewer')?.open && $('#viewer').close();
+    // Account pages (#signin, #settings, #u-name ...) live in js/account.js.
+    const ext = window.RH_ROUTES;
+    if (ext && ext.match(h)) { ++S.token; S.trail = []; sentinelIO?.disconnect(); renderTrail(); audio.pause(); ext.render(h); return; }
     if (h.startsWith('t-') && h.length > 2) {
       const s = h.slice(2);
       const title = S.titles.get(s) || s.replace(/-/g, ' ');

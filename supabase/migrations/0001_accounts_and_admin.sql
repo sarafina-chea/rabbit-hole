@@ -176,6 +176,59 @@ begin new.updated_at := now(); return new; end $$;
 create trigger profiles_touch before update on public.profiles
   for each row execute function public.touch_updated_at();
 
+-- Sign-up form: is this invite code usable? Says yes/no only; reveals nothing else.
+create or replace function public.check_invite(invite text) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.invites i where i.code = invite and i.uses < i.max_uses
+                 and (i.expires_at is null or i.expires_at > now()));
+$$;
+
+-- Studio overview: real numbers only, admins only.
+create or replace function public.admin_stats() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare storage_bytes bigint;
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  if to_regclass('storage.objects') is not null then
+    execute 'select coalesce(sum((metadata ->> ''size'')::bigint), 0) from storage.objects' into storage_bytes;
+  end if;
+  return jsonb_build_object(
+    'accounts',            (select count(*) from auth.users),
+    'confirmed',           (select count(*) from auth.users where email_confirmed_at is not null),
+    'active_7_days',       (select count(*) from auth.users where last_sign_in_at > now() - interval '7 days'),
+    'active_30_days',      (select count(*) from auth.users where last_sign_in_at > now() - interval '30 days'),
+    'new_7_days',          (select count(*) from auth.users where created_at > now() - interval '7 days'),
+    'with_username',       (select count(*) from public.profiles where username is not null),
+    'admins',              (select count(*) from public.user_roles where role = 'admin'),
+    'restricted',          (select count(*) from public.user_roles where restricted or suspended),
+    'invites_open',        (select count(*) from public.invites where uses < max_uses and (expires_at is null or expires_at > now())),
+    'aesthetics_imported', (select count(*) from public.aesthetics),
+    'saved_themes',        (select count(*) from public.rh_designs),
+    'database_bytes',      pg_database_size(current_database()),
+    'storage_bytes',       storage_bytes);
+end $$;
+
+-- Studio user list: admins only. Email is shown to the admin, never to members.
+create or replace function public.admin_users(search text default '', max_rows int default 50)
+returns table (id uuid, email text, username text, display_name text, role public.app_role,
+               restricted boolean, suspended boolean, confirmed boolean,
+               created_at timestamptz, last_sign_in_at timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'Not allowed'; end if;
+  return query
+    select u.id, u.email::text, p.username, p.display_name, r.role, r.restricted, r.suspended,
+           u.email_confirmed_at is not null, u.created_at, u.last_sign_in_at
+      from auth.users u
+      left join public.profiles p on p.id = u.id
+      left join public.user_roles r on r.user_id = u.id
+     where coalesce(search, '') = ''
+        or u.email ilike '%' || search || '%' or p.username ilike '%' || search || '%'
+        or p.display_name ilike '%' || search || '%'
+     order by u.created_at desc
+     limit least(greatest(max_rows, 1), 200);
+end $$;
+
 -- 9. Row Level Security for the new tables.
 alter table public.site_settings enable row level security;
 alter table public.user_roles    enable row level security;
@@ -213,6 +266,7 @@ revoke insert, update, delete on public.user_roles from anon, authenticated;
 revoke insert, delete on public.site_settings from anon, authenticated;
 revoke execute on function public.set_user_role(uuid, public.app_role, boolean, boolean) from anon;
 revoke execute on function public.handle_new_user() from anon, authenticated;
+revoke execute on function public.admin_stats(), public.admin_users(text, int) from anon;
 
 commit;
 

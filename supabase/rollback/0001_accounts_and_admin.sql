@@ -5,7 +5,8 @@ begin;
 drop trigger if exists on_auth_user_created on auth.users;
 drop table if exists public.audit_log, public.invites, public.profiles, public.user_roles, public.site_settings cascade;
 drop function if exists public.handle_new_user(), public.set_user_role(uuid, public.app_role, boolean, boolean),
-  public.log_setting_change(), public.touch_updated_at(), public.is_admin(), public.my_role();
+  public.log_setting_change(), public.touch_updated_at(), public.check_invite(text), public.admin_stats(),
+  public.admin_users(text, int), public.is_admin(), public.my_role();
 drop type if exists public.app_role;
 drop policy if exists "Themes are public" on public.rh_designs;
 -- Returns the two existing tables to how they were (assumes RLS was off before; check the

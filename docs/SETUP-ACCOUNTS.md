@@ -1,0 +1,116 @@
+# Switching on accounts and Studio: step by step
+
+Do these in order. The whole thing takes about 30–40 minutes. **Never paste a key or password into a chat.** Keys go only into Supabase, Brevo or Vercel.
+
+Until step 6 is done, the live site looks exactly as it does today: the "Sign in" link stays hidden.
+
+---
+
+## 1. Back up the two existing tables (2 minutes)
+
+1. Open your project at [supabase.com](https://supabase.com) and click **Table Editor**.
+2. Open the `aesthetics` table, click **Export** (or the "…" menu), choose **Export to CSV**, and save the file.
+3. Do the same for `rh_designs`.
+4. Keep both files somewhere safe, but **not** in the GitHub repository, which is public.
+
+## 2. Send Claude the database check (1 minute)
+
+1. In Supabase, click **SQL Editor**, then **New query**.
+2. Paste in the contents of `supabase/inventory.sql` and click **Run**.
+3. Copy the result into the chat. It only lists table names, counts and settings; no emails and no keys.
+
+Claude checks the result against the migration before you run step 3.
+
+## 3. Add the account tables (2 minutes, after Claude says go)
+
+1. In **SQL Editor**, open a **New query**, paste in all of `supabase/migrations/0001_accounts_and_admin.sql`, and click **Run**.
+2. It should say "Success. No rows returned".
+
+**If anything goes wrong:** run `supabase/rollback/0001_accounts_and_admin.sql` the same way to undo it.
+
+## 4. Set up free email with Brevo (10 minutes)
+
+1. Create a free account at [brevo.com](https://www.brevo.com). The free plan sends 300 emails a day, which is plenty.
+2. Add a sender:
+   - Click your account name (top right), then **Senders, Domains & Dedicated IPs**, then **Senders**.
+   - Click **Add a sender**, enter the name **Rabbit Hole** and your email address, then confirm the code Brevo emails you.
+   - Without your own domain, Brevo may send from one of its own addresses instead. That's fine for the beta.
+3. Get your SMTP details:
+   - Click your account name again, then **SMTP & API**, then the **SMTP** tab.
+   - Click **Generate a new SMTP key**. Copy it straight into step 5; don't save it anywhere else.
+   - Note the **SMTP server** (`smtp-relay.brevo.com`), the **port** (`587`), and the **Login** shown on that page.
+
+## 5. Tell Supabase to use Brevo, and where your site lives (5 minutes)
+
+In Supabase, go to **Authentication**:
+
+1. **Emails, then SMTP Settings:** turn on **Enable custom SMTP** and fill in:
+
+   | Field | Value |
+   |---|---|
+   | Sender email | the address you verified in Brevo |
+   | Sender name | Rabbit Hole |
+   | Host | `smtp-relay.brevo.com` |
+   | Port | `587` |
+   | Username | the Brevo **Login** |
+   | Password | the SMTP key |
+
+   Then click **Save**.
+2. **URL Configuration:**
+   - Set **Site URL** to `https://rabbit-hole-kappa-three.vercel.app`.
+   - Under **Redirect URLs**, add `https://rabbit-hole-kappa-three.vercel.app/**`.
+3. **Sign In / Providers, then Email:**
+   - Make sure Email is enabled and **Confirm email** is on.
+   - Set the minimum password length to **8**.
+4. **Multi-Factor:** make sure **TOTP (authenticator app)** is enabled. It is free and normally on by default.
+
+## 6. Give the website its public key (3 minutes)
+
+1. In Supabase, go to **Project Settings**, then **API Keys**, and copy the **publishable** key (it starts with `sb_publishable_`). If you only see legacy keys, use the **anon** key instead.
+   - This key is meant to be public: the database's security rules decide what it can do.
+   - Do **not** use the secret or service_role key here.
+2. In Vercel, go to your project, then **Settings**, then **Environment Variables**, and add:
+   - **Name:** `SUPABASE_PUBLISHABLE_KEY`
+   - **Value:** the key you just copied
+   - **Environments:** all
+3. In Vercel, go to **Deployments**, open the "…" menu on the latest deployment, and click **Redeploy**.
+
+The **Sign in** link now appears on the site.
+
+## 7. Create your own account and make it the admin (5 minutes)
+
+1. Make your first invite code:
+   - In Supabase's **SQL Editor**, run: `insert into public.invites (note) values ('founder') returning code;`
+   - Copy the code it shows.
+2. Go to `https://rabbit-hole-kappa-three.vercel.app/#join`, enter the code, your email and a password, then open the confirmation email (check spam too).
+3. Choose your username on the page that opens.
+4. Make yourself the admin. In **SQL Editor**, run this, typing your own email between the quotes:
+
+   ```sql
+   update public.user_roles set role = 'admin'
+    where user_id = (select id from auth.users where email = 'YOUR EMAIL HERE');
+   ```
+
+   Only someone with access to the Supabase dashboard can do this. The website has no way to make anyone an admin.
+5. On the site, open your account (your @name, then **Edit profile and settings**). Under **Two-step sign-in**, click **Set up two-step sign-in** and scan the QR code with an authenticator app (Google Authenticator, 1Password, Authy…).
+6. Open `https://rabbit-hole-kappa-three.vercel.app/studio.html` and enter the code from the app.
+
+Studio is now available.
+
+## 8. Invite friends
+
+Go to **Studio**, then **Invites**, then **Create invite**, and click **Copy link**. Send the link to a friend; it fills in the code for them. Each invite can be used once unless you choose more uses.
+
+---
+
+### Emergency switches (Studio, then Switches)
+
+- **Pause all new sign-ups:** nobody new can join, even with an invite.
+- **Invite-only sign-ups:** on by default.
+- **Uploads, contributions and automatic publishing:** off until Phase 5 builds their safety checks. Turning them on now does nothing, because those features don't exist yet.
+
+### If something breaks
+
+- **Website:** in Vercel's **Deployments**, choose the previous deployment and click **Instant Rollback**.
+- **Accounts only:** delete the `SUPABASE_PUBLISHABLE_KEY` variable in Vercel and redeploy. The Sign in link disappears and everything else keeps working.
+- **Database:** run the rollback file from step 3. **Warning:** this deletes all profiles and invites.
