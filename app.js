@@ -303,7 +303,7 @@
 
   // ---------- masonry grid with virtualization ----------
   const ROW = 6;                                     // grid rows are 6px; a card spans as many as it needs
-  const gap = () => parseFloat(getComputedStyle($('#feed')).columnGap) || 16;
+  const gap = () => { const f = $('#feed'); return (f && parseFloat(getComputedStyle(f).columnGap)) || 16; };
   function columnCountFor(t) {
     const feed = $('#feed'), w = feed ? feed.clientWidth : innerWidth - 32;
     const min = t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
