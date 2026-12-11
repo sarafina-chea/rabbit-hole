@@ -17,6 +17,7 @@
 //                              switched off on the site until this is set
 
 const capture = require('./_capture.js');
+const safety = require('./_safety.js');
 
 const base = () => String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const publicKey = () => process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '';
@@ -85,6 +86,7 @@ module.exports = async (req, res) => {
       const item = body.item;
       if (!capture.verify(item)) return res.status(400).json({ error: 'This card can’t be saved. Reload the page and try again.' });
       if (!/^[a-z0-9-]{1,120}$/.test(item.hole || '')) return res.status(400).json({ error: 'Unknown aesthetic' });
+      if (await safety.blockedSlug(item.hole)) return res.status(451).json({ error: 'This aesthetic isn’t available on Rabbit Hole.' });
       const role = await supa('/rest/v1/user_roles?select=suspended&user_id=eq.' + user.id, { key: secret });
       if (role.data?.[0]?.suspended) return res.status(403).json({ error: 'This account is suspended' });
 

@@ -14,6 +14,7 @@ pull request as the work it describes.
 | 1c. Studio shell | ✅ Built and tested locally (Overview, Switches, Invites, Members, Activity log) |
 | 2–4 (first slice): saves, Library, collections, discovery pages, richer profiles | ✅ Built and tested locally (this pull request, migration 0003). Goes live once the founder runs 0003. |
 | 3–4 (second slice): Discover feed, Follow, welcome step, feed settings | ✅ Built and tested locally (this pull request, migration 0004). Goes live once the founder runs 0004. |
+| Safety and picture quality | ✅ Built and tested locally (this pull request, migration 0005). The filter works as soon as it's merged; 0005 adds Studio's Aesthetics tab. |
 | 2–4 (still to do) | Aesthetic pages mixing stored discoveries with the live feed, filters by relationship, Studio tools to feature items and fix aesthetic facts, notes on saved items, Appreciate / New to Me |
 | 5–8 | Not started: contributions, moderation queue, copyright requests, rewards, Rabbit Trails, beta |
 
@@ -32,6 +33,8 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
+**Status 2026-12-11 (latest):** after the safety pull request is merged, run `supabase/migrations/0005_aesthetic_rules.sql` (SETUP step 11), then look over **Studio → Aesthetics**: the automatic list may be wrong both ways.
+
 **Status 2026-12-11 (later):** 0003 is live. Next: run `supabase/migrations/0004_follows_and_interests.sql` (SETUP step 10) after the Discover pull request is merged.
 
 **Status 2026-12-11:** the founder ran 0001 and signed up, but saving the profile failed. Fix: run `supabase/migrations/0002_explicit_grants.sql`. **Then** follow the rest of `docs/SETUP-ACCOUNTS.md` (backup, inventory, migration, Brevo, Supabase settings, publishable key, admin account).
@@ -46,6 +49,16 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Safety filter for aesthetics.** The founder found "Nazi Chic" on the site. Each aesthetic's name and opening paragraph are now checked against written rules (`api/_safety.js`):
+  - **Blocked** (never listed, opened, suggested or saved): hate and extremism, glorifying terrorism or real violence, sexualising minors, misogynist hate movements. Currently 10, including Nazi Chic, Fashwave, Hyperborean, Terrorwave, Nymphet and Incelcore.
+  - **Content note** (opens after "Show it", never suggested, no picture on its card): gore, drug glamour, self-harm and eating disorders, explicit sexual themes, real violence footage. Currently 14, such as Heroin Chic, Traumacore and Pastel Gore.
+  - Sentences that describe *opposing* or *critiquing* these things don't count, so Swingjugend (young people who opposed the Nazis) stays.
+  - The automatic list is made by `scripts/safety-audit.js` and stored in `api/data/safety.json`. Rerun it now and then; review changes before committing.
+  - **The founder overrules it in Studio → Aesthetics** (migration 0005). Every decision is logged.
+  - Anything typed into search is checked the same way, live.
+- 2026-12-11: **Pickier pictures.** Picture searches used to look up a motif on its own (e.g. "Polka dot"), which brought random photos into unrelated aesthetics. Now every search includes the aesthetic's name, and a picture is kept only if its title, tags, description or categories actually mention the aesthetic (or the person or place searched for, by full name). Words like swastika, nazi or nude are never let through.
+- 2026-12-11: **More sources:** the aesthetic's own Wikipedia article (history paragraphs marked "From Wikipedia", plus its pictures) when Wikipedia has a matching style or movement page; Wikimedia Commons categories named after the aesthetic; and the Metropolitan Museum's open-access collection. Pinterest, Instagram and TikTok are still not scraped: it breaks their terms and the spec's rules, and their pictures can't be credited.
 
 - 2026-12-11: **Discover is built from lanes in the founder's proportions** (Studio → Switches → Discover feed balance): interests (follows and chosen interests), adjacent (aesthetics sharing Aesthetics Wiki categories with what you follow or love), new, editorial, unexpected. A lane with nothing real in it (editorial, for now) gives its share to the others; nothing is padded. Every card says why it's there.
 - 2026-12-11: **Interests come from the Aesthetics Wiki's own categories** (e.g. Fashion, Architectural Styles, Music Genres). The wiki has no photography category, so "Photography" from the spec isn't offered yet, rather than offering a choice that does nothing. Subcultures and Nature were added because the wiki has them.
@@ -73,6 +86,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- **2026-12-11, safety filter and migration 0005:** applied, undone and reapplied locally. New `safety.test.js`: 31/31 pass. It covers blocked feeds refused, blocked and sensitive aesthetics left out of the A–Z list, welcome lists and today's picks; the "Not available" page; the content note shown once per visit; members unable to read or write the rules; Studio blocking Cottagecore and clearing Heroin Chic, logged, reaching the feed, directory and site; and saving refused for a now-blocked aesthetic. Discover 39/39 and Library 59/59 still pass. Accounts 68/69: the one failure expected exactly one "account deleted" log entry and found two, because an earlier interrupted test run had also deleted an account (log entries can't be removed). Checked by hand: the Afrofuturism feed's pictures are all on topic over three pages. **Not tested:** the live Supabase project; the Wikipedia article pictures and the Met (Wikipedia and Commons rate-limited the test machine, though the Wikipedia article lookup was confirmed for Afrofuturism and Cottagecore).
 
 - **2026-12-11, migration 0004 (Discover):** applied, undone and reapplied locally. New `discover.test.js`: 39/39 pass, using live Aesthetics Wiki data. Library 59/59 and accounts 69/69 still pass (the accounts test now expects the welcome hint after the first profile save). Found and fixed while testing: interest buttons on the welcome page ignored clicks until the lists had loaded. **Not tested:** the live Supabase project, and pictures from Apple, museums and Spotify (unreachable from the test machine).
 

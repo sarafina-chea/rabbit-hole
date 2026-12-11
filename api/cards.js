@@ -8,6 +8,7 @@
 // 50 pages at once, and Vercel caches each answer for a day, so browsing all
 // 1,100+ aesthetics stays fast and cheap.
 
+const safety = require('./_safety.js');
 const { profileFromWiki, api, remember, uniq, FANDOM, WIKI_IMAGES } = require('./feed.js').lib;
 
 const PER = 24;
@@ -60,11 +61,13 @@ async function cardsFor(titles) {
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET required' });
   try {
-    const all = await directory();
+    // Blocked aesthetics never get a card; sensitive ones are marked so the page can add a content note.
+    const flags = await safety.flagged();
+    const all = (await directory()).filter(t => safety.levelOf(flags, t) !== 'blocked');
     const one = v => (typeof v === 'string' ? v.slice(0, 2000) : '');
     let list = all, filter = {};
     if (one(req.query.titles)) {
-      list = uniq(one(req.query.titles).split('|').map(s => s.trim()).filter(s => s && s.length < 120 && !/[\x00-\x1f]/.test(s))).slice(0, 48);
+      list = uniq(one(req.query.titles).split('|').map(s => s.trim()).filter(s => s && s.length < 120 && !/[\x00-\x1f]/.test(s) && safety.levelOf(flags, s) !== 'blocked')).slice(0, 48);
       filter.titles = true;
     } else if (/^[A-Z#]$/.test(one(req.query.letter))) {
       filter.letter = req.query.letter;
@@ -79,12 +82,13 @@ module.exports = async (req, res) => {
     const slice = filter.titles ? list : list.slice((page - 1) * PER, page * PER);
     const cards = [];
     for (let i = 0; i < slice.length; i += 50) cards.push(...await cardsFor(slice.slice(i, i + 50)));
+    for (const c of cards) if (safety.levelOf(flags, c.title) === 'sensitive') { c.sensitive = flags.get(c.title.toLowerCase())?.reason || 'sensitive'; c.image = null; }
 
     // How many aesthetics start with each letter, for the A to Z bar.
     const letters = {};
     for (const t of all) { const l = firstLetter(t); letters[l] = (letters[l] || 0) + 1; }
 
-    res.setHeader('Cache-Control', 's-maxage=86400, stale-while-revalidate=604800');
+    res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=86400');
     return res.status(200).json({ total: list.length, all: all.length, page, pages, per: PER, filter, letters, cards });
   } catch (e) {
     console.error('cards:', e.message);

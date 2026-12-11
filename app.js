@@ -70,6 +70,7 @@
       try { return await liveFeed(title, cursor); }
       catch (e) {
         if (e.status === 404 && /No article/.test(e.message)) throw e;
+        if (e.status === 451) throw e;   // not available: never fall back to the preview
         if (S.snapshot) { S.mode = 'snapshot'; return snapFeed(title, cursor); }
         throw e;
       }
@@ -371,7 +372,7 @@
     els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); sizeWatch.observe(el); });
     return els;
   }
-  window.RH_APP = { renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, loadFonts, HEADING_FONTS: () => HEADING_FONTS };
+  window.RH_APP = { renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS };
 
   function relayoutAll() {
     if (!$('#feed') || !S.theme) return;
@@ -429,10 +430,33 @@
     $('#app').innerHTML = `<div class="world" id="world"><div class="wrap"><div class="hero"><p class="kicker">Falling…</p><h1>${esc(title)}</h1></div></div></div>`;
     scrollTo(0, 0);
 
+    const unavailable = () => { $('#app').innerHTML = `<div class="wrap lobby"><h1 style="font-size:2.4rem">Not available</h1><p class="lede">This aesthetic isn’t available on Rabbit Hole. Some topics are left out because they promote hate, violence or harm.</p><p><a href="#">Back to the lobby</a></p></div>`; };
     let first;
-    try { first = await getFeed(title, null); }
-    catch (e) { if (token === S.token) $('#app').innerHTML = `<div class="wrap lobby"><h1 style="font-size:2.4rem">Nothing down this hole</h1><p class="lede">${esc(e.message)}</p><p><a href="#">Back to the lobby</a></p></div>`; return; }
+    try {
+      if (S.mode === 'live') {
+        await getDirectory();   // knows the latest blocks, even when the feed is cached
+        const exact = directory?.find(n => slug(n) === s);   // a shared link: use the aesthetic's real name
+        if (exact && exact !== title) { title = exact; S.titles.set(s, exact); }
+      }
+      if (flagOf(title) === 'blocked' || flagOf(s) === 'blocked') { if (token === S.token) unavailable(); return; }
+      first = await getFeed(title, null);
+    }
+    catch (e) {
+      if (token !== S.token) return;
+      if (e.status === 451) return unavailable();
+      $('#app').innerHTML = `<div class="wrap lobby"><h1 style="font-size:2.4rem">Nothing down this hole</h1><p class="lede">${esc(e.message)}</p><p><a href="#">Back to the lobby</a></p></div>`; return;
+    }
     if (token !== S.token) return;
+    if (flagOf(first.topic.display || first.topic.title) === 'blocked') return unavailable();
+
+    // Sensitive aesthetics open behind a content note, asked once per visit.
+    const note = first.topic.sensitive || (flagOf(first.topic.display || first.topic.title) === 'sensitive' ? 'sensitive themes' : '');
+    if (note && !sessionStorage.getItem('rh-cn-' + s)) {
+      $('#app').innerHTML = `<div class="wrap lobby cnote-gate"><p class="kicker">Content note</p><h1 style="font-size:2.4rem">${esc(first.topic.display || first.topic.title)}</h1><p class="lede">Heads up: ${esc(note)}. Some pictures or text here may be upsetting.</p><p><button class="btn" id="cn-show">Show it</button> <a href="#">Back to the lobby</a></p></div>`;
+      const go = await new Promise(res => { $('#cn-show').onclick = () => res(true); addEventListener('hashchange', () => res(false), { once: true }); });
+      if (!go || token !== S.token) return;
+      try { sessionStorage.setItem('rh-cn-' + s, '1'); } catch {}
+    }
 
     S.topic = first.topic;
     S.titles.set(s, first.topic.display || first.topic.title);
@@ -464,12 +488,16 @@
   function ingest(page, token) {
     if (token !== S.token) return;
     const known = new Set(S.nodes.map(n => n._id));
+    // The same picture can come from two sources or two pages: show it once.
+    const seen = new Set(S.nodes.map(n => n._src).filter(Boolean));
     const fresh = [];
     for (const it of page.items) {
       if (known.has(it.id)) continue;
+      const src = it.kind === 'image' ? String(it.image || it.full || it.url || '').replace(/\/\d+px-/, '/') : '';
+      if (src && seen.has(src)) continue;
       const el = renderItem(it);
       if (!el) continue;
-      el._id = it.id; S.nodes.push(el); fresh.push(el);
+      el._id = it.id; el._src = src; if (src) seen.add(src); S.nodes.push(el); fresh.push(el);
     }
     addNodes(fresh);
     S.cursor = page.next; S.page++;
@@ -513,13 +541,13 @@
   // the decade and a few motifs. With no picture, a pattern in its colours.
   function titleCard(c, i = 0) {
     const t = normalizeTheme(S.themes[slug(c.title)], c.title);
-    const img = safeUrl(c.image, IMG_HOSTS);
+    const img = c.sensitive ? '' : safeUrl(c.image, IMG_HOSTS);
     const r = rng(hash32(c.title));
     const shape = ['tall', 'square', 'tall', 'wide'][Math.floor(r() * 4)];
     const style = `--bg:${t.background};--fg:${t.foreground};--accent:${t.accent};--secondary:${t.secondary};--hf:'${t.headingFont}',Georgia,serif`;
     return `<li class="tcard ${img ? '' : 'noimg'} ${shape}" style="${style};animation-delay:${Math.min(i, 24) * 25}ms"><a href="#t-${slug(c.title)}" data-title="${esc(c.title)}">
       <span class="pic">${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : `<span class="pat" aria-hidden="true"></span>`}</span>
-      <span class="label"><b>${esc(c.title)}</b>${c.decade ? `<small>${esc(c.decade)}</small>` : ''}${c.motifs?.length ? `<span class="motifs">${c.motifs.slice(0, 3).map(m => `<i>${esc(m)}</i>`).join('')}</span>` : ''}</span>
+      <span class="label"><b>${esc(c.title)}</b>${c.sensitive ? '<small class="cnote">Content note</small>' : ''}${c.decade ? `<small>${esc(c.decade)}</small>` : ''}${c.motifs?.length ? `<span class="motifs">${c.motifs.slice(0, 3).map(m => `<i>${esc(m)}</i>`).join('')}</span>` : ''}</span>
     </a></li>`;
   }
   const cardGrid = (cards, cls = '') => `<ul class="tgrid ${cls}">${cards.map(titleCard).join('')}</ul>`;
@@ -528,15 +556,24 @@
   // Twelve aesthetics a day: the two hand-designed worlds plus ten picked by date.
   function todaysPicks(names) {
     const r = rng(hash32(new Date().toISOString().slice(0, 10)));
-    const pool = names.filter(n => !['City Pop', 'Rococo'].includes(n)), picks = ['City Pop', 'Rococo'];
+    const pool = names.filter(n => !['City Pop', 'Rococo'].includes(n) && flagOf(n) === 'ok'), picks = ['City Pop', 'Rococo'];
     while (picks.length < 12 && pool.length) picks.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     return picks;
   }
 
   let directory = null;
+  // Safety flags from the server: blocked aesthetics are never shown; sensitive ones get a content note
+  // and are left out of suggestions. (The founder can change these in Studio.)
+  const flags = { blocked: new Set(), sensitive: new Set() };
+  const flagOf = t => { const k = String(t || '').toLowerCase(); return flags.blocked.has(k) || flags.blocked.has(slug(k)) ? 'blocked' : flags.sensitive.has(k) ? 'sensitive' : 'ok'; };
   async function getDirectory() {
     if (directory) return directory;
-    try { const r = await fetch('/api/directory'); if (!r.ok) throw 0; const j = await r.json(); if (Array.isArray(j.names) && j.names.length) return (directory = j.names); } catch {}
+    try {
+      const r = await fetch('/api/directory'); if (!r.ok) throw 0; const j = await r.json();
+      for (const t of j.blocked || []) { flags.blocked.add(String(t).toLowerCase()); flags.blocked.add(slug(t)); }
+      for (const t of j.sensitive || []) flags.sensitive.add(String(t).toLowerCase());
+      if (Array.isArray(j.names) && j.names.length) return (directory = j.names);
+    } catch {}
     return (directory = SAMPLE_NAMES);
   }
 

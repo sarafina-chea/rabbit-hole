@@ -19,6 +19,8 @@
 
 const seeds = require('./data/aesthetics.json');
 const capture = require('./_capture.js');
+const safety = require('./_safety.js');
+const notAvailable = () => Object.assign(Error('This aesthetic isn’t available on Rabbit Hole.'), { status: 451 });
 
 const FANDOM = 'https://aesthetics.fandom.com/api.php';
 const FANDOM_PAGE = 'https://aesthetics.fandom.com/wiki/';
@@ -32,7 +34,7 @@ const BAD_IMAGE_TITLE = /logo|flag|\bmap\b|icon|diagram|coat of arms|signature|s
 const GOOD_LICENSE = /^(cc[ -]?by|cc0|cc[ -]?zero|public domain|pd[ -]|attribution)/i;
 const BAD_LICENSE = /(\bnc\b|non-?commercial|\bnd\b|no.?deriv)/i;
 
-const PER_PAGE = { text: 3, wiki: 4, commons: 5, openverse: 4, museum: 3, music: 3 };
+const PER_PAGE = { text: 3, wiki: 4, commons: 4, openverse: 3, museum: 3, music: 3, wptext: 1, wpimg: 3, category: 3 };
 
 // Pictures uploaded to the Aesthetics Wiki itself (lead image, inline pictures,
 // galleries). Their rights are unclear, so this is a personal-project setting:
@@ -465,21 +467,26 @@ function plan(p) {
   if (p._plan) return p._plan;
   const topic = p.display || p.title;
   // Short, searchable phrases: "Sweaters, sweater vests, cardigans" -> "Sweaters".
-  const short = q => q.replace(/\(.*?\)/g, ' ').split(/,|;|:/)[0].replace(/\s+/g, ' ').trim().split(' ').slice(0, 5).join(' ');
-  const ctx = q => { q = short(q); return q.split(/\s+/).length < 2 ? topic + ' ' + q : q; };
-  const motif = m => ctx(m.replace(/\//g, ' '));
-  // Interleave sources of image ideas so the feed changes subject as you scroll.
+  const short = q => q.replace(/\(.*?\)/g, ' ').split(/,|;|:/)[0].replace(/\s+/g, ' ').trim().split(' ').slice(0, 4).join(' ');
+  // Pickier pictures: a search for something generic ("polka dots", "cardigans") always names the
+  // aesthetic, and a result is kept only if its title, tags or description mention the aesthetic.
+  // Searches for a person or place must mention that person or place. Hand-curated searches
+  // (data/aesthetics.json) are trusted as they are.
+  const names = uniq([topic, p.title, ...(p.otherNames || [])].map(n => plain(n).replace(/\s*\(.*?\)\s*/g, ' ').trim()).filter(n => n.length >= 3 && n.length <= 40));
+  const need = new Map();
+  const add = (q, terms) => { if (q && !need.has(q)) need.set(q, terms); return q; };
+  const withTopic = m => add(topic + ' ' + short(m.replace(/\//g, ' ')), names);
   const groups = [
-    p.imageQueries || [],
-    p.motifs.map(motif),
-    p.fashion.slice(0, 16).map(ctx),
-    p.people.slice(0, 10),
-    p.activities.slice(0, 8).map(ctx),
-    p.places.slice(0, 8)
+    (p.imageQueries || []).map(q => add(q, [])),
+    p.motifs.map(withTopic),
+    p.fashion.slice(0, 16).map(withTopic),
+    p.people.slice(0, 10).map(n => add(n, [n])),
+    p.activities.slice(0, 8).map(withTopic),
+    p.places.slice(0, 8).map(n => add(short(n), [short(n)]))
   ];
   const images = [];
   for (let i = 0; groups.some(g => i < g.length); i++) for (const g of groups) if (g[i]) images.push(g[i]);
-  images.push(topic);
+  images.unshift(add(topic, names));
 
   const y = yearOf(p.decade);
   const historic = y && y < 1950;
@@ -494,8 +501,103 @@ function plan(p) {
   const screen = [...p.films.map(f => ({ ...f, type: 'film' })), ...p.tv.map(f => ({ ...f, type: 'tv' })), ...p.anime.map(f => ({ ...f, type: 'anime' }))];
   const people = uniq([...p.people, ...p.artists]);
   const video = [...(p.videoQueries || []), ...p.songs.map(s => s.title + ' ' + s.artist), ...p.artists.slice(0, 10).map(a => a + ' live')];
-  return (p._plan = { images, museum, music, screen, people, video });
+  for (const q of museum) if (!need.has(q)) need.set(q, (p.museumQueries || []).includes(q) ? [] : [q]);
+  // Commons categories are sorted by hand, so everything in them is on topic.
+  const categories = uniq([...(p.commonsCategories || []), topic, ...names]).map(n => 'incategory:"' + n.replace(/"/g, '') + '"');
+  for (const q of categories) need.set(q, []);
+  return (p._plan = { images: uniq(images), museum, music, screen, people, video, need, names, categories });
 }
+
+// ---------------------------------------------------------------- Wikipedia, for documented history
+
+// The Wikipedia article about the same aesthetic, if there is one. Accepted only when Wikipedia
+// itself describes it as a style, movement, genre or subculture, so "Bombardier" (a fashion on
+// the wiki) never pulls in the aircraft company.
+const STYLEISH = /\b(aesthetic|style|movement|subculture|genre|fashion|art|architect\w*|design|music|trend|culture|period|era|school of|scene|youth|tradition|craft|decor\w*|interior|photograph\w*|literary|literature)\b/i;
+// Pages about one thing, not a style: a band, a film, a company, a person.
+const NOT_STYLE = /\b(band|group|duo|album|song|single|film|novel|book|video game|company|brand|manufacturer|team|club|rapper|singer|musician|actor|actress|artist|designer|politician|footballer|born|television|tv series|episode|magazine|newspaper|website|software|city|town|village|river|mountain|species|genus)\b/i;
+async function wikipediaTwin(p) {
+  if (p.source !== 'aesthetics-wiki') return null;
+  const base = p.display || p.title;
+  return remember('twin:' + base.toLowerCase(), 24 * 60 * 60 * 1000, async () => {
+    const cands = uniq([base, ...(p.otherNames || []).slice(0, 3), ...['aesthetic', 'art movement', 'style', 'subculture', 'fashion', 'music genre', 'architecture'].map(q => base + ' (' + q + ')')]).slice(0, 12);
+    const d = await api(WIKI, { action: 'query', titles: cands.join('|'), redirects: '1', prop: 'description|pageprops', ppprop: 'disambiguation' });
+    const byTitle = new Map((d.query?.pages || []).map(pg => [pg.title, pg]));
+    const follow = t => { for (const r of [...(d.query?.normalized || []), ...(d.query?.redirects || [])]) if (r.from === t) t = r.to; return t; };
+    for (const c of cands) {
+      const pg = byTitle.get(follow(c));
+      if (!pg || pg.missing || pg.invalid || pg.pageprops?.disambiguation !== undefined) continue;
+      const desc = pg.description || '';
+      if (!/\(.+\)$/.test(c) && (!STYLEISH.test(desc) || NOT_STYLE.test(desc))) continue;
+      return { title: pg.title, description: pg.description || '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(pg.title.replace(/ /g, '_')) };
+    }
+    return null;
+  });
+}
+// A few paragraphs of documented history from that article.
+async function wikipediaText(twin) {
+  return remember('wptext:' + twin.title, 24 * 60 * 60 * 1000, async () => {
+    const a = await api(WIKI, { action: 'query', prop: 'extracts', explaintext: '1', exsectionformat: 'wiki', redirects: '1', titles: twin.title });
+    const out = []; let heading = '', skip = false, buf = [];
+    const flush = () => { if (buf.length) out.push(...blocksFrom([buf.join(' ')], heading, twin.url)); buf = []; };
+    for (const line of String(a.query?.pages?.[0]?.extract || '').split('\n')) {
+      const h = line.match(/^=+\s*(.+?)\s*=+$/);
+      if (h) { flush(); skip = SKIP_SECTIONS.test(h[1]); heading = skip ? '' : h[1]; continue; }
+      if (!skip && line.trim()) buf.push(line.trim());
+    }
+    flush();
+    return out.slice(0, 24).map(b => ({ ...b, heading: b.heading ? 'From Wikipedia: ' + b.heading : 'From Wikipedia', credit: 'Wikipedia, CC BY-SA 4.0', documented: true }));
+  });
+}
+// The pictures Wikipedia's editors chose for that article.
+async function wikipediaImages(twin, topic) {
+  return remember('wpimg:' + twin.title, 24 * 60 * 60 * 1000, async () => {
+    const d = await api(WIKI, { action: 'query', generator: 'images', titles: twin.title, gimlimit: '50', prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '960', iiextmetadatafilter: 'LicenseShortName|Artist|ObjectName|ImageDescription' });
+    const out = [];
+    for (const pg of d.query?.pages || []) {
+      const i = pg.imageinfo?.[0];
+      if (!i || !/^image\/(jpeg|png|webp)$/.test(i.mime) || i.width < 400 || i.height < 300 || BAD_IMAGE_TITLE.test(pg.title)) continue;
+      if (!/^https:\/\/upload\.wikimedia\.org\//.test(i.thumburl || '')) continue;
+      const meta = i.extmetadata || {};
+      const license = stripHtml(meta.LicenseShortName?.value) || 'Rights unclear';
+      const free = GOOD_LICENSE.test(license) && !BAD_LICENSE.test(license);
+      const desc = stripHtml(meta.ImageDescription?.value);
+      out.push({
+        kind: 'image', url: i.thumburl, w: i.thumbwidth, h: i.thumbheight, hi: i.width >= 1600,
+        title: (stripHtml(meta.ObjectName?.value) || desc || pg.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '').replace(/_/g, ' ')).slice(0, 140),
+        artist: stripHtml(meta.Artist?.value).slice(0, 120), license: free ? license : 'Rights unclear', source: i.descriptionurl,
+        via: 'Wikipedia: ' + twin.title, about: topic, _text: pg.title + ' ' + desc
+      });
+    }
+    return out;
+  });
+}
+
+// ---------------------------------------------------------------- relevance
+
+// Does this picture's text mention any of the terms (whole words, accents and case ignored)?
+// People must be named in full: a shared surname isn't enough ("Mark Dery" is not "Juliane Déry").
+const wordsOf = s => ' ' + norm(s) + ' ';
+function mentions(text, terms) {
+  if (!terms || !terms.length) return true;
+  const t = wordsOf(text);
+  return terms.some(term => {
+    const n = norm(term); if (!n) return false;
+    if (t.includes(' ' + n + ' ')) return true;
+    // Names written together ("SunRa") or apart ("Cottage core").
+    if (n.length >= 5 && t.replace(/ /g, '').includes(n.replace(/ /g, ''))) return true;
+    // "Octavia Butler" also matches "Octavia E. Butler" (one middle name or initial).
+    const w = n.split(' ');
+    if (w.length === 2 && w[0].length >= 3 && new RegExp(' ' + w[0] + ' [a-z]{1,12} ' + w[1] + ' ').test(t)) return true;
+    // "Afrofuturism" also matches "afrofuturist".
+    if (n.length >= 7 && !n.includes(' ') && t.includes(' ' + n.slice(0, -3))) return true;
+    return false;
+  });
+}
+// Never let these through, whatever the aesthetic.
+const NEVER = /\b(swastika|nazi|hitler|ku klux|kkk|white power|nsfw|porn\w*|nude|naked|topless)\b/i;
+const keep = (it, terms) => !NEVER.test(it._text || it.title || '') && mentions(it._text || (it.title + ' ' + (it.artist || '')), terms);
+const clean = it => { if (!it) return it; const { _text, ...rest } = it; return rest; };
 
 // ---------------------------------------------------------------- sources
 
@@ -504,7 +606,7 @@ async function commonsImages(query, offset) {
     const d = await api(COMMONS, {
       action: 'query', generator: 'search', gsrsearch: query + ' filetype:bitmap', gsrnamespace: '6',
       gsrlimit: '20', gsroffset: String(offset * 20), prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata',
-      iiurlwidth: '960', iiextmetadatafilter: 'LicenseShortName|Artist|ObjectName'
+      iiurlwidth: '960', iiextmetadatafilter: 'LicenseShortName|Artist|ObjectName|ImageDescription|Categories'
     });
     const pages = (d.query?.pages || []).slice().sort((a, b) => (a.index || 0) - (b.index || 0));
     const items = [];
@@ -519,7 +621,8 @@ async function commonsImages(query, offset) {
       items.push({
         kind: 'image', url: i.thumburl, w: i.thumbwidth, h: i.thumbheight, hi: i.width >= 1600,
         title: stripHtml(meta.ObjectName?.value) || pg.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '').replace(/_/g, ' '),
-        artist: stripHtml(meta.Artist?.value).slice(0, 120), license, source: i.descriptionurl, via: 'Wikimedia Commons', about: query
+        artist: stripHtml(meta.Artist?.value).slice(0, 120), license, source: i.descriptionurl, via: 'Wikimedia Commons', about: query.replace(/^incategory:"(.*)"$/, '$1'),
+        _text: [pg.title, stripHtml(meta.ObjectName?.value), stripHtml(meta.ImageDescription?.value).slice(0, 600), String(meta.Categories?.value || '').replace(/\|/g, ' ')].join(' ')
       });
     }
     return { items, next: d.continue?.gsroffset ?? null };
@@ -534,17 +637,33 @@ async function openverseImages(query, page) {
       kind: 'image', url: 'https://api.openverse.org/v1/images/' + r.id + '/thumb/', w: r.width || 4, h: r.height || 3, hi: (r.width || 0) >= 1600,
       title: stripHtml(r.title || query).slice(0, 140), artist: stripHtml(r.creator || '').slice(0, 120),
       license: (OV_LICENSE[r.license] || 'CC ' + String(r.license).toUpperCase()) + (r.license_version && !/cc0|pdm/.test(r.license) ? ' ' + r.license_version : ''),
-      source: 'https://openverse.org/image/' + r.id, via: 'Openverse' + (r.provider ? ' / ' + r.provider : ''), about: query
+      source: 'https://openverse.org/image/' + r.id, via: 'Openverse' + (r.provider ? ' / ' + r.provider : ''), about: query,
+      _text: [r.title, r.creator, ...(r.tags || []).map(t => t.name)].join(' ')
     }));
     return { items, next: d.page_count > page + 1 ? page + 1 : null };
   });
+}
+
+// The Metropolitan Museum of Art: search, then fetch a few objects (public domain only).
+async function metImages(query, page) {
+  const ids = await remember('met:' + query, 24 * 60 * 60 * 1000, async () =>
+    (await getJSON('https://collectionapi.metmuseum.org/public/collection/v1/search?' + new URLSearchParams({ q: query, hasImages: 'true' }))).objectIDs || []);
+  const pick = ids.slice(page * 5, page * 5 + 5);
+  const objs = await Promise.all(pick.map(id => remember('metobj:' + id, 7 * 24 * 60 * 60 * 1000, () =>
+    getJSON('https://collectionapi.metmuseum.org/public/collection/v1/objects/' + id)).catch(() => null)));
+  return objs.filter(o => o && o.isPublicDomain && /^https:\/\/images\.metmuseum\.org\//.test(o.primaryImageSmall || '')).map(o => ({
+    kind: 'image', art: true, url: o.primaryImageSmall, w: 4, h: 5, hi: true,
+    title: stripHtml(o.title) + (o.objectDate ? ', ' + o.objectDate : ''), artist: stripHtml(o.artistDisplayName || o.culture || ''),
+    license: 'Public domain (CC0)', source: o.objectURL, via: 'The Met', about: query,
+    _text: [o.title, o.artistDisplayName, o.culture, o.period, o.dynasty, o.classification, o.objectName, o.medium, o.objectDate, ...(o.tags || []).map(t => t.term)].join(' ')
+  }));
 }
 
 async function museumImages(query, page) {
   return remember('museum:' + query + ':' + page, 24 * 60 * 60 * 1000, async () => {
     const [aic, cma] = await Promise.all([
       getJSON('https://api.artic.edu/api/v1/artworks/search?' + new URLSearchParams({
-        q: query, 'query[term][is_public_domain]': 'true', fields: 'id,title,artist_title,date_display,image_id,thumbnail', limit: '8', page: String(page + 1)
+        q: query, 'query[term][is_public_domain]': 'true', fields: 'id,title,artist_title,date_display,image_id,thumbnail,style_titles,term_titles,classification_titles,place_of_origin', limit: '8', page: String(page + 1)
       }), { 'AIC-User-Agent': UA }).catch(() => null),
       getJSON('https://openaccess-api.clevelandart.org/api/artworks/?' + new URLSearchParams({ q: query, cc0: '1', has_image: '1', limit: '8', skip: String(page * 8) })).catch(() => null)
     ]);
@@ -553,20 +672,23 @@ async function museumImages(query, page) {
       kind: 'image', art: true, url: `https://www.artic.edu/iiif/2/${x.image_id}/full/843,/0/default.jpg`,
       w: x.thumbnail?.width || 4, h: x.thumbnail?.height || 5, hi: true,
       title: stripHtml(x.title) + (x.date_display ? ', ' + x.date_display : ''), artist: stripHtml(x.artist_title || ''),
-      license: 'Public domain (CC0)', source: 'https://www.artic.edu/artworks/' + x.id, via: 'Art Institute of Chicago', about: query
+      license: 'Public domain (CC0)', source: 'https://www.artic.edu/artworks/' + x.id, via: 'Art Institute of Chicago', about: query,
+      _text: [x.title, x.artist_title, x.date_display, x.place_of_origin, ...(x.style_titles || []), ...(x.term_titles || []), ...(x.classification_titles || [])].join(' ')
     }));
     const c = (cma?.data || []).filter(x => x.images?.web?.url).map(x => ({
       kind: 'image', art: true, url: x.images.web.url, w: +x.images.web.width || 4, h: +x.images.web.height || 5, hi: true,
       title: stripHtml(x.title) + (x.creation_date ? ', ' + x.creation_date : ''), artist: stripHtml((x.creators?.[0]?.description || '').replace(/\s*\(.*$/, '')),
-      license: 'CC0', source: x.url, via: 'Cleveland Museum of Art', about: query
+      license: 'CC0', source: x.url, via: 'Cleveland Museum of Art', about: query,
+      _text: [x.title, x.creators?.[0]?.description, x.creation_date, x.culture?.join?.(' '), x.type, x.technique, x.department, stripHtml(x.description || '').slice(0, 500)].join(' ')
     }));
+    const m = await metImages(query, page).catch(() => []);
     const items = [];
-    for (let i = 0; i < Math.max(a.length, c.length); i++) { if (a[i]) items.push(a[i]); if (c[i]) items.push(c[i]); }
+    for (let i = 0; i < Math.max(a.length, c.length, m.length); i++) { if (a[i]) items.push(a[i]); if (c[i]) items.push(c[i]); if (m[i]) items.push(m[i]); }
     return { items, next: items.length >= 8 ? page + 1 : null };
   });
 }
 
-const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]+/g, ' ').trim();
+function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9぀-ヿ一-鿿]+/g, ' ').trim(); }
 async function music(job) {
   return remember('music:' + job.type + ':' + job.term, 24 * 60 * 60 * 1000, async () => {
     const d = await getJSON('https://itunes.apple.com/search?' + new URLSearchParams({ term: job.term, media: 'music', entity: 'song', limit: job.type === 'topic' ? '25' : '10', country: 'US' }));
@@ -640,7 +762,7 @@ function rng(seed) {
 }
 const hash = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
 
-const CURSOR_KEYS = ['p', 't', 'wi', 'cv', 'ov', 'mv', 'mu', 'pe', 'li', 've', 'sc'];
+const CURSOR_KEYS = ['p', 't', 'wi', 'cv', 'ov', 'mv', 'mu', 'pe', 'li', 've', 'sc', 'wt', 'wp', 'cc'];
 const encodeCursor = o => Buffer.from(JSON.stringify(o)).toString('base64url');
 function decodeCursor(c) {
   const out = Object.fromEntries(CURSOR_KEYS.map(k => [k, 0]));
@@ -655,14 +777,16 @@ function decodeCursor(c) {
 // Visit the queries in turn (motif, fashion piece, person, motif, ...) so the
 // subject keeps changing as you scroll. Visit v uses query v % n, result page
 // floor(v / n), and keeps a few pictures from it.
-async function walk(queries, v, want, perVisit, fetchPage, seen, label, failed, maxCalls = 3) {
+async function walk(queries, v, want, perVisit, fetchPage, seen, label, failed, maxCalls = 3, need = null) {
   const out = [];
   const n = queries.length;
   for (let calls = 0; out.length < want && calls < maxCalls && n; calls++, v++) {
     const res = await soft(label, () => fetchPage(queries[v % n], Math.floor(v / n)), null, failed);
     if (!res) { v++; break; } // the source refused: don't hammer it, try again on the next visit
     let took = 0;
+    const q = queries[(v) % n];
     for (const it of res.items) {
+      if (need && !keep(it, need.get(q))) continue;           // off topic
       const twin = (it.title + '|' + it.artist).toLowerCase(); // the same photo uploaded twice
       if (seen.has(it.url) || seen.has(twin) || out.length >= want || took >= perVisit) continue;
       seen.add(it.url); seen.add(twin); out.push(it); took++;
@@ -690,7 +814,11 @@ const cycle = (list, start, n) => (list.length ? Array.from({ length: Math.min(n
 async function buildPage(input, cursorText) {
   const cur = decodeCursor(cursorText);
   const failed = [];
+  if (safety.classify(input).level === 'blocked') throw notAvailable();
   const p = await getProfile(input);
+  const check = await safety.verdict(p.display || p.title, p.text.slice(0, 2).map(t => t.body).join(' '));
+  if (check.level === 'blocked') throw notAvailable();
+  const flags = await safety.flagged();
   const P = plan(p);
   const topic = p.display || p.title;
   const seen = new Set();
@@ -701,22 +829,28 @@ async function buildPage(input, cursorText) {
   const peoplePick = cur.p % 2 === 0 ? cycle(P.people, cur.pe, 4) : [];
   const screenPick = cur.p % 3 === 1 ? cycle(P.screen, cur.sc, 5) : [];
   const wikiPick = WIKI_IMAGES && p.files ? p.files.slice(cur.wi, cur.wi + PER_PAGE.wiki + 2) : [];
-  const [wiki, commons, openverse, museum, tracks, people, videos, screen] = await Promise.all([
+  const twin = await soft('wikipedia', () => wikipediaTwin(p), null, failed);
+  const [wiki, commons, openverse, museum, tracks, people, videos, screen, wpText, wpImgs, category] = await Promise.all([
     wikiPick.length ? soft('wiki images', () => wikiImages(wikiPick, topic), [], failed).then(a => a.slice(0, PER_PAGE.wiki)) : [],
-    walk(P.images, cur.cv, PER_PAGE.commons, 3, commonsImages, seen, 'commons', failed),
-    walk(P.images, cur.ov + 1, PER_PAGE.openverse, 2, openverseImages, seen, 'openverse', failed), // one query ahead, so the sources differ
-    P.museum.length ? walk(P.museum, cur.mv, PER_PAGE.museum, 2, museumImages, seen, 'museums', failed, 2) : { items: [], v: 0 },
+    walk(P.images, cur.cv, PER_PAGE.commons, 3, commonsImages, seen, 'commons', failed, 3, P.need),
+    walk(P.images, cur.ov + 1, PER_PAGE.openverse, 2, openverseImages, seen, 'openverse', failed, 3, P.need), // one query ahead, so the sources differ
+    P.museum.length ? walk(P.museum, cur.mv, PER_PAGE.museum, 2, museumImages, seen, 'museums', failed, 2, P.need) : { items: [], v: 0 },
     Promise.all(musicJobs.map(j => soft('music', () => music(j), [], failed))).then(a => uniq(a.flat(), t => t.preview).slice(0, PER_PAGE.music)),
     peoplePick.length ? soft('people', () => describe(peoplePick), peoplePick.map(t => ({ title: t })), failed) : null,
     P.video.length && process.env.YOUTUBE_API_KEY ? soft('youtube', () => youtube(P.video[cur.ve % P.video.length]), [], failed) : [],
-    screenPick.length ? soft('posters', () => posters(screenPick), screenPick, failed) : null
+    screenPick.length ? soft('posters', () => posters(screenPick), screenPick, failed) : null,
+    twin ? soft('wikipedia text', () => wikipediaText(twin), [], failed).then(a => a.slice(cur.wt, cur.wt + PER_PAGE.wptext)) : [],
+    twin ? soft('wikipedia images', () => wikipediaImages(twin, topic), [], failed).then(a => a.filter(i => !NEVER.test(i._text)).slice(cur.wp, cur.wp + PER_PAGE.wpimg)) : [],
+    P.categories.length ? walk(P.categories, cur.cc, PER_PAGE.category, 3, commonsImages, seen, 'commons categories', failed, 2, P.need) : { items: [], v: 0 }
   ]);
 
-  const images = [...wiki, ...museum.items, ...commons.items, ...openverse.items];
+  // Pictures chosen by people who know the subject come first: the wiki's own, Wikipedia's,
+  // Commons categories and museums; then keyword searches that passed the relevance check.
+  const images = [...wiki, ...wpImgs, ...category.items, ...museum.items, ...commons.items, ...openverse.items].map(clean);
   const other = [];
 
   // Text from the wiki, in order. The very first paragraph is the big intro card.
-  const text = p.text.slice(cur.t, cur.t + PER_PAGE.text).map((b, i) => ({ ...b, credit: p.credit, lead: cur.p === 0 && i === 0 }));
+  const text = [...p.text.slice(cur.t, cur.t + PER_PAGE.text).map((b, i) => ({ ...b, credit: p.credit, lead: cur.p === 0 && i === 0 })), ...wpText];
 
   // First page: when and where it began, and how it sounds.
   if (cur.p === 0) {
@@ -735,7 +869,8 @@ async function buildPage(input, cursorText) {
 
   // Related aesthetics open new themed worlds; people and wiki links open plain topics.
   if (p.related.length && cur.p % 2 === 0) {
-    other.push({ kind: 'links', style: 'aesthetics', heading: 'Related aesthetics', links: cycle(p.related, cur.li * 6, 6).map(t => ({ title: t })) });
+    const related = p.related.filter(t => safety.levelOf(flags, t) !== 'blocked');
+    if (related.length) other.push({ kind: 'links', style: 'aesthetics', heading: 'Related aesthetics', links: cycle(related, cur.li * 6, 6).map(t => ({ title: t })) });
   }
   if (people) other.push({ kind: 'links', style: 'people', heading: p.source === 'wikipedia' ? 'Fall further' : 'People of ' + topic, links: people });
   else if (p.links?.length) {
@@ -770,13 +905,16 @@ async function buildPage(input, cursorText) {
   const next = cur.p < 300 ? encodeCursor({
     p: cur.p + 1, t: cur.t + PER_PAGE.text,
     wi: cur.wi + wikiPick.length, cv: commons.v, ov: openverse.v - 1, mv: museum.v,
-    mu: cur.mu + musicJobs.length, pe: cur.pe + peoplePick.length, li: cur.li + 1, ve: cur.ve + 1, sc: cur.sc + screenPick.length
+    mu: cur.mu + musicJobs.length, pe: cur.pe + peoplePick.length, li: cur.li + 1, ve: cur.ve + 1, sc: cur.sc + screenPick.length,
+    wt: cur.wt + wpText.length, wp: cur.wp + wpImgs.length, cc: category.v
   }) : null;
 
   return {
     topic: {
       title: p.title, display: topic, description: p.description, url: p.url, source: p.source, credit: p.credit,
-      decade: p.decade.replace(/\s*[(,;].*$/, '').trim(), colours: p.colours.slice(0, 6)
+      decade: p.decade.replace(/\s*[(,;].*$/, '').trim(), colours: p.colours.slice(0, 6),
+      ...(check.level === 'sensitive' ? { sensitive: check.reason } : {}),
+      ...(twin ? { wikipedia: twin.url } : {})
     },
     // Savable cards carry a seal (api/_capture.js) so they can be stored exactly as shown.
     items: items.filter(Boolean).map((it, i) => ({ id: `${slug(p.title)}-${cur.p}-${i}`, ...capture.sign(it, slug(p.title)) })),
@@ -803,4 +941,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.lib = { profileFromWiki, wikiFileNames, plain, api, remember, uniq, slug, FANDOM, WIKI_IMAGES };
-module.exports._test = { wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };
+module.exports._test = { wikipediaTwin, wikipediaText, wikipediaImages, mentions, wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };

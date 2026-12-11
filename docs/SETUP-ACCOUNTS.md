@@ -120,6 +120,16 @@ You can change the Discover mix any time in **Studio → Switches → Discover f
 
 **Undo:** `supabase/rollback/0004_follows_and_interests.sql`. **Warning:** that deletes all follows and chosen interests.
 
+## 11. Let Studio overrule the safety filter (2 minutes)
+
+The safety filter works without this step: inappropriate aesthetics (Nazi Chic, Fashwave and others) are already left out, and gory or drug-glamour ones open behind a content note. This step adds **Studio → Aesthetics**, where you can block anything the filter missed, or clear something it flagged by mistake.
+
+Same as step 9, with `supabase/migrations/0005_aesthetic_rules.sql`: a **new, empty** SQL tab, paste, **Run**, and look for **Success. No rows returned.** Then open **Studio → Aesthetics**.
+
+A decision reaches the whole site within about 15 minutes.
+
+**Undo:** `supabase/rollback/0005_aesthetic_rules.sql`. That deletes your Studio decisions only; the automatic filter keeps working.
+
 ---
 
 ### Emergency switches (Studio, then Switches)
