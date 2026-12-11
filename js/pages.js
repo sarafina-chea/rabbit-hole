@@ -75,7 +75,7 @@
       } else {
         const featured = op === 'feature';
         // Show it as a saved find straight away (featured ones move to the top).
-        const next = { ...it, id: 'pd-' + j.id, _stored: true, _discId: j.id, _featured: featured };
+        const next = { ...it, ...(['video', 'embed'].includes(it.kind) ? { mediaId: it.mediaId || it.id } : {}), id: 'pd-' + j.id, _stored: true, _discId: j.id, _featured: featured };
         APP().removeFromFeed(el);
         // The same find may already be on the page as a saved find: replace it.
         for (const n of APP().feedNodes().filter(n => n._id === next.id)) APP().removeFromFeed(n);
@@ -129,6 +129,11 @@
       const a = document.createElement('a'); a.className = 'pedit'; a.href = '/studio.html#pages/' + slug; a.textContent = 'Edit this page in Studio';
       world.querySelector('header.hero')?.appendChild(a);
     }
+    ACC()?.ready?.then(cfg => {
+      if (!cfg?.enabled || token !== APP().token()) return;
+      const c = document.createElement('a'); c.className = 'pcontrib'; c.href = '#contribute/' + slug; c.textContent = '+ Contribute to this aesthetic';
+      world.querySelector('header.hero')?.appendChild(c);
+    });
     let data = null;
     try { const r = await fetch('/api/rh?action=page&slug=' + encodeURIComponent(slug)); if (r.ok) data = await r.json(); } catch {}
     if (token !== APP().token()) return;

@@ -1,3 +1,4 @@
 supabase/tests/e2e/shots/
 supabase/tests/e2e/keys.json
 supabase/tests/e2e/mail/
+supabase/tests/e2e/tls/

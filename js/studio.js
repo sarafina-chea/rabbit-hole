@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, switches, invites, members, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, review, switches, invites, members, discoveries, pages, aesthetics, log };
   function route() {
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
@@ -83,6 +83,7 @@
       <h2>Archive</h2><div class="grid">
         ${stat(s.aesthetics_imported, 'wiki articles imported')}${stat(s.saved_themes, 'saved aesthetic themes')}
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
+        ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
       <h2>Infrastructure</h2><div class="grid">
@@ -211,6 +212,75 @@
       const tr = b.closest('tr');
       const { error } = await sb.from('discoveries').update({ status: tr.querySelector('[name=status]').value }).eq('id', tr.dataset.id);
       say($('#dsay'), error ? error.message : 'Saved.', !error);
+    });
+  }
+
+  // ---------- Review: contributions waiting for a decision (migration 0007) ----------
+  const SUBSTATUS = { pending: 'Waiting for review', changes_requested: 'Changes requested', published: 'Published', rejected: 'Not accepted', removed: 'Removed', withdrawn: 'Withdrawn' };
+  const RIGHTS = { own_work: 'Contributor’s own work', public_domain: 'Public domain (contributor says)', open_license: 'Open license (contributor says)', link_only: 'Link only' };
+  const RELS = { historical_origin: 'Historical origin', cultural_context: 'Cultural context', influence: 'Influence', modern_interpretation: 'Modern take', personal_expression: 'Personal expression', adjacent_reference: 'Nearby reference' };
+  async function call(action, body) {
+    const { data: { session } } = await sb.auth.getSession();
+    const r = await fetch('/api/rh?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Something went wrong');
+    return j;
+  }
+  async function review(only = 'waiting', msg = '') {
+    let q = sb.from('submissions').select('*').order('created_at', { ascending: only === 'waiting' }).limit(100);
+    q = only === 'waiting' ? q.in('status', ['pending']) : only === 'all' ? q : q.eq('status', only);
+    const res = await q;
+    if (res.error) return show(`<h1>Review</h1><p class="say error">Contributions aren’t set up yet. Run <code>supabase/migrations/0007_contributions.sql</code> (docs/SETUP-ACCOUNTS.md, step 13), then reload.</p><p class="muted">(${esc(res.error.message)})</p>`);
+    const rows = res.data;
+    const ids = [...new Set(rows.map(r => r.user_id))];
+    const [people, notes] = await Promise.all([
+      ids.length ? sb.rpc('admin_users', { search: '', max_rows: 500 }).then(r => r.data || []) : [],
+      rows.length ? sb.from('submission_notes').select('*').in('submission_id', rows.map(r => r.id)).order('id') : { data: [] }
+    ]);
+    const who = id => { const p = people.find(x => x.id === id); return p ? `@${esc(p.username || '(no username)')} · ${esc(p.role || 'member')}` : 'a member'; };
+    const notesOf = id => (notes.data || []).filter(n => n.submission_id === id);
+    const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u.length > 70 ? u.slice(0, 70) + '…' : u)}</a>` : '';
+    show(`<h1>Review</h1><p class="muted">What members sent, after the automatic checks. Nothing appears on the site until you press <b>Publish</b>. “Ask for changes” and “Don’t accept” send your message to the contributor. Internal notes are only for admins. Every decision is in the activity log.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="rsay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="rf"><label>Show<select name="only">${[['waiting', 'Waiting for review'], ['changes_requested', 'Changes requested'], ['published', 'Published'], ['rejected', 'Not accepted'], ['removed', 'Removed'], ['all', 'Everything']].map(([k, l]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button type="submit">Show</button></form>
+      <div class="queue">${rows.map(r => `<article class="sub" data-id="${esc(r.id)}">
+        <div class="subpic">${r.kind === 'upload' ? '<span class="muted">Loading picture…</span>' : r.card?.kind === 'video' ? `<img src="${esc(r.card.thumb)}" alt="">` : ''}</div>
+        <div class="subbody">
+          <h2>${esc(r.title)} <span class="pill">${SUBSTATUS[r.status] || r.status}</span></h2>
+          <p class="muted">${{ upload: 'Picture upload', link: 'Link', knowledge: 'Knowledge' }[r.kind]} from ${who(r.user_id)} · ${when(r.created_at)}</p>
+          ${r.note ? `<p class="subnote">${esc(r.note)}</p>` : ''}
+          <dl>
+            ${r.url ? `<dt>Link</dt><dd>${link(r.url)}${r.card?.kind ? ` <span class="muted">(shown as: ${esc({ video: 'YouTube video', embed: 'Spotify player', image: 'picture', link: 'link card' }[r.card.kind] || r.card.kind)})</span>` : ''}</dd>` : ''}
+            ${r.sources?.length ? `<dt>Sources</dt><dd>${r.sources.map(link).join('<br>')}</dd>` : ''}
+            ${r.creator ? `<dt>Made by</dt><dd>${esc(r.creator)}</dd>` : ''}${r.date_label ? `<dt>Date</dt><dd>${esc(r.date_label)}</dd>` : ''}
+            <dt>Aesthetics</dt><dd>${r.aesthetics.map(a => `<a href="/#t-${esc(a)}" target="_blank" rel="noopener">${esc(a.replace(/-/g, ' '))}</a>`).join(', ')} · ${esc(RELS[r.relationship] || r.relationship)}</dd>
+            <dt>Rights</dt><dd>${esc(RIGHTS[r.rights_basis] || r.rights_basis)}${r.license ? ' · ' + esc(r.license) : ''}${r.width ? ` · ${r.width} × ${r.height} px, ${Math.round(r.file_size / 1024)} KB` : ''}</dd>
+          </dl>
+          <div class="flags"><b>Automatic check:</b> ${(r.screening?.flags || []).length ? `<ul>${r.screening.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<span class="ok">nothing unusual found.</span>'}</div>
+          ${r.review_note ? `<p><b>Message sent:</b> ${esc(r.review_note)}</p>` : ''}
+          ${notesOf(r.id).length ? `<div class="inotes"><b>Internal notes</b><ul>${notesOf(r.id).map(n => `<li>${esc(n.note)} <span class="muted">${when(n.created_at)}</span></li>`).join('')}</ul></div>` : ''}
+          <form class="decide">
+            ${['pending', 'changes_requested'].includes(r.status) || r.status === 'published' ? `<label>Message to the contributor (needed to ask for changes or not accept)<textarea name="message" rows="2" maxlength="1000"></textarea></label>` : ''}
+            <label>Internal note (admins only)<textarea name="note" rows="1" maxlength="2000"></textarea></label>
+            <p>${['pending', 'changes_requested'].includes(r.status) ? '<button type="button" data-d="publish">Publish</button> <button type="button" class="quiet" data-d="changes">Ask for changes</button> <button type="button" class="quiet" data-d="reject">Don’t accept</button> ' : ''}${r.status === 'published' ? `<a href="/#d-${esc(r.discovery_id)}" target="_blank" rel="noopener">View on the site ↗</a> <button type="button" class="quiet" data-d="remove">Take down</button> ` : ''}<button type="button" class="quiet" data-d="note">Save note only</button></p>
+          </form>
+        </div></article>`).join('') || '<p class="muted">Nothing here.</p>'}</div>`);
+    $('#rf').onsubmit = e => { e.preventDefault(); review(e.target.only.value); };
+    main.querySelectorAll('article.sub').forEach(async a => {
+      const r = rows.find(x => x.id === a.dataset.id);
+      if (r.kind === 'upload' && (r.file_path || r.card?.url)) {
+        try { const j = await call('review-media', { id: r.id }); a.querySelector('.subpic').innerHTML = j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener"><img src="${esc(j.url)}" alt="The uploaded picture"></a>` : ''; }
+        catch (e) { a.querySelector('.subpic').textContent = e.message; }
+      } else if (r.kind === 'upload') a.querySelector('.subpic').textContent = 'Picture deleted.';
+      a.querySelectorAll('.decide button').forEach(b => b.onclick = async () => {
+        const f = a.querySelector('.decide'), d = b.dataset.d;
+        if (d === 'remove' && !confirm('Take this down from the whole site? It stays recorded and the contributor sees it as removed.')) return;
+        a.querySelectorAll('button').forEach(x => x.disabled = true);
+        try {
+          await call('review', { id: r.id, decision: d, message: f.message?.value || '', note: f.note.value });
+          review(only, { publish: `Published “${r.title}”.`, changes: 'Sent back for changes.', reject: 'Not accepted; the contributor sees your message.', remove: 'Taken down.', note: 'Note saved.' }[d]);
+        } catch (e) { say($('#rsay'), e.message, false); a.querySelectorAll('button').forEach(x => x.disabled = false); }
+      });
     });
   }
 

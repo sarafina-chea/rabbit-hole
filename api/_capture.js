@@ -67,6 +67,7 @@ const httpsOnly = u => (typeof u === 'string' && /^https:\/\//.test(u) ? u.slice
 
 function toDiscovery(it) {
   const { sig, hole, fp, id, ...data } = it;
+  if (['video', 'embed'].includes(it.kind) && id) data.mediaId = id;   // the YouTube or Spotify id
   const base = { fingerprint: fp, captured_from: 'feed', data, status: 'published', discovered_by: null };
   switch (it.kind) {
     case 'image': {

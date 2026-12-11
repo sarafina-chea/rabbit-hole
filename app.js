@@ -14,10 +14,12 @@
   const slug = s => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const hash32 = s => [...String(s)].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) >>> 0, 7);
   const rng = seed => { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const safeUrl = (u, hosts) => { try { const x = new URL(u); return x.protocol === 'https:' && (!hosts || hosts.some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
+  // Approved contributors' pictures come from the site's own Supabase storage (or this site).
+  const OWN_HOSTS = () => [window.RH_ACCOUNT?.storageHost].filter(Boolean);
+  const safeUrl = (u, hosts) => { try { const x = new URL(u, location.href); if (x.origin === location.origin && x.pathname.startsWith('/storage/v1/object/public/')) return x.href; return x.protocol === 'https:' && (!hosts || [...hosts, ...OWN_HOSTS()].some(h => x.hostname === h || x.hostname.endsWith('.' + h))) ? x.href : ''; } catch { return ''; } };
   // Every outside address is checked against these lists. Add a host here when
   // adding a source, or its cards will silently disappear.
-  const IMG_HOSTS = ['static.wikia.nocookie.net', 'wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org', 'metmuseum.org'];
+  const IMG_HOSTS = ['static.wikia.nocookie.net', 'wikimedia.org', 'wikipedia.org', 'api.openverse.org', 'artic.edu', 'clevelandart.org', 'mzstatic.com', 'ytimg.com', 'tmdb.org', 'metmuseum.org', 'supabase.co'];
   const LINK_HOSTS = ['wikimedia.org', 'wikipedia.org', 'youtube.com', 'openverse.org', 'artic.edu', 'clevelandart.org', 'apple.com', 'aesthetics.fandom.com', 'spotify.com', 'themoviedb.org', 'metmuseum.org'];
   const AUDIO_HOSTS = ['itunes.apple.com'];
 
@@ -235,15 +237,29 @@
         break;
       }
       case 'embed': {
-        const src = it.provider === 'spotify' && /^[A-Za-z0-9]{10,30}$/.test(it.id) ? `https://open.spotify.com/embed/playlist/${it.id}?utm_source=generator` : '';
+        const type = ['playlist', 'album', 'track', 'episode'].includes(it.type) ? it.type : 'playlist';
+        const mid = it.mediaId || it.id;   // stored cards keep the Spotify id in mediaId
+        const src = it.provider === 'spotify' && /^[A-Za-z0-9]{10,30}$/.test(mid) ? `https://open.spotify.com/embed/${type}/${mid}?utm_source=generator` : '';
         if (!src) return null;
-        html = `<div class="pad"><h3>${esc(it.heading || 'Playlist')}</h3><iframe title="${esc(it.heading || 'Playlist')}" src="${esc(src)}" height="352" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>`;
+        html = `<div class="pad"><h3>${esc(it.heading || 'Playlist')}</h3><iframe title="${esc(it.heading || 'Playlist')}" src="${esc(src)}" height="${type === 'track' || type === 'episode' ? 152 : 352}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe></div>`;
+        break;
+      }
+      case 'link': {   // a member's link to an article, website, book...: opens the original
+        const u = safeUrl(it.url);
+        if (!u) return null;
+        html = `<div class="pad"><a class="extlink" href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow ugc"><b>${esc(it.title)}</b><small>${esc(it.site || new URL(u).hostname)} ↗</small></a>${it.body ? `<p>${esc(it.body)}</p>` : ''}</div>`;
+        break;
+      }
+      case 'knowledge': {   // history, a fact or a correction, with its sources
+        const srcs = (it.sources || []).map(x => safeUrl(x)).filter(Boolean);
+        html = `<div class="pad">${it.heading ? `<h3>${esc(it.heading)}</h3>` : ''}<p>${esc(it.body)}</p>${srcs.length ? `<p class="src">Sources: ${srcs.map((x, i) => `<a href="${esc(x)}" target="_blank" rel="noopener noreferrer nofollow ugc">${esc(new URL(x).hostname.replace(/^www\./, ''))}</a>`).join(', ')}</p>` : ''}</div>`;
         break;
       }
       case 'video': {
         const thumb = safeUrl(it.thumb, IMG_HOSTS);
-        if (it.provider !== 'youtube' || !/^[\w-]{11}$/.test(it.id || '')) return null;
-        el.dataset.video = it.id;
+        const vid = it.mediaId || it.id;   // stored cards keep the YouTube id in mediaId
+        if (it.provider !== 'youtube' || !/^[\w-]{11}$/.test(vid || '')) return null;
+        el.dataset.video = vid;
         html = `<button class="ph vid" type="button" aria-label="Play video: ${esc(it.title)}" style="aspect-ratio:16/9">${thumb ? `<img src="${esc(thumb)}" alt="" loading="lazy">` : ''}<span class="big-play" aria-hidden="true">▶</span></button><div class="pad"><b>${esc(it.title)}</b><p class="src">${esc(it.channel || '')} · ${ext(it.source, 'YouTube')}</p></div>`;
         break;
       }
@@ -273,6 +289,8 @@
         html = `<div class="pad"><h3>${esc(it.heading || 'Listen and watch')}</h3><ul class="tiles">${(it.links || []).map(l => { const u = safeUrl(l.url, LINK_HOSTS); return u ? `<li><a class="tile" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="th">▶</span><span><b>${esc(l.label)}</b><small>Search on YouTube</small></span><span class="arrow">↗</span></a></li>` : ''; }).join('')}</ul></div>`; break;
       default: return null;
     }
+    // Contributions credit the member who shared them, linking to their profile.
+    if (it.by && /^[a-z0-9_]{3,30}$/.test(it.by)) html += `<p class="byline">Shared by <a href="#u-${esc(it.by)}">@${esc(it.by)}</a></p>`;
     el.innerHTML = html;
     window.RH_LIBRARY?.decorate(el, it);          // the Save button (js/library.js)
     return el;
@@ -301,6 +319,7 @@
       case 'music': return el.classList.contains('cover') ? (c >= 5 && r < .12 ? 2 : 1) : (c <= 2 ? c : 1);
       case 'embed': case 'video': return wide;
       case 'notes': return c <= 2 ? c : 2;
+      case 'link': case 'knowledge': return 1;
       case 'chips': return c <= 2 ? c : (it.chips || []).length > 12 && c >= 4 ? 2 : 1;
       case 'screen': return c <= 2 ? c : (it.items || []).some(s => s.poster) && c >= 4 ? 2 : 1;
       default: return c <= 2 ? c : 1;

@@ -140,6 +140,21 @@ Then:
 
 **Undo:** `supabase/rollback/0006_aesthetic_pages.sql`. That deletes your page corrections, hidden pictures and featured marks. Saved finds stay.
 
+## 13. Turn on Contribute and Review (5 minutes)
+
+1. Same as step 9, with `supabase/migrations/0007_contributions.sql`: a **new, empty** SQL tab, paste, **Run**, and look for **Success. No rows returned.**
+2. In Supabase, open **Storage**. You should see two new buckets:
+   - **contrib-pending** (private): pictures waiting for review. Nobody can open these except through Studio.
+   - **contrib-public** (public): pictures you approved.
+   If they're missing, tell Claude.
+3. **Try it yourself first.** Contributions stay closed to members, but admins can always post. Click **Contribute** in the top bar and share a picture, a link (YouTube and Spotify links play on the page) and some knowledge.
+4. Open **Studio → Review**. For each one, choose **Publish**, **Ask for changes** or **Don't accept**. The last two need a short message, which the contributor sees.
+5. **When you're ready for friends to post,** go to **Studio → Switches** and turn **off** "Stop all contributions". Picture uploads have their own switch, "Stop image uploads", so you can open links and knowledge first.
+
+New members can send 3 contributions a day (Studio → Switches → daily limit). Everything waits for your review.
+
+**Undo:** `supabase/rollback/0007_contributions.sql`. That deletes all submissions. Published contributions stay on the site, and pictures stay in Storage until you delete them there.
+
 ---
 
 ### Emergency switches (Studio, then Switches)

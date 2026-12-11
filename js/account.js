@@ -469,6 +469,7 @@
       ${site ? `<p><a href="${esc(site)}" rel="noopener noreferrer nofollow" target="_blank">${esc(new URL(site).host + new URL(site).pathname.replace(/\/$/, ''))}</a></p>` : ''}
       ${(p.favorite_aesthetics || []).length ? `<section aria-labelledby="h-fav"><h2 id="h-fav">Favorite aesthetics</h2><ul class="chips plain">${p.favorite_aesthetics.map(f => { const t = f.replace(/-/g, ' '); return `<li><a href="#t-${esc(f)}" data-title="${esc(t)}">${esc(t)}</a></li>`; }).join('')}</ul></section>` : ''}
       <section aria-labelledby="h-cols"><h2 id="h-cols">${mine ? 'Your collections' : 'Collections'}</h2><ul class="ctiles" id="ptiles"></ul></section>
+      <section aria-labelledby="h-contrib" id="pcontribs" hidden><h2 id="h-contrib">Contributions</h2><div id="pcontrib"></div></section>
       ${mine ? '<p><a class="btn quiet" href="#settings">Edit profile and settings</a> <a class="btn quiet" href="#library">Your library</a></p>' : ''}
       ${credits ? `<p class="credits"><small>${credits}</small></p>` : ''}`, true);
     const box = $('#app .acct');
@@ -482,6 +483,9 @@
     box.querySelector('h1').before(a); box.classList.add('has-avatar');
     const ul = $('#ptiles');
     if (window.RH_LIBRARY && window.RH_APP) await window.RH_LIBRARY.drawTiles(ul, sb, shown, mine ? 'No collections yet. Save things from any rabbit hole to start one.' : 'No public collections yet.');
+    // What this member shared that was published (Contribute, migration 0007).
+    const { data: contrib } = await sb.from('discoveries').select('*').eq('discovered_by', p.id).eq('origin', 'community').eq('status', 'published').order('created_at', { ascending: false }).limit(48);
+    if (contrib?.length && window.RH_LIBRARY && window.RH_APP) { $('#pcontribs').hidden = false; window.RH_APP.mountCards($('#pcontrib'), contrib.map(window.RH_LIBRARY.asCard)); }
   }
 
   // ---------- routing (called by app.js) ----------
@@ -499,7 +503,8 @@
   // For js/library.js.
   window.RH_ACCOUNT = {
     ready: config(), client, page, say, busy, field, needSignIn, needAccounts, refreshMe, nav,
-    get session() { return A.session; }, get me() { return A.me; }, get role() { return A.role; }
+    get session() { return A.session; }, get me() { return A.me; }, get role() { return A.role; },
+    get storageHost() { try { return A.cfg?.url ? new URL(A.cfg.url).hostname : ''; } catch { return ''; } }
   };
 
   // ---------- start ----------

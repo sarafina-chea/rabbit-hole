@@ -29,6 +29,7 @@ async function watch(page, label, bag) {
 }
 
 (async () => {
+  const deletionsBefore = Number(sql("select count(*) from public.audit_log where action='account.deleted'"));   // the log can't be cleared, so count only this run's
   fs.readdirSync(MAIL).forEach(f => fs.unlinkSync(MAIL + '/' + f));
   const browser = await chromium.launch(); const problems = [];
   const ctxA = await browser.newContext({ viewport: { width: 1366, height: 900 }, acceptDownloads: true });
@@ -211,7 +212,7 @@ async function watch(page, label, bag) {
   check('delete needs DELETE typed exactly', /capitals/.test(await B.locator('#fdel .say').textContent()));
   await B.fill('#fdel [name=confirm]', 'DELETE'); await B.click('#fdel button'); await B.waitForSelector('text=Account deleted', { timeout: 8000 });
   check('database: B fully removed (account, profile, role)', sql("select count(*) from auth.users where email='blue@example.test'") === '0' && sql("select count(*) from public.profiles where username='blue_moon'") === '0');
-  check('deletion logged without personal details', sql("select count(*) from public.audit_log where action='account.deleted' and details='{}'::jsonb") === '1');
+  check('deletion logged without personal details', Number(sql("select count(*) from public.audit_log where action='account.deleted' and details='{}'::jsonb")) === deletionsBefore + 1);
 
   // 12. accounts switched off (site without the publishable key)
   const ctxD = await browser.newContext(); const D = await ctxD.newPage(); await watch(D, 'D', problems);
