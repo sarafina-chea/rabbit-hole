@@ -89,9 +89,9 @@
       <p class="say ${msg ? 'ok' : ''}" role="status" aria-live="polite">${esc(msg)}</p>
       <section class="panel" aria-labelledby="h-tsaved"><h2 id="h-tsaved">Saved trails</h2>
         ${t.data.length ? `<ul class="tlist">${t.data.map(x => `<li data-id="${esc(x.id)}">
-          <h3><a href="#trail-${esc(x.id)}">${esc(x.title)}</a> ${x.is_public ? '<span class="pill ok">Shared</span>' : '<span class="pill info">Private</span>'}</h3>
+          <h3><a href="#trail-${esc(x.id)}">${esc(x.title)}</a> ${x.is_public ? '<span class="pill ok">Shared</span>' : x.taken_down_at ? '<span class="pill warn">Made private after a report</span>' : '<span class="pill info">Private</span>'}</h3>
           ${x.note ? `<p>${esc(x.note)}</p>` : ''}${chain(x.steps)}
-          <p class="acts"><button type="button" class="btn quiet" data-act="rename">Rename</button> <button type="button" class="btn quiet" data-act="share" aria-pressed="${x.is_public}">${x.is_public ? 'Stop sharing' : 'Share'}</button>
+          <p class="acts"><button type="button" class="btn quiet" data-act="rename">Rename</button> <button type="button" class="btn quiet" data-act="share" aria-pressed="${x.is_public}" ${x.taken_down_at ? 'disabled' : ''}>${x.is_public ? 'Stop sharing' : 'Share'}</button>
           ${x.is_public ? `<button type="button" class="btn quiet" data-act="copy">Copy link</button>` : ''} <button type="button" class="btn danger" data-act="delete">Delete</button></p></li>`).join('')}</ul>`
           : '<p class="muted">No saved trails yet. Follow links from one aesthetic to another, then press <b>Save trail</b> on the path bar at the top.</p>'}
       </section>
@@ -161,7 +161,7 @@
     acc.page(x.title, `<p class="muted">${x.steps.length} steps${x.username ? ` · a trail by <a href="#u-${esc(x.username)}">${esc(x.display_name || '@' + x.username)}</a>` : ''}${x.mine ? ' · yours' : ''}</p>
       ${x.note ? `<p class="lede">${esc(x.note)}</p>` : ''}
       ${chain(x.steps, true)}
-      <p><a class="btn" href="#t-${esc(x.steps[0].slug)}" data-walk="0" id="twalk">Start walking</a> ${x.mine ? '<a class="btn quiet" href="#trails">Your trails</a>' : ''}</p>`, true);
+      <p><a class="btn" href="#t-${esc(x.steps[0].slug)}" data-walk="0" id="twalk">Start walking</a> ${x.mine ? '<a class="btn quiet" href="#trails">Your trails</a>' : window.RH_REPORTS?.thingButton('trail', x.id, x.title) || ''}</p>`, true);
     $('#app .acct').classList.add('library');
     document.querySelectorAll('#app [data-walk]').forEach(a => a.onclick = e => { e.preventDefault(); walk(x.steps, +a.dataset.walk); });
   }

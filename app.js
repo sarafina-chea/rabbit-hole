@@ -166,8 +166,37 @@
     }
   }
 
+  // ---------- readable theme colours ----------
+  // Each world keeps its own colours. These only pick, from the theme itself, a text colour that
+  // reads on the accent (--on-accent) and a deeper or lighter shade of the accent for when it is
+  // used as text (--accent-ink), so every theme meets WCAG AA contrast.
+  const colourCtx = document.createElement('canvas').getContext('2d');
+  function rgbOf(c) {
+    colourCtx.fillStyle = '#000'; colourCtx.fillStyle = String(c || '#000');
+    const s = colourCtx.fillStyle;
+    if (s[0] === '#') return [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16));
+    return (s.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+  }
+  const lum = rgb => { const [r, g, b] = rgb.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
+  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  const toHex = rgb => '#' + rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join('');
+  function readableColours(t) {
+    const acc = rgbOf(t.accent), bg = rgbOf(t.background), fg = rgbOf(t.foreground), surf = rgbOf(t.surface || t.background);
+    const choices = [bg, fg, [255, 255, 255], [24, 20, 18]];
+    const on = choices.find(c => ratio(c, acc) >= 4.5) || choices.slice().sort((p, q) => ratio(q, acc) - ratio(p, acc))[0];
+    // A mid-tone accent that no text colour quite reads on: behind text, use a slightly deeper
+    // (or lighter) shade of the same accent.
+    let fill = acc;
+    const away = lum(on) > .5 ? [0, 0, 0] : [255, 255, 255];
+    for (let k = .04; k <= 1.0001 && ratio(on, fill) < 4.5; k += .04) fill = acc.map((v, i) => v + (away[i] - v) * k);
+    const toward = lum(bg) > .35 ? [0, 0, 0] : [255, 255, 255];
+    let ink = acc;
+    for (let k = 0; k <= 1.0001 && Math.min(ratio(ink, bg), ratio(ink, surf)) < 4.5; k += .05) ink = acc.map((v, i) => v + (toward[i] - v) * k);
+    return { "on-accent": toHex(on), "accent-fill": toHex(fill), "accent-ink": toHex(ink) };
+  }
+
   function applyTheme(el, t) {
-    const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.accentFont}", "${t.headingFont}", Georgia, serif`, radius: t.borderRadius + 'px', space: t.spacing };
+    const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.accentFont}", "${t.headingFont}", Georgia, serif`, radius: t.borderRadius + 'px', space: t.spacing, ...readableColours(t) };
     for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
     const [img, size] = textureCss(t);
     el.style.backgroundImage = img; el.style.backgroundSize = size;

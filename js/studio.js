@@ -618,7 +618,7 @@
   const REASON = { copyright: 'Copyright notice', hate: 'Hate or extremism', harassment: 'Harassment', sexual: 'Sexual content', violence: 'Violence or gore', self_harm: 'Self-harm', spam: 'Spam or scam', misinformation: 'Wrong information', wrong_aesthetic: 'Wrong aesthetic', other: 'Something else' };
   const REPSTATUS = { open: 'Waiting', disputed: 'Disputed by the contributor', removed: 'Taken down', kept: 'Kept', restored: 'Put back' };
   async function reports(only = 'waiting', msg = '') {
-    let q = sb.from('reports').select('*, discoveries(id, title, kind, media_url, source_url, status, origin, data)').order('created_at', { ascending: only === 'waiting' }).limit(100);
+    let q = sb.from('reports').select('*, discoveries(id, title, kind, media_url, source_url, status, origin, data), trails(id, title, is_public, taken_down_at), collections(id, title, is_public, taken_down_at)').order('created_at', { ascending: only === 'waiting' }).limit(100);
     q = only === 'waiting' ? q.in('status', ['open', 'disputed']) : only === 'all' ? q : q.eq('status', only);
     const res = await q;
     if (res.error) return show(`<h1>Reports</h1><p class="say error">Reports aren’t set up yet. Run <code>supabase/migrations/0009_reports.sql</code> (docs/SETUP-ACCOUNTS.md, step 15), then reload.</p><p class="muted">(${esc(res.error.message)})</p>`);
@@ -631,28 +631,39 @@
       const { data } = await sb.from('reports').select('target_user, discovery_id').eq('kind', 'copyright').eq('status', 'removed').in('target_user', targets);
       for (const x of data || []) (strikes[x.target_user] ||= new Set()).add(x.discovery_id);
     }
+    const keyOf = r => r.discovery_id || r.trail_id || r.collection_id || r.profile_id;
     const others = {};   // how many reports each item has in this list
-    for (const r of rows) others[r.discovery_id] = (others[r.discovery_id] || 0) + 1;
+    for (const r of rows) others[keyOf(r)] = (others[keyOf(r)] || 0) + 1;
+    // Members' own things (migration 0017): a shared trail, a public collection, a profile.
+    const uname = id => people.find(x => x.id === id)?.username;
+    const thing = r => {
+      const t = r.subject === 'trail' ? r.trails : r.subject === 'collection' ? r.collections : null;
+      const name = r.subject === 'profile' ? (uname(r.profile_id) ? '@' + uname(r.profile_id) : 'a profile') : t?.title || r.subject;
+      const href = r.subject === 'trail' ? '/#trail-' + r.trail_id : r.subject === 'collection' ? '/#c-' + r.collection_id : uname(r.profile_id) ? '/#u-' + uname(r.profile_id) : '';
+      const label = { trail: 'Shared trail', collection: 'Public collection', profile: 'Profile' }[r.subject];
+      return { name, href, label, gone: r.subject !== 'profile' && !t };
+    };
     const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u.length > 70 ? u.slice(0, 70) + '…' : u)}</a>` : '';
     const pic = d => { const u = d?.media_url || d?.data?.thumb || (d?.data?.kind === 'image' ? d.data.url : ''); return /^https:\/\//.test(u || '') ? `<img src="${esc(u)}" alt="">` : `<span class="muted">${esc(d?.kind?.replace(/_/g, ' ') || '')}</span>`; };
     show(`<h1>Reports</h1><p class="muted">What people reported, and copyright notices from owners. <b>Take down</b> hides it everywhere at once; a contributor’s post shows them as removed, with your message. Copyright takedowns of members’ posts count as strikes: at the limit (Switches → strike limit, normally 3) the member can no longer contribute. The contributor can dispute a copyright takedown once; then you can <b>Put it back</b>. If three different members report something, it’s hidden until you decide.</p>
       <p class="say ${msg ? 'ok' : ''}" id="rsay" role="status" aria-live="polite">${esc(msg)}</p>
       <form class="row" id="rf"><label>Show<select name="only">${[['waiting', 'Waiting for a decision'], ['removed', 'Taken down'], ['kept', 'Kept'], ['restored', 'Put back'], ['all', 'Everything']].map(([k, l]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button type="submit">Show</button></form>
-      <div class="queue">${rows.map(r => { const d = r.discoveries; return `<article class="sub rep" data-id="${esc(r.id)}">
-        <div class="subpic">${pic(d)}</div>
+      <div class="queue">${rows.map(r => { const d = r.discoveries, th = r.subject && r.subject !== 'discovery' ? thing(r) : null; return `<article class="sub rep" data-id="${esc(r.id)}">
+        <div class="subpic">${th ? `<span class="muted">${esc(th.label)}</span>` : pic(d)}</div>
         <div class="subbody">
-          <h2>${esc(REASON[r.reason] || r.reason)}: ${esc(d?.title || 'item')} <span class="pill">${esc(REPSTATUS[r.status] || r.status)}</span></h2>
-          <p class="muted">${r.kind === 'copyright' ? `From <b>${esc(r.claimant_name)}</b> &lt;${esc(r.claimant_email)}&gt;` : `Reported by ${who(r.reporter_id)}`} · ${when(r.created_at)}${others[r.discovery_id] > 1 ? ` · <b>${others[r.discovery_id]} reports</b> on this item` : ''}</p>
+          <h2>${esc(REASON[r.reason] || r.reason)}: ${esc(th ? th.name : d?.title || 'item')} <span class="pill">${esc(REPSTATUS[r.status] || r.status)}</span></h2>
+          <p class="muted">${r.kind === 'copyright' ? `From <b>${esc(r.claimant_name)}</b> &lt;${esc(r.claimant_email)}&gt;` : `Reported by ${who(r.reporter_id)}`} · ${when(r.created_at)}${others[keyOf(r)] > 1 ? ` · <b>${others[keyOf(r)]} reports</b> on this item` : ''}</p>
           ${r.details ? `<p class="subnote">${esc(r.details)}</p>` : ''}
           <dl>
-            <dt>The item</dt><dd>${d ? `<a href="/#d-${esc(d.id)}" target="_blank" rel="noopener">Open its page ↗</a> · ${esc(d.status === 'published' ? 'showing on the site' : d.status === 'quarantined' ? 'hidden while reports are looked at' : 'not showing')}${d.source_url ? ' · source: ' + link(d.source_url) : ''}` : 'Deleted'}</dd>
-            ${r.target_user ? `<dt>Shared by</dt><dd>${who(r.target_user)} · ${(strikes[r.target_user]?.size || 0)} copyright strike${strikes[r.target_user]?.size === 1 ? '' : 's'}</dd>` : `<dt>Shared by</dt><dd>Found by Rabbit Hole (not a member’s post)</dd>`}
+            ${th ? `<dt>${esc(th.label)}</dt><dd>${th.gone ? 'Deleted by its owner' : `${th.href ? `<a href="${esc(th.href)}" target="_blank" rel="noopener">Open it ↗</a> · ` : ''}${r.status === 'open' ? 'Taking it down makes it private and its owner can’t make it public again until you put it back. They’re told it was made private after a report, never by whom.' : ''}`}</dd>
+            <dt>Owner</dt><dd>${who(r.target_user)}</dd>` : `<dt>The item</dt><dd>${d ? `<a href="/#d-${esc(d.id)}" target="_blank" rel="noopener">Open its page ↗</a> · ${esc(d.status === 'published' ? 'showing on the site' : d.status === 'quarantined' ? 'hidden while reports are looked at' : 'not showing')}${d.source_url ? ' · source: ' + link(d.source_url) : ''}` : 'Deleted'}</dd>`}
+            ${th ? '' : r.target_user ? `<dt>Shared by</dt><dd>${who(r.target_user)} · ${(strikes[r.target_user]?.size || 0)} copyright strike${strikes[r.target_user]?.size === 1 ? '' : 's'}</dd>` : `<dt>Shared by</dt><dd>Found by Rabbit Hole (not a member’s post)</dd>`}
             ${r.kind === 'copyright' ? `${r.original_url ? `<dt>Their original</dt><dd>${link(r.original_url)}</dd>` : ''}<dt>Signed</dt><dd>${esc(r.signature)} (both statements ticked)</dd>` : ''}
             ${r.counter_at ? `<dt>Dispute</dt><dd><b>${esc(r.counter_name)}</b>, ${when(r.counter_at)}: ${esc(r.counter_statement)}</dd>` : ''}
             ${r.resolved_at ? `<dt>Decided</dt><dd>${when(r.resolved_at)}${r.decision_note ? ' · ' + esc(r.decision_note) : ''}</dd>` : ''}
           </dl>
           <form class="decide">
-            ${['open', 'disputed', 'removed'].includes(r.status) && r.target_user ? '<label>Message to the contributor (optional; a plain reason is sent if empty)<textarea name="message" rows="2" maxlength="1000"></textarea></label>' : ''}
+            ${['open', 'disputed', 'removed'].includes(r.status) && r.target_user && !th ? '<label>Message to the contributor (optional; a plain reason is sent if empty)<textarea name="message" rows="2" maxlength="1000"></textarea></label>' : ''}
             ${['open', 'disputed', 'removed'].includes(r.status) ? '<label>Internal note (admins only)<textarea name="note" rows="1" maxlength="1000"></textarea></label>' : ''}
             <p>${r.status === 'open' ? '<button type="button" data-d="remove">Take down</button> <button type="button" class="quiet" data-d="keep">Keep it</button>' : ''}${r.status === 'disputed' ? '<button type="button" data-d="restore">Put it back</button> <button type="button" class="quiet" data-d="remove">Leave it down</button>' : ''}${r.status === 'removed' ? '<button type="button" class="quiet" data-d="restore">Put it back</button>' : ''}${r.kind === 'copyright' ? ` <a href="mailto:${esc(r.claimant_email)}?subject=${encodeURIComponent('Your copyright notice to Rabbit Hole')}">Email them</a>` : ''}</p>
           </form>
