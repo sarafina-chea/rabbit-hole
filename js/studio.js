@@ -84,7 +84,7 @@
         ${stat(s.aesthetics_imported, 'wiki articles imported')}${stat(s.saved_themes, 'saved aesthetic themes')}
         ${s.discoveries != null ? stat(s.discoveries, 'discoveries stored') + stat(s.discoveries_hidden, 'discoveries taken down or held') : ''}
       </div>
-      ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}</div>` : ''}
+      ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
       <h2>Infrastructure</h2><div class="grid">
         ${stat(fmtBytes(s.database_bytes), 'database size')}${stat(fmtBytes(s.storage_bytes), 'file storage used')}
       </div>

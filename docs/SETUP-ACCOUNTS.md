@@ -112,6 +112,14 @@ Go to **Studio**, then **Invites**, then **Create invite**, and click **Copy lin
 
 **Undo:** run `supabase/rollback/0003_discoveries_and_library.sql` the same way. **Warning:** that deletes all saves and collections.
 
+## 10. Turn on Discover, Follow and interests (2 minutes)
+
+Same as step 9, with `supabase/migrations/0004_follows_and_interests.sql`: a **new, empty** SQL tab, paste, **Run**, and look for **Success. No rows returned.** Then reload the site: **Discover** is in the top bar, and every aesthetic page has a **Follow** button.
+
+You can change the Discover mix any time in **Studio → Switches → Discover feed balance**.
+
+**Undo:** `supabase/rollback/0004_follows_and_interests.sql`. **Warning:** that deletes all follows and chosen interests.
+
 ---
 
 ### Emergency switches (Studio, then Switches)

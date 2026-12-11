@@ -37,7 +37,7 @@
       A.session = session;
       if (event === 'SIGNED_OUT') { A.me = null; A.role = null; }
       // Supabase asks that no other Supabase call runs inside this callback.
-      setTimeout(() => refreshMe().then(() => { nav(); window.RH_LIBRARY?.loadSaved(); }), 0);
+      setTimeout(() => refreshMe().then(() => { nav(); window.RH_LIBRARY?.loadSaved(); window.RH_DISCOVER?.reset(); }), 0);
     });
     const { data } = await A.sb.auth.getSession();
     A.session = data.session;
@@ -258,6 +258,8 @@
         <button class="btn" type="submit">Save profile</button>${status}
       </form></section>
 
+      <section class="panel" id="feedprefs" aria-labelledby="h-feed"></section>
+
       <section class="panel" aria-labelledby="h-sec"><h2 id="h-sec">Sign-in and security</h2>
         <p>Signed in as <b>${esc(user.email)}</b>.</p>
         <form class="aform" id="fpw" novalidate>
@@ -329,7 +331,10 @@
       const { error } = await sb.from('profiles').update(v).eq('id', user.id);
       busy(fp, false);
       if (error) return say(fp, explain(error));
+      const first = !A.me?.username;
       await refreshMe(); nav(); say(fp, 'Saved.', 'ok');
+      // First time a username is chosen: offer the optional welcome step.
+      if (first && !A.me?.onboarded_at) { const o = fp.querySelector('.say'); o.innerHTML = 'Saved. Next, if you like: <a href="#welcome">pick your interests</a> so Discover fits you.'; }
     };
 
     const fpw = $('#fpw');
@@ -362,6 +367,7 @@
       page('Account deleted', '<p class="lede">Your account and personal data have been removed. Thank you for exploring with us.</p><p><a class="btn" href="#">Back to Rabbit Hole</a></p>');
     };
     mfaPanel(sb);
+    window.RH_DISCOVER?.settingsPanel($('#feedprefs'), sb);
   }
 
   // Two-step sign-in with an authenticator app (free in Supabase).
@@ -417,18 +423,20 @@
 
   async function exportData(sb) {
     const user = A.session.user;
-    const [p, r, f, sv, cs] = await Promise.all([
+    const [p, r, f, sv, cs, mk] = await Promise.all([
       sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
       sb.from('user_roles').select('role, restricted, suspended, updated_at').eq('user_id', user.id).maybeSingle(),
       sb.auth.mfa.listFactors(),
       sb.from('saves').select('created_at, discoveries(id, title, kind, creator, source_url, license, rights_status)').eq('user_id', user.id).limit(5000),
-      sb.from('collections').select('id, title, description, is_public, created_at, updated_at, collection_items(discovery_id, position, note, added_at)').eq('owner', user.id)
+      sb.from('collections').select('id, title, description, is_public, created_at, updated_at, collection_items(discovery_id, position, note, added_at)').eq('owner', user.id),
+      sb.from('aesthetic_marks').select('aesthetic, title, kind, created_at').eq('user_id', user.id)
     ]);
     const out = {
       exported_at: new Date().toISOString(),
       note: 'Everything Rabbit Hole stores about your account. Contributions will be added here when that feature arrives.',
       account: { id: user.id, email: user.email, created_at: user.created_at, email_confirmed_at: user.email_confirmed_at, last_sign_in_at: user.last_sign_in_at },
       profile: p.data, role: r.data, saves: sv.data || [], collections: cs.data || [],
+      followed_and_hidden_aesthetics: mk.data || [],
       two_step_sign_in: (f.data?.all || []).map(x => ({ type: x.factor_type, status: x.status, created_at: x.created_at }))
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
