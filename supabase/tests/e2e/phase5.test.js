@@ -14,7 +14,7 @@ const go = async (pg, p) => { await pg.goto('about:blank'); await pg.goto(BASE +
 fs.mkdirSync(SHOTS, { recursive: true });
 
 async function makeUser(email, username) {
-  sql(`delete from auth.users where email='${email}'`);
+  sql(`delete from auth.users where email='${email}' or id in (select id from public.profiles where username='${username}')`);
   const r = await fetch('http://localhost:9999/admin/users', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + keys.service, apikey: keys.service },
     body: JSON.stringify({ email, password: 'p5-test-77', email_confirm: true, user_metadata: { adult: 'true' } }) });
   const j = await r.json(); if (!j.id) throw new Error('user: ' + JSON.stringify(j));

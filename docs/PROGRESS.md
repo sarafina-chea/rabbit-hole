@@ -159,6 +159,16 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0012 (follow people, recognition, notifications):** applied, undone and reapplied locally. New `phase6.test.js`: 40/40 pass. It covers:
+  - **Notifications:** going live, change requests and not publishing (with the founder's message); accepted edits; recognition; daily impact notes that count different people, name nobody and don't inflate; the bell's count and clearing it; turning a kind off; privacy (others can't read them, nobody can write or rewrite them).
+  - **Following people:** Follow and unfollow from a profile and Settings; no following yourself or private profiles; nobody can see who follows them; Discover → Following shows their posts.
+  - **Recognition:** given and removed in Studio; founding only once; members can't give it; shown on profiles and aesthetic pages; hidden when a profile is private.
+  - **Other:** the data export includes the new data; a visitor's Save and reaction buttons start switched off (bug fix).
+  - **Other suites still pass:** phase5 43/43, reactions 22/22, reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, safety 31/31, Library 59/59, accounts 69/69.
+  - **Accessibility:** axe finds no problems on Notifications, Settings, profiles, Discover → Following or Studio → Recognition.
+  - **Known issue (not from this change):** some aesthetic themes have low-contrast buttons, for example Cottagecore's white text on teal. The brand guide asks for a safe fallback when a theme fails contrast, which is still to do.
+  - **Not tested:** the live site.
+
 - **2026-12-11, brand refresh:** checked on a local copy.
   - **Tests:** all suites still pass (phase5 43/43, reactions 22/22, reports 41/41, contribute 59/59, pages 32/32, Discover 39/39, safety 31/31, Library 59/59, accounts 69/69).
   - **Automated accessibility (axe-core):** no violations on the home page, All rabbit holes, Sign in, Join, Discover, Library, Contribute, Settings, Suggest an edit, and Studio's Overview, Members and Switches.

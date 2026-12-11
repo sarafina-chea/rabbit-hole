@@ -172,6 +172,10 @@ const notes = (id, kind) => Number(sql(`select count(*) from public.notification
 
   check('no page errors', problems.length === 0, problems.join(' | '));
   await browser.close();
+  // Leave the stack as other tests expect it.
+  sql("update public.site_settings set value='3' where key='daily_submissions_new'");
+  sql(`delete from public.submissions where user_id in ('${adminId}','${memberId}','${otherId}')`);
+  sql(`delete from public.discoveries where origin='community' and discovered_by in ('${adminId}','${memberId}','${otherId}')`);
   const failed = results.filter(r => r[0] === 'FAIL').length;
   console.log(`\n${results.length - failed}/${results.length} passed`);
   process.exit(failed ? 1 : 0);
