@@ -173,6 +173,8 @@ pull request as the work it describes.
   - **Showing requests:** visitors see the requests. Members see their matches first, with the reason. Discover shows matches, but not when personalising is off. The aesthetic page shows its open requests.
   - **Answering:** the form is pre-filled. The server checks the request and its aesthetic, and a filled request takes no more answers. Review shows the link.
   - **Filling:** recognition, a notification, the profile badge and the public "Filled by". A private profile isn't named.
+  - **Other suites still pass:** phase6 40/40, phase5 43/43, contribute 59/59, pages 32/32, Discover 39/39, reactions 22/22, reports 41/41, safety 31/31, Library 59/59, accounts 69/69.
+  - **Accessibility:** axe finds no problems on the Open Archives page (visitor and member), the answer form, Discover and Studio → Open Archives.
   - **Not tested:** the live site.
 
 - **2026-12-11, migration 0012 (follow people, recognition, notifications):** applied, undone and reapplied locally. New `phase6.test.js`: 40/40 pass. It covers:
