@@ -82,3 +82,4 @@ article.sub textarea { width: 100%; font: inherit; }
 .clist-admin { padding-left: 1.2em; } .clist-admin li { margin: 0 0 10px; }
 .facts-edit li.dna { display: grid; grid-template-columns: 11rem 1fr 11rem 1fr auto; gap: 6px; align-items: center; }
 @media (max-width: 800px) { .facts-edit li.dna { grid-template-columns: 1fr; } }
+article.sub.fbitem { grid-template-columns: 1fr; }

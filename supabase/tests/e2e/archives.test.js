@@ -58,7 +58,8 @@ const notes = (id, kind) => Number(sql(`select count(*) from public.notification
   await go(A, '/studio.html#archives', 3000);
   await A.waitForSelector('#oaform');
   const gaps = await A.locator('main table').first().textContent().catch(() => '');
-  check('Studio suggests real gaps: aesthetics people follow, with their counts', /Cottagecore\s*1\s*\d+\s*0/.test(gaps), gaps);
+  const ccFollow = sql("select count(*) from public.aesthetic_marks where aesthetic='cottagecore' and kind='follow'");
+  check('Studio suggests real gaps: aesthetics people follow, with their counts', new RegExp('Cottagecore\\s*' + ccFollow + '\\s*\\d+\\s*0').test(gaps), ccFollow + ' followers · ' + gaps.slice(0, 160));
   await A.click('[data-gap="Cottagecore"]');
   check('“Write a request” fills in the aesthetic', (await A.inputValue('#oaform [name=aesthetic]')) === 'Cottagecore');
   await A.fill('#oaform [name=title]', 'Historical photos of English cottage gardens');

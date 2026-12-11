@@ -50,7 +50,7 @@
     if (!A.sb || !A.session) { A.me = null; A.role = null; return; }
     const id = A.session.user.id;
     const [p, r] = await Promise.all([
-      A.sb.from('profiles').select('*').eq('id', id).maybeSingle(),
+      A.sb.rpc('my_profile').maybeSingle(),            // your own settings stay private (migration 0019)
       A.sb.from('user_roles').select('role, restricted, suspended').eq('user_id', id).maybeSingle()
     ]);
     A.me = p.data || null; A.role = r.data || null;
@@ -69,6 +69,7 @@
       a.href = name ? '#u-' + name : '#settings';
     } else { a.textContent = 'Sign in'; a.href = '#signin'; }
     window.RH_PEOPLE?.nav();
+    window.RH_BETA?.tab();
     // After signing in, come back to the page you were on.
     a.onclick = () => { if (!A.session && location.hash !== '#signin') sessionStorage.setItem('rh-back', location.hash || '#'); };
   }
@@ -428,7 +429,7 @@
   async function exportData(sb) {
     const user = A.session.user;
     const [p, r, f, sv, cs, mk, rx, sub, sg, mf, nt, rc, tr, th] = await Promise.all([
-      sb.from('profiles').select('*').eq('id', user.id).maybeSingle(),
+      sb.rpc('my_profile').maybeSingle(),
       sb.from('user_roles').select('role, restricted, suspended, updated_at').eq('user_id', user.id).maybeSingle(),
       sb.auth.mfa.listFactors(),
       sb.from('saves').select('*, discoveries(id, title, kind, creator, source_url, license, rights_status)').eq('user_id', user.id).limit(5000),
@@ -462,7 +463,7 @@
   // ---------- #u-<username> ----------
   async function profilePage(name) {
     const sb = await needAccounts(); if (!sb) return;
-    const { data: p } = await sb.from('profiles').select('id, username, display_name, bio, website, is_public, created_at, favorite_aesthetics, avatar_discovery, cover_discovery, taken_down_at').eq('username', name.toLowerCase()).maybeSingle();
+    const { data: p } = await sb.from('profiles').select('id, username, display_name, bio, website, is_public, created_at, favorite_aesthetics, avatar_discovery, cover_discovery').eq('username', name.toLowerCase()).maybeSingle();
     if (!p) return page('Not found', '<p class="lede">There’s no public profile at this address.</p><p><a class="btn" href="#">Back to Rabbit Hole</a></p>');
     const mine = A.session?.user.id === p.id;
     const picIds = [p.avatar_discovery, p.cover_discovery].filter(Boolean);
@@ -485,7 +486,7 @@
       ${(p.favorite_aesthetics || []).length ? `<section aria-labelledby="h-fav"><h2 id="h-fav">Favorite aesthetics</h2><ul class="chips plain">${p.favorite_aesthetics.map(f => { const t = f.replace(/-/g, ' '); return `<li><a href="#t-${esc(f)}" data-title="${esc(t)}">${esc(t)}</a></li>`; }).join('')}</ul></section>` : ''}
       <section aria-labelledby="h-cols"><h2 id="h-cols">${mine ? 'Your collections' : 'Collections'}</h2><ul class="ctiles" id="ptiles"></ul></section>
       <section aria-labelledby="h-contrib" id="pcontribs" hidden><h2 id="h-contrib">Contributions</h2><div id="pcontrib"></div></section>
-      ${mine && p.taken_down_at ? '<p class="say error">Your profile was made private after a report, so it can’t be made public again for now. Write to us if you think that’s a mistake.</p>' : ''}
+      ${mine && A.me?.taken_down_at ? '<p class="say error">Your profile was made private after a report, so it can’t be made public again for now. Write to us if you think that’s a mistake.</p>' : ''}
       ${mine ? '<p><a class="btn quiet" href="#settings">Edit profile and settings</a> <a class="btn quiet" href="#library">Your library</a></p>' : p.is_public ? `<p>${window.RH_REPORTS?.thingButton('profile', p.id, title) || ''}</p>` : ''}
       ${credits ? `<p class="credits"><small>${credits}</small></p>` : ''}`, true);
     const box = $('#app .acct');

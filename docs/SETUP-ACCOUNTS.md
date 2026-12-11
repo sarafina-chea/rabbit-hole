@@ -296,3 +296,37 @@ What it adds:
 - **The owner is told** when it's made private and when it can be public again. They're never told who reported it.
 
 **Undo:** `supabase/rollback/0017_member_reports.sql`. It deletes reports about trails, collections and profiles (reports about finds are kept). Anything taken down stays private; its owner can make it public again.
+
+## 24. Turn on feedback and Studio → Beta (1 minute)
+
+Run `supabase/migrations/0018_beta.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds:
+- **A Feedback button** in the corner for signed-in members. They choose "An idea", "Something's wrong", "Something you love" or "Something else" and write a message. They can also include the page they were on (its address only). They see their earlier feedback and your replies.
+- **Studio → Beta** shows real numbers from the database:
+  - **People:** members, who joined, who came back, and invites used.
+  - **Activity:** in the last 7 days.
+  - **Moderation:** what's waiting and how old it is, and how long decisions took over the last 30 days.
+  - **Space:** the database and files against the free plan's limits.
+  - **Feedback:** reply (the member is notified), mark as read or done, or delete.
+- **Limits:** at most 10 pieces of feedback a day per member; suspended members can't send any.
+
+`docs/BETA.md` is the checklist for starting the beta.
+
+**Undo:** `supabase/rollback/0018_beta.sql`. It deletes all feedback.
+
+## 25. Keep members' private settings private (1 minute)
+
+Run `supabase/migrations/0019_profile_privacy.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+**Why:** until now, anyone could read every public member's private settings through the database's web address, even without signing in. That included their chosen interests, notification choices, whether trail history was on, and when they confirmed they're 18 or over. Nothing on the website showed these, but they could be fetched.
+
+**After this step:**
+- Visitors and other members can read only the public parts of a profile: username, name, bio, website, pictures, favourite aesthetics, and when they joined.
+- Each member still sees all of their own settings.
+
+**Check it worked:** open the site, sign in, and visit **Settings**. Your interests and notification choices should still be there.
+
+**Undo:** `supabase/rollback/0019_profile_privacy.sql`. Only use it if the site breaks after this step: it makes the private settings readable again.
+
+**Security check:** `supabase/tests/security-audit.sql` is a read-only check you can run in the SQL editor at any time. It lists anything risky: tables without row rules, tables visitors can write to, profile columns visitors can read, and who can change roles. The comments say what each part should show.

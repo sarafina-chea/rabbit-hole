@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, beta, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -87,7 +87,7 @@
         <p class="say" role="status" aria-live="polite">${esc(msg)}</p>
       </form>
       <h2>Given so far</h2>
-      ${rows.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Recognition</th><th>Reason</th><th>Given</th><th></th></tr></thead><tbody>${rows.map(r => { const p = who(r.user_id); return `<tr>
+      ${rows.length ? `<div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Person</th><th>Recognition</th><th>Reason</th><th>Given</th><th></th></tr></thead><tbody>${rows.map(r => { const p = who(r.user_id); return `<tr>
         <td>${p ? `<a href="/#u-${esc(p.username)}">@${esc(p.username)}</a>` : '<span class="muted">(no username)</span>'}</td>
         <td>${r.kind === 'founding' ? 'Founding contributor' : (r.kind === 'archive' ? 'Open Archives · ' : 'Featured · ') + esc(r.aesthetic_title)}</td><td>${esc(r.reason)}</td>
         <td>${esc(new Date(r.created_at).toLocaleDateString())}</td><td><button type="button" class="quiet" data-del="${esc(r.id)}">Remove</button></td></tr>`; }).join('')}</tbody></table></div>`
@@ -141,7 +141,7 @@
     show(`<h1>Open Archives</h1>
       <p class="muted">Ask members for something an aesthetic is missing. Requests are public (on the Open Archives page and the aesthetic’s page) and shown first to members whose interests or followed aesthetics match. Only post real gaps: no made-up urgency. When a published contribution answers a request well, press <b>Mark as filled</b>: its contributor is recognised on their profile and gets a notification.</p>
       <h2>Gaps</h2>
-      ${gaps.length ? `<p class="muted">Aesthetics members follow, with the fewest published discoveries first.</p><div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Followers</th><th>Discoveries</th><th>Open requests</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr>
+      ${gaps.length ? `<p class="muted">Aesthetics members follow, with the fewest published discoveries first.</p><div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Followers</th><th>Discoveries</th><th>Open requests</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr>
         <td><a href="/#t-${esc(g.aesthetic)}" target="_blank" rel="noopener">${esc(g.title)}</a></td><td>${g.followers}</td><td>${g.discoveries}</td><td>${g.open_requests}</td>
         <td><button type="button" class="quiet" data-gap="${esc(g.title)}">Write a request</button></td></tr>`).join('')}</tbody></table></div>`
         : '<p class="muted">No gaps to suggest yet: nobody follows an aesthetic so far. You can still write a request.</p>'}
@@ -455,7 +455,7 @@
         <label>Uses<input type="number" name="uses" value="1" min="1" max="100" class="w6"></label>
         <label>Expires after (days, blank = never)<input type="number" name="days" min="1" max="365" class="w8"></label>
         <button type="submit">Create invite</button></form><p class="say" id="isay" role="status" aria-live="polite"></p>
-      <div class="scroll"><table><thead><tr><th>Code and link</th><th>Note</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Code and link</th><th>Note</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><code>${esc(r.code)}</code><br><button class="quiet copy" type="button" data-link="${esc(link(r.code))}">Copy link</button></td>
         <td>${esc(r.note || '')}</td><td>${r.uses} of ${r.max_uses}</td><td>${r.expires_at ? when(r.expires_at) : 'Never'}</td>
         <td>${usable(r) ? '<span class="pill">Usable</span>' : '<span class="pill bad">Used up or closed</span>'}</td>
@@ -490,7 +490,7 @@
       <form class="row" id="fs" role="search"><label>Search email, username or name<input type="search" name="q" value="${esc(search)}"></label><button type="submit">Search</button></form>
       <p class="say" id="msay" role="status" aria-live="polite"></p>
       ${tr0.error ? '' : `<p class="muted">Levels change automatically as members’ posts are published (Switches → trust settings): <b>member</b> → <b>established</b> → <b>trusted</b>. A takedown puts someone back to member. If you set a level by hand, it stays until you press “Back to automatic”. <b>Can’t contribute</b> stops posts and suggested edits; <b>suspended</b> also stops saving and reporting.</p>`}
-      <div class="scroll"><table><thead><tr><th>Person</th><th>Joined / last seen</th><th>Role</th><th>Record</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Person</th><th>Joined / last seen</th><th>Role</th><th>Record</th><th></th></tr></thead><tbody>
       ${rows.map(r => {
         const self = r.id === me.id;
         return `<tr data-id="${esc(r.id)}"><td>${r.username ? '<a href="/#u-' + esc(r.username) + '" target="_blank" rel="noopener">@' + esc(r.username) + '</a>' : '<span class="muted">no username yet</span>'}
@@ -530,7 +530,7 @@
         <label>Show<select name="only"><option value="">All</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <button type="submit">Search</button></form>
       <p class="say" id="dsay" role="status" aria-live="polite"></p>
-      <div class="scroll"><table><thead><tr><th>Discovery</th><th>Rights</th><th>Status</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Discovery</th><th>Rights</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr data-id="${esc(r.id)}"><td><a href="/#d-${esc(r.id)}" target="_blank" rel="noopener">${esc(r.title)}</a><br><span class="muted">${esc(r.kind.replace(/_/g, ' '))}${r.creator ? ' · ' + esc(r.creator) : ''} · ${esc(r.source_name || '')} · ${when(r.created_at)}</span></td>
         <td>${esc(r.license || '')}<br><span class="muted">${esc(r.rights_status.replace(/_/g, ' '))}</span></td>
         <td><select name="status" aria-label="Status of ${esc(r.title)}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -683,6 +683,75 @@
     });
   }
 
+  // ---------- Beta: real numbers, and members' feedback (migration 0018) ----------
+  const FBKIND = { idea: 'Idea', problem: 'Something’s wrong', praise: 'Something they love', other: 'Something else' };
+  const FBSTATUS = { new: 'New', read: 'Read', done: 'Done' };
+  async function beta(only = 'new', msg = '') {
+    let q = sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(200);
+    if (only !== 'all') q = q.eq('status', only);
+    const [n, fb] = await Promise.all([sb.rpc('beta_numbers'), q]);
+    if (n.error || fb.error) return show(`<h1>Beta</h1><p class="say error">The beta tools aren’t set up yet. Run <code>supabase/migrations/0018_beta.sql</code> (docs/SETUP-ACCOUNTS.md, step 24), then reload.</p><p class="muted">(${esc((n.error || fb.error).message)})</p>`);
+    const N = n.data, rows = fb.data || [];
+    const people = rows.length ? (await sb.rpc('admin_users', { search: '', max_rows: 500 })).data || [] : [];
+    const who = id => { const p = people.find(x => x.id === id); return p?.username ? '@' + esc(p.username) : 'a member'; };
+    const stat = (v, label) => `<div class="stat"><b>${esc(v ?? '—')}</b><span>${esc(label)}</span></div>`;
+    const mb = b => b == null ? 'not available here' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+    const share = (b, limit) => b == null ? '' : ` (${Math.max(b / limit * 100, 0).toFixed(b / limit < .01 ? 2 : 0)}%)`;
+    const hours = h => h == null ? '—' : h < 1 ? 'under an hour' : h < 48 ? `${h} hours` : `${(h / 24).toFixed(1)} days`;
+    const speed = (d, what) => !d || !d.decided ? `<p>No ${what} decided in the last 30 days.</p>` : `<p><b>${esc(d.decided)}</b> ${what} decided in the last 30 days. Half were decided within <b>${esc(hours(d.median_hours))}</b>; 9 in 10 within <b>${esc(hours(d.p90_hours))}</b>.</p>`;
+    const W = N.waiting, P = N.people, A = N.activity_7d, Z = N.size;
+    show(`<h1>Beta</h1>
+      <p class="muted">Real numbers from the database, for running the invite-only beta: who joined and came back, how much moderation there is, and how close you are to the free plan’s limits. Nothing here is estimated.</p>
+      <h2>People</h2><div class="grid">
+        ${stat(P.members, 'members')}${stat(P.joined_7d, 'joined in the last 7 days')}${stat(P.active_7d, 'signed in during the last 7 days')}${stat(P.active_30d, 'signed in during the last 30 days')}${stat(P.onboarded, 'finished the welcome steps')}${stat(P.invite_uses + ' of ' + P.invites, 'invites used (of invites made)')}
+      </div>
+      <h3>In the last 7 days</h3><div class="grid">
+        ${stat(A.saves, 'saves')}${stat(A.submissions, 'contributions sent')}${stat(A.trails, 'trails saved')}${stat(A.reports, 'reports sent')}${stat(A.feedback, 'feedback sent')}
+      </div>
+      <h2>Moderation</h2>
+      <div class="grid">
+        ${stat(W.submissions, 'contributions waiting' + (W.oldest_submission_hours != null ? ` (oldest: ${hours(W.oldest_submission_hours)})` : ''))}
+        ${stat(W.reports, 'reports waiting' + (W.oldest_report_hours != null ? ` (oldest: ${hours(W.oldest_report_hours)})` : ''))}
+        ${stat(W.edits, 'suggested edits waiting')}${stat(W.connections, 'suggested connections waiting')}${stat(W.feedback, 'new feedback')}
+      </div>
+      <h3>How long decisions take</h3>
+      ${speed(N.decisions_30d.submissions, 'contributions')}${speed(N.decisions_30d.reports, 'reports')}
+      <p class="muted">Time is counted from when something was sent until you decided it. It isn’t your working time, but it shows whether the queue is keeping up.</p>
+      <h2>Space on the free plan</h2>
+      <ul class="plain">
+        <li><b>Database:</b> ${mb(Z.database_bytes)} of 500 MB${share(Z.database_bytes, 500 * 1048576)}.</li>
+        <li><b>Files</b> (contributed pictures): ${mb(Z.storage_bytes)}${Z.storage_bytes != null ? ' of 1 GB' + share(Z.storage_bytes, 1024 * 1048576) : ''}.${(Z.storage_buckets || []).length ? ' ' + Z.storage_buckets.map(b => `${esc(b.bucket)}: ${esc(b.files)} files, ${mb(b.bytes)}`).join('; ') + '.' : ''}</li>
+        <li><b>Members signing in each month:</b> ${esc(P.active_30d)} of 50,000.</li>
+        <li><b>Biggest tables:</b> ${(Z.biggest_tables || []).map(t => `${esc(t.table)} ${mb(t.bytes)}`).join(', ')}.</li>
+      </ul>
+      <p class="muted">These are the Supabase Free plan’s limits as of the Phase 0 audit. Website traffic and server time are counted by Vercel, which Studio can’t read: see your Vercel dashboard → Usage.</p>
+      <h2 id="fb">Feedback</h2>
+      <p class="say ${msg ? 'ok' : ''}" id="fsay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="ff"><label>Show<select name="only">${[['new', 'New'], ['read', 'Read'], ['done', 'Done'], ['all', 'Everything']].map(([k, l]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${l}</option>`).join('')}</select></label><button type="submit">Show</button></form>
+      <div class="queue">${rows.map(f => `<article class="sub fbitem" data-id="${esc(f.id)}">
+        <div class="subbody">
+          <h3>${esc(FBKIND[f.kind] || f.kind)} <span class="pill">${esc(FBSTATUS[f.status] || f.status)}</span></h3>
+          <p class="muted">From ${who(f.user_id)} · ${when(f.created_at)}${f.page ? ` · on <a href="/${esc(f.page)}" target="_blank" rel="noopener">${esc(f.page)}</a>` : ''}</p>
+          <p class="subnote">${esc(f.message)}</p>
+          <form class="decide">
+            <label>Your reply (they see it, and get a notification)<textarea name="reply" rows="2" maxlength="1000">${esc(f.reply || '')}</textarea></label>
+            <p><button type="button" data-f="reply">Save reply</button>
+            ${f.status !== 'read' ? '<button type="button" class="quiet" data-f="read">Mark as read</button>' : ''}
+            ${f.status !== 'done' ? '<button type="button" class="quiet" data-f="done">Mark as done</button>' : ''}
+            <button type="button" class="danger" data-f="delete">Delete</button></p>
+          </form>
+        </div></article>`).join('') || '<p class="muted">Nothing here.</p>'}</div>`);
+    $('#ff').onsubmit = e => { e.preventDefault(); beta(e.target.only.value); };
+    main.querySelectorAll('article.fbitem').forEach(a => a.querySelectorAll('[data-f]').forEach(b => b.onclick = async () => {
+      const id = a.dataset.id, d = b.dataset.f, reply = a.querySelector('[name=reply]').value.trim();
+      if (d === 'delete' && !confirm('Delete this feedback for good?')) return;
+      const r = d === 'delete' ? await sb.from('feedback').delete().eq('id', id)
+        : await sb.from('feedback').update(d === 'reply' ? { reply: reply || null, status: 'read' } : { status: d }).eq('id', id);
+      if (r.error) return say($('#fsay'), r.error.message, false);
+      beta(only, { reply: reply ? 'Reply saved. They’ll get a notification.' : 'Reply removed.', read: 'Marked as read.', done: 'Marked as done.', delete: 'Deleted.' }[d]);
+    }));
+  }
+
   // ---------- Edits: members' suggested changes to aesthetic pages (migration 0011) ----------
   const SKIND = { add_fact: 'Add a fact', correct_fact: 'Correct a fact', related: 'Related aesthetic', decade: 'Decade or period', intro: 'Introduction' };
   const SSTATUS = { pending: 'Waiting', accepted: 'Accepted', declined: 'Not accepted', withdrawn: 'Withdrawn' };
@@ -746,7 +815,7 @@
     show(`<h1>Pages</h1><p class="muted">Correct and enrich any aesthetic page: its introduction and decade, facts marked <b>documented</b> (with a source) or <b>interpretation</b>, related aesthetics, hidden pictures and featured finds. Changes show on the site within about 2 minutes. You can also press <b>★ Feature</b> or <b>Hide here</b> on any card while browsing a page.</p>
       <form class="row" id="fp" role="search"><label>Aesthetic<input name="t" list="plist" required autocomplete="off" placeholder="e.g. Cottagecore"></label><datalist id="plist"></datalist><button type="submit">Open</button></form>
       <h2>Edited pages (${rows.data.length})</h2>
-      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Facts</th><th>Related</th><th>Hidden pictures</th><th>Featured</th><th>Last change</th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Facts</th><th>Related</th><th>Hidden pictures</th><th>Featured</th><th>Last change</th></tr></thead><tbody>
       ${rows.data.map(r => `<tr><td><a href="#pages/${esc(r.aesthetic)}">${esc(r.title)}</a></td><td>${r.facts.length}${r.intro ? ' + intro' : ''}</td><td>${r.related.length}</td><td>${r.hidden_media.length}</td><td>${counts[r.aesthetic] || 0}</td><td>${when(r.updated_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">None yet.</td></tr>'}
       </tbody></table></div>`);
     directoryNames().then(n => { if ($('#plist')) $('#plist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
@@ -796,7 +865,7 @@
       </form>
       <h2>Saved finds on this page (${finds.length})</h2>
       <p class="muted">Featured finds open the page and appear in Discover. Hidden ones disappear from this page only.</p>
-      <div class="scroll"><table><thead><tr><th>Find</th><th>How it relates</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Find</th><th>How it relates</th><th></th></tr></thead><tbody>
       ${finds.map(l => `<tr data-id="${esc(l.discovery_id)}"><td>${l.discoveries.media_url ? `<img class="thumb" src="${esc(l.discoveries.media_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"> ` : ''}<a href="/#d-${esc(l.discovery_id)}" target="_blank" rel="noopener">${esc(l.discoveries.title)}</a><br><span class="muted">${esc(l.discoveries.kind.replace(/_/g, ' '))} · ${esc(l.discoveries.source_name || '')}${l.discoveries.status !== 'published' ? ' · <b>taken down</b>' : ''}</span></td>
         <td>${esc(REL[l.relationship] || l.relationship)}</td>
         <td><button type="button" class="quiet tog" data-f="featured" data-v="${!l.featured}">${l.featured ? 'Unfeature' : '★ Feature'}</button> <button type="button" class="quiet tog" data-f="hidden" data-v="${!l.hidden}">${l.hidden ? 'Show again' : 'Hide here'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing saved from this aesthetic yet.</td></tr>'}
@@ -888,13 +957,13 @@
       <form class="row" id="fa"><label>Aesthetic (exact name, as on the site)<input name="title" required maxlength="200" list="alist" autocomplete="off"></label><datalist id="alist"></datalist>
         <label>Decision${pick('blocked', 'Decision')}</label><label>Reason (optional, shown on the content note)<input name="note" maxlength="200"></label><button type="submit">Save</button></form>
       <h2>Your decisions (${rules.data.length})</h2>
-      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Reason</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Reason</th><th></th></tr></thead><tbody>
       ${rules.data.map(r => `<tr data-title="${esc(r.title)}"><td>${esc(r.title)}<br><span class="muted">${when(r.updated_at)}</span></td><td>${pick(r.level, 'Decision for ' + r.title)}</td><td><input name="note" maxlength="200" value="${esc(r.note || '')}" aria-label="Reason for ${esc(r.title)}"></td>
         <td><button class="quiet save" type="button">Save</button> <button class="quiet undo" type="button">Back to automatic</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">None yet.</td></tr>'}
       </tbody></table></div>
       <h2>Flagged automatically (${autoRows.length})</h2>
       <p class="muted">Found by reading each aesthetic’s name and opening paragraph${auto.generated ? ` (checked ${when(auto.generated)})` : ''}. The program can be wrong both ways: change any of these, or add one it missed above.</p>
-      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Why</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Why</th><th></th></tr></thead><tbody>
       ${autoRows.map(f => `<tr data-title="${esc(f.title)}"><td><a href="/#t-${esc(f.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" target="_blank" rel="noopener">${esc(f.title)}</a></td><td>${pick(f.level, 'Decision for ' + f.title)}</td>
         <td>${esc(f.reason)}${f.because && f.because !== 'title' ? `<br><span class="muted">“${esc(f.because)}”</span>` : '<br><span class="muted">from its name</span>'}<input type="hidden" name="note" value="${esc(f.reason)}"></td>
         <td><button class="quiet save" type="button">Save</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing flagged.</td></tr>'}
@@ -921,7 +990,7 @@
   async function log() {
     const rows = must(await sb.from('audit_log').select('*').order('id', { ascending: false }).limit(200));
     show(`<h1>Activity log</h1><p class="muted">The latest 200 recorded actions. Entries can’t be edited or deleted.</p>
-      <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Target</th><th>Details</th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>When</th><th>What</th><th>Target</th><th>Details</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${when(r.created_at)}</td><td><code>${esc(r.action)}</code></td><td>${esc(r.target_type || '')} <code>${esc(String(r.target_id || '').slice(0, 12))}</code></td>
         <td><code>${esc(JSON.stringify(r.details))}</code></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>'}
       </tbody></table></div>`);

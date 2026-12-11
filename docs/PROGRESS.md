@@ -28,7 +28,8 @@ pull request as the work it describes.
 | 7 (second part): Aesthetic DNA, connections, map | ✅ Built and tested locally (migration 0015). |
 | 7 (last part): Editorial sections | ✅ Built and tested locally (migration 0016). **Phase 7 is complete.** |
 | Fixes before the beta | ✅ Built and tested locally (migration 0017): readable text on every aesthetic's theme colours, and reporting for shared trails, public collections and profiles. |
-| 8 | In progress: the beta |
+| 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
+| 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -44,6 +45,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-11 (Phase 8):** after that pull request is merged, run `supabase/migrations/0018_beta.sql` (SETUP step 24), then `supabase/migrations/0019_profile_privacy.sql` (step 25). Then follow `docs/BETA.md` to start the invite-only beta.
 
 **Status 2026-12-11 (fixes before the beta):** after that pull request is merged, run `supabase/migrations/0017_member_reports.sql` (SETUP step 23).
 
@@ -76,6 +79,23 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-11: **Phase 8 security pass: members' private settings are now private** (migration 0019).
+  - **Found during the pass:** any visitor could read every public member's interests, notification choices, trail-history setting and 18+ confirmation time through the database address.
+  - **The fix:** others now get only the public profile columns, and each member reads their own settings through `my_profile()`.
+  - **The rest of the pass found nothing to fix:**
+    - every table has row rules, and visitors can't write to any table;
+    - every function with extra rights has a fixed search path, and the admin ones refuse visitors;
+    - no one can change roles directly;
+    - every server action that changes something checks who's signed in, and admin actions check for an admin;
+    - the live site sends the expected security headers.
+
+  `supabase/tests/security-audit.sql` repeats these checks on demand.
+- 2026-12-11: **Phase 8, the beta tools.**
+  - **Feedback is the beta's user research.** A small Feedback button for signed-in members only; it's private to them and the founder.
+  - **The page address is optional and is the only extra thing sent.** Nothing else is collected about the member's device or browser.
+  - **The founder's answer is a reply the member sees,** not a hidden note: anything stored on their feedback is visible to them, so it's labelled honestly.
+  - **Studio → Beta counts everything from the database.** Moderation time is measured from sending to decision. That isn't the founder's working time, and the page says so.
+  - **Vercel usage isn't readable from Studio,** so the page points to the Vercel dashboard instead of guessing.
 - 2026-12-11: **Readable colours inside each aesthetic's theme.** Several themes had accent colours that white text barely showed on (for example Cottagecore's turquoise), and the theme's accent was also used as text on pale backgrounds. Each theme keeps its own colours. When a theme is drawn, the site picks a readable text colour for its accent from the theme's own colours. Where the accent is used as text, or behind text, it uses a slightly deeper or lighter shade of the same accent. Faint credit and subtitle text was made a little stronger. No global colours are brought into the worlds.
 - 2026-12-11: **Members' own public things can be reported** (the spec's "reporting everywhere"): shared trails, public collections and profiles.
   - **Take down** makes it private and locks it, rather than deleting it, so nothing a member made is lost and **Put it back** undoes it exactly.
@@ -200,6 +220,40 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, Phase 8 passes and migration 0019 (private settings):** 0019 applied, undone and reapplied locally.
+  - **Security:**
+    - `supabase/tests/security-audit.sql` shows every table with row rules and no table visitors can write to.
+    - Every function with extra rights has a fixed search path. The admin ones (`admin_stats`, `admin_users`, `set_user_role`) answer visitors with "Not allowed".
+    - Visitors can read only the 12 public profile columns, and no one can change roles directly.
+    - The live site sends HSTS, CSP, nosniff, frame-denial, referrer and permissions headers.
+    - The full test run then caught that the trail-history rules read a now-private setting; they now ask through `records_trails()`.
+  - **Every suite passes:** phase6 40, phase5 43, contribute 59, pages 32, discover 39, reactions 22, reports 41, safety 31, library 59, archives 39, trails 29, connections 31, editorial 23, member-reports 41, beta 30 and accounts 69.
+    - Two checks were changed, not the site: the archives "gaps" check now compares with the real follower count. Two profile-editing checks now accept the database's new, stricter refusal.
+  - **Accessibility (axe):** 0 problems on 36 pages:
+    - **as a visitor:** home, all rabbit holes, Discover, sign-in, join, password reset, copyright notice, Open Archives, editorial, map, a profile;
+    - **as a member:** library, settings, trails, contribute, your contributions, notifications, welcome, feedback, people;
+    - **in Studio:** every tab.
+
+    That's after one fix: Studio's sideways-scrolling tables can now be reached with the keyboard.
+  - **Speed:**
+    - **Live site, first visit:**
+      - home page: content in about 1 second, 1.15 MB, 46 requests, 95 KB of the site's own scripts (compressed);
+      - an aesthetic page: about 3 seconds to the first cards, 1.2 MB. Every single request finished within 0.4 seconds; the rest was a cold start and the test machine being unable to reach the database.
+    - **On the local copy:** Discover shows content in under a second.
+    - **Pictures** load lazily, apart from the full-size viewer, which should load at once.
+    - **No speed changes were needed.**
+  - **Phones:** a quick check on a phone-sized screen (iPhone 13) made the Feedback button smaller there. It also found two older layout problems, not fixed yet:
+    - the Save and Details buttons cover the label at the top of some cards;
+    - on song cards, Save overlaps the play button.
+  - **Not tested:** the live site with a real signed-in account, and a full phone pass.
+- **2026-12-11, migration 0018 (feedback and Studio → Beta):** applied, undone and reapplied locally.
+  - **New `beta.test.js`:** 30/30. It covers:
+    - who sees the tab, and that visitors can't send feedback;
+    - the optional page address;
+    - privacy between members, and that members can't mark or answer their own feedback or send it in someone else's name;
+    - the daily limit and suspended members;
+    - real counts in Studio, replying with a notification, marking, deleting and the activity log.
+  - **Accessibility (axe):** 0 problems on the feedback page, Studio → Beta, and an aesthetic page with the Feedback button showing.
 - **2026-12-11, migration 0017 and theme colours (fixes before the beta):** applied, undone and reapplied locally.
   - **Reporting test:** new `member-reports.test.js`, 41/41. It covers:
     - who sees the button, and that visitors must sign in;

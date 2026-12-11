@@ -77,7 +77,7 @@
     if (!box) return;
     const acc = ACC(), me = acc.session.user.id;
     const [p, f] = await Promise.all([
-      sb.from('profiles').select('notify').eq('id', me).maybeSingle(),
+      sb.rpc('my_profile').maybeSingle(),
       sb.from('member_follows').select('followee, created_at').order('created_at', { ascending: false })
     ]);
     if (p.error || f.error) { box.hidden = true; return; }
