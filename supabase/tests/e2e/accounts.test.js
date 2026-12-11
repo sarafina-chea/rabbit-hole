@@ -148,7 +148,7 @@ async function watch(page, label, bag) {
   check('B cannot read invites', hack.invites === '200 []', hack.invites);
   check('B cannot edit A’s profile', hack.editOther === '200 []', hack.editOther);
   check('B cannot flip a site switch', hack.flip === '200 []', hack.flip);
-  check('B cannot read raw wiki imports', hack.wiki === '200 []', hack.wiki);
+  check('B cannot read raw wiki imports', hack.wiki === '200 []' || /^403/.test(hack.wiki), hack.wiki);
   check('fake token cannot delete an account', /^401/.test(hack.delOther), hack.delOther);
   check('database: B still a member, switches unchanged', sql("select r.role from public.user_roles r join public.profiles p on p.id=r.user_id where p.username='blue_moon'") === 'member' && sql("select value from public.site_settings where key='invite_only'") === 'true');
   await B.goto(BASE + '/studio.html'); await B.waitForTimeout(2500);

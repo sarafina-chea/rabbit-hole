@@ -14,9 +14,22 @@ pull request as the work it describes.
 | 1c. Studio shell | ✅ Built and tested locally (Overview, Switches, Invites, Members, Activity log) |
 | 2–8 | Not started |
 
+## Real database (inventory run 2026-12-11, before 0001)
+
+| Table | Rows | RLS | Notes |
+|---|---|---|---|
+| `aesthetics` | 268 | on, no policies | Has an `id bigint` primary key, `slug` unique, and a `description` column; otherwise as the code expects. |
+| `rh_designs` | 3 | on, no policies | Saved themes. |
+| `rh_design_queue` | ~217 | on | **Not used by any code in this repository.** Has a status check (pending/processing/completed/failed), plus function `rh_enqueue_design`. |
+| `aesthetic_designs` | ? | on | **Not used by this repository.** Keyed by `aesthetics.id`: `visual_dna`, `layout_plan`, `approved`. |
+| `import_queue` | ? | on | **Not used by this repository.** Keyed by `aesthetics.id`. |
+
+- **Other database features:** function `rls_auto_enable` (Supabase's automatic RLS for new tables), no storage buckets, 16 MB total.
+- **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
+
 ## Waiting on the founder
 
-**Next:** follow `docs/SETUP-ACCOUNTS.md` (backup, inventory, migration, Brevo, Supabase settings, publishable key, admin account).
+**Status 2026-12-11:** the founder ran 0001 and signed up, but saving the profile failed. Fix: run `supabase/migrations/0002_explicit_grants.sql`. **Then** follow the rest of `docs/SETUP-ACCOUNTS.md` (backup, inventory, migration, Brevo, Supabase settings, publishable key, admin account).
 
 1. Run `supabase/inventory.sql` in the Supabase SQL editor (read-only) and send the result.
 2. Choose how backups are kept (manual dashboard download recommended to start).
@@ -28,6 +41,8 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-11: **Migration 0002 (explicit grants).** The real project is "secure by default": new tables and functions aren't automatically usable by `anon` or `authenticated`. Migration 0001 relied on automatic grants, so saving a profile failed with "permission denied for table profiles". From now on, **every migration grants its own permissions explicitly**, and local tests run with automatic grants switched off, as in production.
 
 - 2026-12-11: **Email:** Brevo's free SMTP (300 emails a day) instead of Resend, because Resend needs a paid domain to email anyone but the owner.
 - 2026-12-11: **Login flow:** accounts use Supabase's PKCE flow, so email links come back as `/?code=…`, which doesn't clash with the `#` routes. A reset link must be opened in the same browser it was requested from; a confirmation link works anywhere, but signs you in only in the same browser.
@@ -42,6 +57,7 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, migration 0002:** reproduced the founder's error by switching off automatic grants locally. After 0002 (run twice, to prove it's safe to repeat), all 69 browser checks pass again. The raw wiki imports are now refused outright with 403 instead of returning an empty list.
 - **2026-12-11, accounts and Studio (69 browser checks, all passing).** Tested against a local copy of Supabase's real login server (GoTrue 2.177), its database interface (PostgREST 12.2) and Postgres 16, with migration 0001, the real `vercel.json` security rules and a mail catcher. Covered:
   - **Invites:** bad, missing and used-up invites; the 18+ checkbox; an invite link filling in the code; paused sign-ups.
   - **Sign-up and sign-in:** sign-up email and confirmation link; wrong password; sign-out; return to the page you were on; keyboard-only sign-in; heading focus.

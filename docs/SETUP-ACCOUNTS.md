@@ -26,7 +26,9 @@ Claude checks the result against the migration before you run step 3.
 1. In **SQL Editor**, open a **New query**, paste in all of `supabase/migrations/0001_accounts_and_admin.sql`, and click **Run**.
 2. It should say "Success. No rows returned".
 
-**If anything goes wrong:** run `supabase/rollback/0001_accounts_and_admin.sql` the same way to undo it.
+Then run all of `supabase/migrations/0002_explicit_grants.sql` the same way. It gives the website permission to use the new tables; without it, saving a profile fails with "permission denied".
+
+**If anything goes wrong:** run the files in `supabase/rollback/` the same way to undo it (0002 first, then 0001).
 
 ## 4. Set up free email with Brevo (10 minutes)
 
