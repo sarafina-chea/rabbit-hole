@@ -32,7 +32,7 @@ const call = async (page, action, body) => {
 };
 const rest = async (page, p, opts = {}) => {
   const t = page ? await token(page) : null;
-  const r = await fetch(BASE + '/rest/v1/' + p, { method: opts.method || 'GET', headers: { apikey: keys.anon, ...(t ? { Authorization: 'Bearer ' + t } : {}), 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const r = await fetch(BASE + '/rest/v1/' + p, { method: opts.method || 'GET', headers: { apikey: keys.anon, ...(t ? { Authorization: 'Bearer ' + t } : {}), 'Content-Type': 'application/json', Prefer: opts.prefer || 'return=representation' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
   return r.status + ' ' + (await r.text());
 };
 const steps = JSON.stringify([{ slug: 'cottagecore', title: 'Cottagecore' }, { slug: 'goblincore', title: 'Goblincore' }, { slug: 'fairycore', title: 'Fairycore' }]);
@@ -145,11 +145,11 @@ const steps = JSON.stringify([{ slug: 'cottagecore', title: 'Cottagecore' }, { s
   check('Take down makes the profile private', sql(`select is_public::text || ' ' || (taken_down_at is not null)::text from public.profiles where id='${ownerId}'`) === 'false true');
   await go(V, '/#u-mr_owner', 2500);
   check('visitors no longer see the profile', /no public profile/.test(await V.locator('#app').textContent()));
-  const reprof = await rest(O, 'profiles?id=eq.' + ownerId, { method: 'PATCH', body: { is_public: true } });
+  const reprof = await rest(O, 'profiles?id=eq.' + ownerId, { method: 'PATCH', body: { is_public: true }, prefer: 'return=minimal' });   // as the website does
   check('the member can’t make it public again', /taken down after a report/.test(reprof), reprof);
   await go(O, '/#u-mr_owner', 3000);
   check('their own profile page says why', /made private after a report/.test(await O.locator('#app').textContent()));
-  const unlock = await rest(R1, 'profiles?id=eq.' + ownerId, { method: 'PATCH', body: { is_public: true } });
+  const unlock = await rest(R1, 'profiles?id=eq.' + ownerId, { method: 'PATCH', body: { is_public: true }, prefer: 'return=minimal' });
   check('no one else can change it', sql(`select is_public from public.profiles where id='${ownerId}'`) === 'f', unlock);
 
   // 7. Decisions are admins' only.

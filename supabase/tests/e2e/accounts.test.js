@@ -147,7 +147,7 @@ async function watch(page, label, bag) {
   check('B cannot list members/emails', /Not allowed/.test(hack.users), hack.users);
   check('B cannot read the audit log', hack.audit === '200 []', hack.audit);
   check('B cannot read invites', hack.invites === '200 []', hack.invites);
-  check('B cannot edit A’s profile', hack.editOther === '200 []', hack.editOther);
+  check('B cannot edit A’s profile', (hack.editOther === '200 []' || /permission denied/.test(hack.editOther)) && sql("select coalesce(bio, '') from public.profiles where username='rabbit_fan'") !== 'hacked', hack.editOther);
   check('B cannot flip a site switch', hack.flip === '200 []', hack.flip);
   check('B cannot read raw wiki imports', hack.wiki === '200 []' || /^403/.test(hack.wiki), hack.wiki);
   check('fake token cannot delete an account', /^401/.test(hack.delOther), hack.delOther);

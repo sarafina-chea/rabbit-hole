@@ -29,7 +29,7 @@ pull request as the work it describes.
 | 7 (last part): Editorial sections | ✅ Built and tested locally (migration 0016). **Phase 7 is complete.** |
 | Fixes before the beta | ✅ Built and tested locally (migration 0017): readable text on every aesthetic's theme colours, and reporting for shared trails, public collections and profiles. |
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
-| 8 | In progress: security, accessibility and speed passes |
+| 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -220,6 +220,29 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-11, Phase 8 passes and migration 0019 (private settings):** 0019 applied, undone and reapplied locally.
+  - **Security:**
+    - `supabase/tests/security-audit.sql` shows every table with row rules and no table visitors can write to.
+    - Every function with extra rights has a fixed search path. The admin ones (`admin_stats`, `admin_users`, `set_user_role`) answer visitors with "Not allowed".
+    - Visitors can read only the 12 public profile columns, and no one can change roles directly.
+    - The live site sends HSTS, CSP, nosniff, frame-denial, referrer and permissions headers.
+    - The full test run then caught that the trail-history rules read a now-private setting; they now ask through `records_trails()`.
+  - **Every suite passes:** phase6 40, phase5 43, contribute 59, pages 32, discover 39, reactions 22, reports 41, safety 31, library 59, archives 39, trails 29, connections 31, editorial 23, member-reports 41, beta 30 and accounts 69.
+    - Two checks were changed, not the site: the archives "gaps" check now compares with the real follower count. Two profile-editing checks now accept the database's new, stricter refusal.
+  - **Accessibility (axe):** 0 problems on 36 pages:
+    - **as a visitor:** home, all rabbit holes, Discover, sign-in, join, password reset, copyright notice, Open Archives, editorial, map, a profile;
+    - **as a member:** library, settings, trails, contribute, your contributions, notifications, welcome, feedback, people;
+    - **in Studio:** every tab.
+
+    That's after one fix: Studio's sideways-scrolling tables can now be reached with the keyboard.
+  - **Speed:**
+    - **Live site, first visit:**
+      - home page: content in about 1 second, 1.15 MB, 46 requests, 95 KB of the site's own scripts (compressed);
+      - an aesthetic page: about 3 seconds to the first cards, 1.2 MB. Every single request finished within 0.4 seconds; the rest was a cold start and the test machine being unable to reach the database.
+    - **On the local copy:** Discover shows content in under a second.
+    - **Pictures** load lazily, apart from the full-size viewer, which should load at once.
+    - **No speed changes were needed.**
+  - **Not tested:** the live site with a real signed-in account, and phones (only a desktop-sized browser was used).
 - **2026-12-11, migration 0018 (feedback and Studio → Beta):** applied, undone and reapplied locally.
   - **New `beta.test.js`:** 30/30. It covers:
     - who sees the tab, and that visitors can't send feedback;

@@ -87,7 +87,7 @@
         <p class="say" role="status" aria-live="polite">${esc(msg)}</p>
       </form>
       <h2>Given so far</h2>
-      ${rows.length ? `<div class="scroll"><table><thead><tr><th>Person</th><th>Recognition</th><th>Reason</th><th>Given</th><th></th></tr></thead><tbody>${rows.map(r => { const p = who(r.user_id); return `<tr>
+      ${rows.length ? `<div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Person</th><th>Recognition</th><th>Reason</th><th>Given</th><th></th></tr></thead><tbody>${rows.map(r => { const p = who(r.user_id); return `<tr>
         <td>${p ? `<a href="/#u-${esc(p.username)}">@${esc(p.username)}</a>` : '<span class="muted">(no username)</span>'}</td>
         <td>${r.kind === 'founding' ? 'Founding contributor' : (r.kind === 'archive' ? 'Open Archives · ' : 'Featured · ') + esc(r.aesthetic_title)}</td><td>${esc(r.reason)}</td>
         <td>${esc(new Date(r.created_at).toLocaleDateString())}</td><td><button type="button" class="quiet" data-del="${esc(r.id)}">Remove</button></td></tr>`; }).join('')}</tbody></table></div>`
@@ -141,7 +141,7 @@
     show(`<h1>Open Archives</h1>
       <p class="muted">Ask members for something an aesthetic is missing. Requests are public (on the Open Archives page and the aesthetic’s page) and shown first to members whose interests or followed aesthetics match. Only post real gaps: no made-up urgency. When a published contribution answers a request well, press <b>Mark as filled</b>: its contributor is recognised on their profile and gets a notification.</p>
       <h2>Gaps</h2>
-      ${gaps.length ? `<p class="muted">Aesthetics members follow, with the fewest published discoveries first.</p><div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Followers</th><th>Discoveries</th><th>Open requests</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr>
+      ${gaps.length ? `<p class="muted">Aesthetics members follow, with the fewest published discoveries first.</p><div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Followers</th><th>Discoveries</th><th>Open requests</th><th></th></tr></thead><tbody>${gaps.map(g => `<tr>
         <td><a href="/#t-${esc(g.aesthetic)}" target="_blank" rel="noopener">${esc(g.title)}</a></td><td>${g.followers}</td><td>${g.discoveries}</td><td>${g.open_requests}</td>
         <td><button type="button" class="quiet" data-gap="${esc(g.title)}">Write a request</button></td></tr>`).join('')}</tbody></table></div>`
         : '<p class="muted">No gaps to suggest yet: nobody follows an aesthetic so far. You can still write a request.</p>'}
@@ -455,7 +455,7 @@
         <label>Uses<input type="number" name="uses" value="1" min="1" max="100" class="w6"></label>
         <label>Expires after (days, blank = never)<input type="number" name="days" min="1" max="365" class="w8"></label>
         <button type="submit">Create invite</button></form><p class="say" id="isay" role="status" aria-live="polite"></p>
-      <div class="scroll"><table><thead><tr><th>Code and link</th><th>Note</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Code and link</th><th>Note</th><th>Used</th><th>Expires</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr><td><code>${esc(r.code)}</code><br><button class="quiet copy" type="button" data-link="${esc(link(r.code))}">Copy link</button></td>
         <td>${esc(r.note || '')}</td><td>${r.uses} of ${r.max_uses}</td><td>${r.expires_at ? when(r.expires_at) : 'Never'}</td>
         <td>${usable(r) ? '<span class="pill">Usable</span>' : '<span class="pill bad">Used up or closed</span>'}</td>
@@ -490,7 +490,7 @@
       <form class="row" id="fs" role="search"><label>Search email, username or name<input type="search" name="q" value="${esc(search)}"></label><button type="submit">Search</button></form>
       <p class="say" id="msay" role="status" aria-live="polite"></p>
       ${tr0.error ? '' : `<p class="muted">Levels change automatically as members’ posts are published (Switches → trust settings): <b>member</b> → <b>established</b> → <b>trusted</b>. A takedown puts someone back to member. If you set a level by hand, it stays until you press “Back to automatic”. <b>Can’t contribute</b> stops posts and suggested edits; <b>suspended</b> also stops saving and reporting.</p>`}
-      <div class="scroll"><table><thead><tr><th>Person</th><th>Joined / last seen</th><th>Role</th><th>Record</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Person</th><th>Joined / last seen</th><th>Role</th><th>Record</th><th></th></tr></thead><tbody>
       ${rows.map(r => {
         const self = r.id === me.id;
         return `<tr data-id="${esc(r.id)}"><td>${r.username ? '<a href="/#u-' + esc(r.username) + '" target="_blank" rel="noopener">@' + esc(r.username) + '</a>' : '<span class="muted">no username yet</span>'}
@@ -530,7 +530,7 @@
         <label>Show<select name="only"><option value="">All</option>${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === only ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
         <button type="submit">Search</button></form>
       <p class="say" id="dsay" role="status" aria-live="polite"></p>
-      <div class="scroll"><table><thead><tr><th>Discovery</th><th>Rights</th><th>Status</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Discovery</th><th>Rights</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map(r => `<tr data-id="${esc(r.id)}"><td><a href="/#d-${esc(r.id)}" target="_blank" rel="noopener">${esc(r.title)}</a><br><span class="muted">${esc(r.kind.replace(/_/g, ' '))}${r.creator ? ' · ' + esc(r.creator) : ''} · ${esc(r.source_name || '')} · ${when(r.created_at)}</span></td>
         <td>${esc(r.license || '')}<br><span class="muted">${esc(r.rights_status.replace(/_/g, ' '))}</span></td>
         <td><select name="status" aria-label="Status of ${esc(r.title)}">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
@@ -815,7 +815,7 @@
     show(`<h1>Pages</h1><p class="muted">Correct and enrich any aesthetic page: its introduction and decade, facts marked <b>documented</b> (with a source) or <b>interpretation</b>, related aesthetics, hidden pictures and featured finds. Changes show on the site within about 2 minutes. You can also press <b>★ Feature</b> or <b>Hide here</b> on any card while browsing a page.</p>
       <form class="row" id="fp" role="search"><label>Aesthetic<input name="t" list="plist" required autocomplete="off" placeholder="e.g. Cottagecore"></label><datalist id="plist"></datalist><button type="submit">Open</button></form>
       <h2>Edited pages (${rows.data.length})</h2>
-      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Facts</th><th>Related</th><th>Hidden pictures</th><th>Featured</th><th>Last change</th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Facts</th><th>Related</th><th>Hidden pictures</th><th>Featured</th><th>Last change</th></tr></thead><tbody>
       ${rows.data.map(r => `<tr><td><a href="#pages/${esc(r.aesthetic)}">${esc(r.title)}</a></td><td>${r.facts.length}${r.intro ? ' + intro' : ''}</td><td>${r.related.length}</td><td>${r.hidden_media.length}</td><td>${counts[r.aesthetic] || 0}</td><td>${when(r.updated_at)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">None yet.</td></tr>'}
       </tbody></table></div>`);
     directoryNames().then(n => { if ($('#plist')) $('#plist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
@@ -865,7 +865,7 @@
       </form>
       <h2>Saved finds on this page (${finds.length})</h2>
       <p class="muted">Featured finds open the page and appear in Discover. Hidden ones disappear from this page only.</p>
-      <div class="scroll"><table><thead><tr><th>Find</th><th>How it relates</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Find</th><th>How it relates</th><th></th></tr></thead><tbody>
       ${finds.map(l => `<tr data-id="${esc(l.discovery_id)}"><td>${l.discoveries.media_url ? `<img class="thumb" src="${esc(l.discoveries.media_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"> ` : ''}<a href="/#d-${esc(l.discovery_id)}" target="_blank" rel="noopener">${esc(l.discoveries.title)}</a><br><span class="muted">${esc(l.discoveries.kind.replace(/_/g, ' '))} · ${esc(l.discoveries.source_name || '')}${l.discoveries.status !== 'published' ? ' · <b>taken down</b>' : ''}</span></td>
         <td>${esc(REL[l.relationship] || l.relationship)}</td>
         <td><button type="button" class="quiet tog" data-f="featured" data-v="${!l.featured}">${l.featured ? 'Unfeature' : '★ Feature'}</button> <button type="button" class="quiet tog" data-f="hidden" data-v="${!l.hidden}">${l.hidden ? 'Show again' : 'Hide here'}</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nothing saved from this aesthetic yet.</td></tr>'}
@@ -957,13 +957,13 @@
       <form class="row" id="fa"><label>Aesthetic (exact name, as on the site)<input name="title" required maxlength="200" list="alist" autocomplete="off"></label><datalist id="alist"></datalist>
         <label>Decision${pick('blocked', 'Decision')}</label><label>Reason (optional, shown on the content note)<input name="note" maxlength="200"></label><button type="submit">Save</button></form>
       <h2>Your decisions (${rules.data.length})</h2>
-      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Reason</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Reason</th><th></th></tr></thead><tbody>
       ${rules.data.map(r => `<tr data-title="${esc(r.title)}"><td>${esc(r.title)}<br><span class="muted">${when(r.updated_at)}</span></td><td>${pick(r.level, 'Decision for ' + r.title)}</td><td><input name="note" maxlength="200" value="${esc(r.note || '')}" aria-label="Reason for ${esc(r.title)}"></td>
         <td><button class="quiet save" type="button">Save</button> <button class="quiet undo" type="button">Back to automatic</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">None yet.</td></tr>'}
       </tbody></table></div>
       <h2>Flagged automatically (${autoRows.length})</h2>
       <p class="muted">Found by reading each aesthetic’s name and opening paragraph${auto.generated ? ` (checked ${when(auto.generated)})` : ''}. The program can be wrong both ways: change any of these, or add one it missed above.</p>
-      <div class="scroll"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Why</th><th></th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>Aesthetic</th><th>Decision</th><th>Why</th><th></th></tr></thead><tbody>
       ${autoRows.map(f => `<tr data-title="${esc(f.title)}"><td><a href="/#t-${esc(f.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'))}" target="_blank" rel="noopener">${esc(f.title)}</a></td><td>${pick(f.level, 'Decision for ' + f.title)}</td>
         <td>${esc(f.reason)}${f.because && f.because !== 'title' ? `<br><span class="muted">“${esc(f.because)}”</span>` : '<br><span class="muted">from its name</span>'}<input type="hidden" name="note" value="${esc(f.reason)}"></td>
         <td><button class="quiet save" type="button">Save</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing flagged.</td></tr>'}
@@ -990,7 +990,7 @@
   async function log() {
     const rows = must(await sb.from('audit_log').select('*').order('id', { ascending: false }).limit(200));
     show(`<h1>Activity log</h1><p class="muted">The latest 200 recorded actions. Entries can’t be edited or deleted.</p>
-      <div class="scroll"><table><thead><tr><th>When</th><th>What</th><th>Target</th><th>Details</th></tr></thead><tbody>
+      <div class="scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)"><table><thead><tr><th>When</th><th>What</th><th>Target</th><th>Details</th></tr></thead><tbody>
       ${rows.map(r => `<tr><td>${when(r.created_at)}</td><td><code>${esc(r.action)}</code></td><td>${esc(r.target_type || '')} <code>${esc(String(r.target_id || '').slice(0, 12))}</code></td>
         <td><code>${esc(JSON.stringify(r.details))}</code></td></tr>`).join('') || '<tr><td colspan="4" class="muted">Nothing yet.</td></tr>'}
       </tbody></table></div>`);
