@@ -42,5 +42,28 @@
     "decorations": ["frames", "ornaments"],
     "imageTreatment": "muted",
     "rationale": "Pearl grey and pale blue walls, cream panels, gilt trim and a rose accent, taken from the pastels and gilding described for French Rococo interiors. Script title, high-contrast serif text."
+  },
+  "90s-butter-mom": {
+    "version": 1,
+    "layout": "modern",
+    "background": "#FAF8F0",
+    "foreground": "#293747",
+    "accent": "#8D9FB6",
+    "secondary": "#F1E3A4",
+    "surface": "#F1EEE5",
+    "headingFont": "Instrument Serif",
+    "bodyFont": "Instrument Sans",
+    "accentFont": "Instrument Serif",
+    "fontSpecs": ["Instrument+Serif:ital@0;1", "Instrument+Sans:wght@400;500;600"],
+    "borderRadius": 10,
+    "spacing": 1,
+    "texture": "none",
+    "patternScale": 48,
+    "patternOpacity": 0,
+    "hero": "poster",
+    "density": "balanced",
+    "decorations": [],
+    "imageTreatment": "natural",
+    "rationale": "Cotton canvas, butter, washed denim, linen and navy ink: an old clothing catalogue, art-directed today. The founder's palette (Phase 1 pilot)."
   }
 }

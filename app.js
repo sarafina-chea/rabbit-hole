@@ -104,7 +104,8 @@
       hero: ['sunset', 'arch'].includes(d.hero) ? d.hero : 'poster',
       density: ['airy', 'balanced', 'maximalist'].includes(d.density) ? d.density : 'balanced',
       decorations: Array.isArray(d.decorations) ? d.decorations : [], imageTreatment: d.imageTreatment || 'natural',
-      rationale: String(d.rationale || '').slice(0, 600)
+      rationale: String(d.rationale || '').slice(0, 600),
+      layout: d.layout === 'modern' ? 'modern' : 'classic'
     };
     t.fontSpecs = Array.isArray(d.fontSpecs) ? d.fontSpecs.filter(f => /^[A-Za-z0-9+:;,@.\- ]{2,120}$/.test(f)) : [t.headingFont, t.bodyFont, t.accentFont].map(f => f.replace(/ /g, '+'));
     return t;
@@ -202,7 +203,21 @@
     return { "on-accent": toHex(on), "accent-fill": toHex(fill), "accent-ink": toHex(ink) };
   }
 
+  // The modern look (Phase 1 pilot): one calm, shared interface, and the aesthetic shows through its
+  // pictures, title type and palette. A theme opts in with "layout": "modern" in themes.json.
+  // To compare: ?look=modern shows any aesthetic in the new look, ?look=classic shows the old one.
+  const LOOK = new URLSearchParams(location.search).get('look');
+  const isModern = t => LOOK === 'modern' || (LOOK !== 'classic' && t.layout === 'modern');
+
   function applyTheme(el, t) {
+    if (isModern(t)) {
+      const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.headingFont}", Georgia, serif`, radius: '10px', space: 1, ...readableColours(t) };
+      for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
+      el.style.backgroundImage = 'none';
+      el.className = 'world modern';
+      loadFonts(t.fontSpecs);
+      return;
+    }
     const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.accentFont}", "${t.headingFont}", Georgia, serif`, radius: t.borderRadius + 'px', space: t.spacing, ...readableColours(t) };
     for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
     const [img, size] = textureCss(t);
@@ -232,6 +247,28 @@
   const ext = (u, label, hosts = LINK_HOSTS) => { const s = safeUrl(u, hosts); return s ? `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${label}</a>` : ''; };
   const hole = (title, inner, cls = '') => `<a class="${cls}" href="#t-${slug(title)}" data-title="${esc(title)}">${inner}</a>`;
   const credit = it => it.source ? `<p class="src">${ext(it.source, esc(it.credit || 'Source'))}</p>` : '';
+
+  // Some pictures arrive titled with their file name ("F4b5a076d2ac67…", "Old-books-436498 480").
+  // Tidy what can be tidied; when nothing readable is left, show no title rather than invent one.
+  function cleanTitle(raw) {
+    let t = String(raw || '').trim().replace(/\.(jpe?g|png|gif|webp|tiff?|svg)$/i, '');
+    // A random-looking word ("oetnhnECsIlv0jfsto7"): long, with digits, and case flipping more than once.
+    const random = w => w.length >= 10 && /\d/.test(w) && ((w.match(/[a-z][A-Z]/g) || []).length >= 2 || w.length >= 16);
+    const parts = t.split(/([\s_-]+)/);
+    if (parts.some(random)) t = parts.filter(w => !random(w)).join('').replace(/([\s_-]+\d{3,4})+\s*$/, '');
+    const tail = t.match(/([\s_-]+\d+)+$/);
+    if (tail && /\d{5,}/.test(tail[0])) t = t.slice(0, tail.index);
+    if (!/\s/.test(t)) t = t.replace(/[_-]+/g, ' ');
+    t = t.replace(/\s+/g, ' ').trim();
+    const words = t.match(/[A-Za-z\u00C0-\u024F]{3,}/g) || [];
+    const letters = words.join('').length;
+    if (!words.length || (/[0-9a-f]{10,}/i.test(t.replace(/\s/g, '')) && letters < t.length / 2)
+      || (/^(img|dsc|dscn|dcim|image|photo|pxl|screenshot|untitled|tumblr|pinterest|pin|download)\b/i.test(t) && words.length <= 2)) return '';
+    return t[0].toUpperCase() + t.slice(1);
+  }
+
+  const SHOWN = new WeakMap();
+  const shownTitle = it => (SHOWN.has(it) ? SHOWN.get(it) : it.title);
 
   function renderItem(it) {
     const el = document.createElement('article');
@@ -266,7 +303,9 @@
         const ratio = Math.max(.5, Math.min(2.2, (it.w || 4) / (it.h || 3)));
         el._ratio = ratio;
         if (it.feature) el.classList.add('feature');
-        html = `<figure><button class="ph" type="button" aria-label="Open image: ${esc(it.title)}" style="aspect-ratio:${ratio.toFixed(3)}"><img src="${esc(u)}" alt="${esc(it.title)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button><figcaption><span class="t">${esc(it.title)}</span><span class="l">${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)} · ${ext(it.source, 'Source', [...IMG_HOSTS, ...LINK_HOSTS])}</span></figcaption></figure>`;
+        if (!SHOWN.has(it)) SHOWN.set(it, cleanTitle(it.title));   // kept off the card itself: its fields are sealed by the server
+        const shown = SHOWN.get(it), name = shown || 'Untitled picture' + (it.about ? ' from ' + it.about : '');
+        html = `<figure><button class="ph" type="button" aria-label="Open image: ${esc(name)}" style="aspect-ratio:${ratio.toFixed(3)}"><img src="${esc(u)}" alt="${esc(name)}" loading="lazy" decoding="async" referrerpolicy="no-referrer"></button><figcaption>${shown ? `<span class="t">${esc(shown)}</span>` : ''}<span class="l">${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)} · ${ext(it.source, 'Source', [...IMG_HOSTS, ...LINK_HOSTS])}</span></figcaption></figure>`;
         break;
       }
       case 'music': {
@@ -388,7 +427,7 @@
   const gap = () => { const f = $('#feed'); return (f && parseFloat(getComputedStyle(f).columnGap)) || 16; };
   function columnCountFor(t) {
     const feed = $('#feed'), w = feed ? feed.clientWidth : innerWidth - 32;
-    const min = t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
+    const min = isModern(t) ? 280 : t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
     return Math.max(w < 520 ? 2 : 1, Math.floor((w + 16) / (min + 16)));
   }
 
@@ -502,7 +541,7 @@
       document.body.appendChild(d);
     }
     const u = safeUrl(it.url, IMG_HOSTS);
-    d.innerHTML = `<button class="x" type="button" aria-label="Close">×</button><img src="${esc(u)}" alt="${esc(it.title)}" referrerpolicy="no-referrer"><div class="info"><b>${esc(it.title)}</b><span>${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)}${it.via ? ' · ' + esc(it.via) : ''} · ${ext(it.source, 'Source and full credit', [...IMG_HOSTS, ...LINK_HOSTS])}</span>${it.about && S.mode === 'live' ? `<span>${hole(it.about, 'Fall into “' + esc(it.about) + '” ↓', 'fall')}</span>` : ''}</div>`;
+    d.innerHTML = `<button class="x" type="button" aria-label="Close">×</button><img src="${esc(u)}" alt="${esc(shownTitle(it) || 'Untitled picture')}" referrerpolicy="no-referrer"><div class="info">${shownTitle(it) ? `<b>${esc(shownTitle(it))}</b>` : ''}<span>${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)}${it.via ? ' · ' + esc(it.via) : ''} · ${ext(it.source, 'Source and full credit', [...IMG_HOSTS, ...LINK_HOSTS])}</span>${it.about && S.mode === 'live' ? `<span>${hole(it.about, 'Fall into “' + esc(it.about) + '” ↓', 'fall')}</span>` : ''}</div>`;
     d.showModal();
   }
 
@@ -578,7 +617,7 @@
     const showDesc = t.description && !(leadCard && leadCard.body.startsWith(t.description.slice(0, 40)));
     const heroInner = `<p class="kicker">Rabbit hole${S.trail.length > 1 ? ' · level ' + S.trail.length : ''}${t.decade ? ' · ' + esc(t.decade) : ''}</p><h1>${esc(t.display || t.title)}</h1>${showDesc ? `<p>${esc(t.description)}</p>` : ''}${theme.rationale ? `<p class="why">${esc(theme.rationale)}</p>` : ''}`;
     const textSource = fromWiki ? `${ext(t.url, 'the Aesthetics Wiki')} (CC BY-SA 3.0)` : `${ext(t.url, 'Wikipedia')} (CC BY-SA 4.0)`;
-    world.innerHTML = `${S.mode === 'snapshot' ? '<p class="notice wrap" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live from the Aesthetics Wiki, museums, Wikimedia Commons, Openverse and Apple Music, and never runs out.</p>' : ''}<div class="wrap"><header class="hero ${theme.hero}">${theme.hero === 'arch' ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header></div><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits wrap">Text from ${textSource}, shortened. Each picture carries its own author and license; open it for the full credit. Song previews courtesy of Apple Music. Reformatted by Rabbit Hole.</p>`;
+    world.innerHTML = `${S.mode === 'snapshot' ? '<p class="notice wrap" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live from the Aesthetics Wiki, museums, Wikimedia Commons, Openverse and Apple Music, and never runs out.</p>' : ''}<div class="wrap"><header class="hero ${isModern(theme) ? 'plain' : theme.hero}">${theme.hero === 'arch' && !isModern(theme) ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header></div><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits wrap">Text from ${textSource}, shortened. Each picture carries its own author and license; open it for the full credit. Song previews courtesy of Apple Music. Reformatted by Rabbit Hole.</p>`;
     $('#app').replaceChildren(world);
     window.RH_DISCOVER?.topicHeader(world.querySelector('header.hero'), t.display || t.title);
     setupGrid(theme);
