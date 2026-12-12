@@ -683,6 +683,36 @@ body.accounts-on .card:not(:hover):not(:focus-within) > .react:has(.on) button:n
 .react button:focus-visible, .dreact button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; box-shadow: 0 0 0 2px var(--white); }
 body.accounts-on .card:has(> .dlink) > .react { top: 7px; left: 84px; }
 .dreact { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0 0; }
+/* Touch screens: the card buttons can't hide until hover, so they get their own strip at the top of the card
+   instead of sitting on top of labels, text and the play button. Colours come from each aesthetic's own theme. */
+@media (hover: none) {
+  body.accounts-on .card:has(> .save, > .react, > .dlink, > .rep) { padding-top: 48px; }
+  body.accounts-on .card:has(> .dlink):not(.k-image):not(.k-video) > .pad,
+  body.accounts-on .card:has(> .dlink) > blockquote { padding-top: calc(18px * var(--space, 1)); }
+  body.accounts-on .card:has(> .dlink).k-music:not(.cover) { padding-top: 48px; }
+  body.accounts-on .card > .save, body.accounts-on .card > .dlink, body.accounts-on .card > .rep, body.accounts-on .card > .react button {
+    opacity: 1; height: 34px; min-width: 34px; backdrop-filter: none;
+    background: transparent; color: var(--fg); border: 1px solid color-mix(in srgb, var(--fg) 35%, transparent);
+  }
+  body.accounts-on .card > .react { opacity: 1; }
+  body.accounts-on .card > .dlink { display: inline-flex; align-items: center; }
+  body.accounts-on .card > .rep { top: 7px; bottom: auto; right: 96px; }
+  body.accounts-on .card:not(:hover):not(:focus-within) > .react:has(.on) button:not(.on) { opacity: 1; }
+  body.accounts-on .card > .save.on, body.accounts-on .card > .react button.on { background: var(--custard); color: var(--ink); border-color: var(--ink); }
+  /* Narrow cards (two columns of pictures): Save becomes just its icon, and with a Details tag the hearts move to a second row. */
+  body.accounts-on .card { container-type: inline-size; }
+  @container (max-width: 300px) {
+    body.accounts-on .card > .save { padding: 0; width: 34px; justify-content: center; }
+    body.accounts-on .card > .save span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    body.accounts-on .card > .rep { right: 48px; }
+  }
+}
+@media (hover: none) {
+  @container (max-width: 300px) {
+    body.accounts-on .card:has(> .dlink) > .react { top: 48px; left: 8px; }
+    body.accounts-on .card:has(> .dlink):has(> .react) > :first-child:not(.save, .dlink, .react, .rep) { margin-top: 42px; }
+  }
+}
 .dreact button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 99px; cursor: pointer;
   border: 1px solid var(--lobby-line); background: var(--surface); color: var(--text); font: 600 .9rem/1 var(--ui); min-height: 40px; }
 .mynote { margin: 12px 0 0; padding: 10px 14px; border-left: 3px solid var(--custard); background: var(--surface); border-radius: 0 10px 10px 0; }
