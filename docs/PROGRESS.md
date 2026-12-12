@@ -79,6 +79,9 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-12: **Card buttons on phones get their own strip.**
+  - **The problem:** on touch screens the card buttons (Details, Appreciate, New to me, Report, Save) can't wait for a hover, so they sat on top of labels, text and the song play button.
+  - **The fix (style.css only):** on touch screens each card keeps a strip at the top for its buttons, drawn in that aesthetic's own colours. On narrow two-column cards, Save shows just its icon (the screen-reader name is unchanged), and with a Details tag the hearts move to a second row. Computers with a mouse are unchanged.
 - 2026-12-11: **Phase 8 security pass: members' private settings are now private** (migration 0019).
   - **Found during the pass:** any visitor could read every public member's interests, notification choices, trail-history setting and 18+ confirmation time through the database address.
   - **The fix:** others now get only the public profile columns, and each member reads their own settings through `my_profile()`.
@@ -220,6 +223,7 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-12, phone card buttons:** an iPhone 13 check signed in as a member found 145 places on 4 pages where a card button covered text, a label or another button; after the fix, 0 on Cottagecore, 90s Butter Mom, Discover, Dark Academia, Rococo and Y2K. axe found no problems on those 6 pages on the phone. Tests: pages 32/32, library 59/59, reactions 22/22, reports 41/41. Not checked: real phones, and pictures from hosts this machine can't reach.
 - **2026-12-11, Phase 8 passes and migration 0019 (private settings):** 0019 applied, undone and reapplied locally.
   - **Security:**
     - `supabase/tests/security-audit.sql` shows every table with row rules and no table visitors can write to.
