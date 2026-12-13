@@ -192,15 +192,17 @@
       if (F.less.has(a) || hiddenTitle(c.aesthetic)) return false;
       if (c.fmt === 'invite' && F.invited.has(a)) return false;
       if (total < 4 && firstFour >= 1 && (TEXTY.has(c.fmt) || (c.fmt === 'invite' && !c.cover))) return false;
-      if (level < 3 && seen[c.key]) return false;
-      if (level < 2 && count(a) >= 2) return false;
-      if (level < 2 && c.fmt === 'music' && recent.slice(-9).filter(x => x.fmt === 'music').length >= 3) return false;   // songs don't crowd out pictures
-      if (level < 1 && last && slug(last.aesthetic) === a) return false;
+      // Relaxed one at a time, and only when nothing else fits: first the 2-in-10 cap, then
+      // "seen in the last 7 days", and last of all "never twice in a row".
+      if (level < 2 && seen[c.key]) return false;
+      if (level < 1 && count(a) >= 2) return false;
+      if (level < 1 && c.fmt === 'music' && recent.slice(-9).filter(x => x.fmt === 'music').length >= 3) return false;   // songs don't crowd out pictures
+      if (level < 3 && last && slug(last.aesthetic) === a) return false;
       return true;
     };
     // Strict: only the slot's own formats, with every cap. Otherwise fall back and relax, in order.
     const order = strict ? WANT[slot] : [...WANT[slot], ...FALLBACK.filter(f => !WANT[slot].includes(f))];
-    for (let level = 0; level < (strict ? 2 : 4); level++) {
+    for (let level = 0; level < (strict ? 1 : 4); level++) {
       for (const fmt of order) {
         let best = -1;
         F.pool.forEach((c, i) => { if (c.fmt === fmt && fits(c, level) && (best < 0 || c.rank > F.pool[best].rank)) best = i; });
@@ -420,7 +422,7 @@
     scrollT = setTimeout(() => {
       const grid = $('#fygrid'); if (!grid) return;
       let best = null;
-      for (const el of grid.children) { if (el.hidden) continue; const t = el.getBoundingClientRect().top; if (t >= -40 && (!best || t < best.t)) best = { t, key: el.dataset.key }; }
+      for (const el of grid.children) { if (el.hidden) continue; const t = el.getBoundingClientRect().top; if (t >= 0 && (!best || t < best.t)) best = { t, key: el.dataset.key }; }
       F.anchor = best && { key: best.key, offset: best.t };
     }, 120);
   }, { passive: true });

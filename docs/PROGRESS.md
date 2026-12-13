@@ -249,7 +249,7 @@ pull request as the work it describes.
 
 ## Verified
 
-- **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, two full runs, 36/36 checks each:
+- **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, three full runs in a row, 36/36 checks each:
   - no aesthetic twice in a row, and at most 2 per aesthetic in any 10;
   - at most one text card in the first four;
   - no standalone dates or paragraphs, and no Aesthetics Wiki uploads;
