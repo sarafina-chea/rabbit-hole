@@ -330,3 +330,20 @@ Run `supabase/migrations/0019_profile_privacy.sql` in a **new, empty** SQL tab a
 **Undo:** `supabase/rollback/0019_profile_privacy.sql`. Only use it if the site breaks after this step: it makes the private settings readable again.
 
 **Security check:** `supabase/tests/security-audit.sql` is a read-only check you can run in the SQL editor at any time. It lists anything risky: tables without row rules, tables visitors can write to, profile columns visitors can read, and who can change roles. The comments say what each part should show.
+
+## 26. Turn on publications: Takes, Edits, Finds, Originals and Manifestos (1 minute)
+
+(There is no step for migration 0020: it was retired. If you ran it, see `supabase/rollback/0020_foryou_pictures.sql`.)
+
+Run `supabase/migrations/0021_publications.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
+
+What it adds (the screens come in the next pull requests):
+- **One place for all five kinds of post**, each labelled with where it came from: a member, **Rabbit Hole Editorial**, an outside recommendation (with the original's address, platform and author), an archive reference, or a **demo**.
+- **Demos are for admins only.** The database itself hides them from visitors and members, so a demo can never appear publicly.
+- **Members** write drafts and send them for review. Only admins publish. Editing a published post sends it back for review. Members can't mark their own posts as editorial, seed or demo.
+- **What each kind needs before review:** a Take needs some writing; an Edit a title and at least two pictures; a Find a link; an Original a picture; a Manifesto the name of its idea and some writing. Every picture needs a description.
+- **Seed content** can be retired from For You without deleting it, and a setting (`foryou_stage`, 1–4) records how far For You has moved from seed content to the community.
+- Every change of status is logged.
+
+**Undo:** `supabase/rollback/0021_publications.sql`. It deletes every post.
+

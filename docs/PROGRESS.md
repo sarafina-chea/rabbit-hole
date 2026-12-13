@@ -31,7 +31,7 @@ pull request as the work it describes.
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 | Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`). Revised by the founder (below). |
-| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). Next: the `publications` table (migration 0021) for Takes, Edits, Finds, Originals and Manifestos. Picture relevance is the last step before launch. |
+| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). The `publications` table (migration 0021) is built and tested locally. Next: post cards, post pages and Rabbit Hole Editorial. Picture relevance is the last step before launch. |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -47,6 +47,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-13 (publications):** after merging, run `supabase/migrations/0021_publications.sql` (SETUP step 26). Nothing visible changes yet.
 
 **Status 2026-12-13 (picture review removed):** nothing to run. If you ran `supabase/migrations/0020_foryou_pictures.sql`, run `supabase/rollback/0020_foryou_pictures.sql` to undo it; if not, there's nothing to do. The migration file was removed so it isn't run by mistake.
 
@@ -87,6 +89,14 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-13: **Publications** (migration 0021; `docs/FORYOU-CREATIVE.md` §3, §7, §8):
+  - **One table for five formats** (`publications`, plus `publication_images`), not five systems. The existing `submissions` table stays for contributions to aesthetic pages; publications are people's own work and opinions, with an author.
+  - **Origin** is one of member, editorial, external, archive, demo. "Rabbit Hole Editorial" is how admin-written posts are shown, never as a person. External recommendations require the original's address; the original author is credited as text, never given an account.
+  - **Demos are admin-only in the database** (always `preview_only` and `is_seed`), so they can't leak even if a screen has a bug.
+  - **Review first:** members can't publish; only admins can. Changing a published post's text sends it back for review. Members can't add pictures directly yet: uploads will go through the server and a private bucket, like contributions (next PRs).
+  - **What's required is light** (§4): a two-sentence Take is enough. Titles are optional except for Edits.
+  - **The transition is a setting** (`foryou_stage`), not hard-coded (§8).
+  - **Not yet:** reports and comments on publications, following creators' publications, the composer, post pages. Those come with the screens.
 - 2026-12-13: **Picture review in Studio removed** (founder: picture relevance will be "out last step before launch… we're gonna use the paid one with Claude eventually"). PR #39 (Studio → For You pictures, migration 0020) is reverted. Kept from it: a layout fix (a wide card that would leave a gap stays one column wide, so reading order never jumps up) and background loading when the pool is full. For You keeps stage 1's interim picture rule until the AI check. The next migration is **0021**, so 0020 never means two different things.
 - 2026-12-13: **For You creative-community revision adopted** (`docs/FORYOU-CREATIVE.md`, the founder's brief; it supersedes the conflicting For You parts of the Living Culture brief). Stage 1 decisions:
   - **Removed from For You:** mini discoveries, connection cards, decade labels and definition text. Invitations to a rabbit hole are now led by one of its pictures ("Fall into …"), at most one in 20 cards.
@@ -261,6 +271,7 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-13, publications (0021):** local Postgres 16 with the Supabase stand-in: migrations 0001–0021 apply in order (0020 isn't in the folder); the undo removes everything and 0021 re-applies. 23 permission checks: members' drafts are forced to origin "member", not seed, not published; members can't publish (clear message) but can send for review; pending posts are invisible to visitors and other members; admins publish (date and reviewer recorded); visitors then see it; editing a published post sends it back to review; other members can't edit it; empty Takes and Edits without two pictures can't be sent for review; members can't add pictures; demos are forced admin-only and visitors and members can't see them; an outside recommendation without the original's address is refused; Edit pictures are visible once published; retiring seed content keeps its page; restricted members can't write; members can delete their own; every status change is logged. Security audit: nothing risky for the new tables. **Not tested:** the live database (the sandbox can't reach it).
 - **2026-12-13, For You creative revision stage 1:** checked locally with the working copy's feed (to test the `pick` labels), desktop 1440px and iPhone 13: **40/40 checks passed in two runs in a row** after fixing two bugs found on the way (a picture-less invitation card crashed when its picture failed; a late feed answer could add a card twice). Checked: no mini discoveries, connection cards, decade labels or definitions; one visible "For you"; no repeated All rabbit holes link; Visuals filter; no aesthetic twice in a row; at most 2 per aesthetic in any 10; no repeats; focus order; no overlaps; back button; Hide; accessibility (axe) clean; no script errors; with the switch off, home and Discover are unchanged. At 320px the page is no wider than the screen. **Speed:** the first card took about 19 seconds in the sandbox, which has no cache (the live site caches feed answers, so it should be quicker there; not measured until merged). The reviewed picture pool (stage 3) is the real fix. Not checked on the live site.
 - **2026-12-13, For You v2 quicker start:** the founder opened the live site and saw no change. Two causes: the switch was ignored when typed after `#`, and the first cards took over 25 seconds because the page waited for 20 finished cards. Now: the switch is read from either part of the address; cards appear in small groups (8) as soon as the first few aesthetics arrive, and the page keeps filling while you scroll. Checked locally with live feed data: first card after about 10 seconds (the feed itself is slow to answer), 36/36 checks passed on desktop and iPhone 13. Not checked on the live site until merged.
 - **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, three full runs in a row, 36/36 checks each:
