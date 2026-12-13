@@ -73,10 +73,7 @@
   // so they stay on aesthetic pages but not here. Stage 6 replaces this with a reviewed pool.
   const CHOSEN = new Set(['article', 'museum']);
   const chosen = it => it.pick ? CHOSEN.has(it.pick) : /^(Wikipedia:|The Met|Art Institute|Cleveland Museum)/.test(it.via || '');
-  // Once enough pictures are approved in Studio → For You pictures (migration 0020), only those
-  // are used: the feed then supplies songs, not pictures.
-  const APPROVED_ENOUGH = 30;
-  const okImage = it => it.kind === 'image' && !it.wiki && (it.pick === 'approved' || (!F?.approvedOnly && chosen(it))) && it.url && it.source && it.license && !RIGHTS_UNCLEAR.test(it.license) && APP().safeUrl(it.url, APP().IMG_HOSTS);
+  const okImage = it => it.kind === 'image' && !it.wiki && chosen(it) && it.url && it.source && it.license && !RIGHTS_UNCLEAR.test(it.license) && APP().safeUrl(it.url, APP().IMG_HOSTS);
 
   // ---------- the feed item adapter: one aesthetic's feed page -> eligible cards ----------
   function adapt(page, pick) {
@@ -144,30 +141,6 @@
       }
     });
   }
-  // Approved pictures load straight from the database, so the first cards appear quickly.
-  let approvedP = null;
-  const approvedList = () => (approvedP ||= fetch('/api/rh?action=foryou').then(r => r.ok ? r.json() : { items: [] }).then(j => j.items || []).catch(() => []));
-  async function addApproved() {
-    if (F.approvedLoaded) return; F.approvedLoaded = true;
-    const list = await approvedList();
-    F.approvedOnly = list.length >= APPROVED_ENOUGH;
-    const byAesthetic = new Map();
-    for (const d of list) {
-      const it = { ...(window.RH_LIBRARY?.asCard?.(d) || {}), pick: 'approved' };
-      if (!it.url || !okImage(it) || hiddenTitle(d.aesthetic_title)) continue;
-      const key = 'i:' + it.url;
-      if (F.known.has(key)) continue; F.known.add(key);
-      const c = { fmt: 'visual', key, it, aesthetic: d.aesthetic_title, why: 'a picture Rabbit Hole chose for ' + d.aesthetic_title, lane: 'approved', rank: 1 + F.r() };
-      if (!byAesthetic.has(d.aesthetic_title)) byAesthetic.set(d.aesthetic_title, []);
-      byAesthetic.get(d.aesthetic_title).push(c);
-    }
-    for (const [name, cards] of byAesthetic) {
-      // An aesthetic with three or more approved pictures also gets an invitation, led by one of them.
-      const wide = cards.length >= 3 && cards.find(c => (c.it.w || 4) >= (c.it.h || 3) * 1.15);
-      if (wide && !F.invited.has(slug(name)) && !F.known.has('inv:' + slug(name))) { F.known.add('inv:' + slug(name)); cards.splice(cards.indexOf(wide), 1); F.pool.push({ fmt: 'invite', key: 'inv:' + slug(name), cover: wide.it, aesthetic: name, why: wide.why, lane: 'approved', rank: 1 + F.r() }); }
-      F.pool.push(...cards);
-    }
-  }
   let editorialLoaded = false;
   async function addEditorial() {
     if (editorialLoaded) return; editorialLoaded = true;
@@ -223,19 +196,15 @@
   async function composePage(want = 20) {
     const out = [];
     let tries = 0;
-    await Promise.all([addApproved(), addEditorial()]);
+    await addEditorial();
     while (out.length < want && tries < 9) {
       // Keep enough variety in the pool for the caps to work.
       const aesthetics = new Set(F.pool.map(c => slug(c.aesthetic)));
       if (aesthetics.size < (F.shown.length ? 6 : 4) && F.picksTried < 400) { await fetchMore(); tries++; continue; }
       const slot = PLAN[(F.shown.length + out.length) % 20];
       // Fetch more before settling for a different format or a relaxed cap.
-      // With plenty in the pool (approved pictures), don't wait: use what's here and fetch songs
-      // and more pictures in the background.
-      const plenty = F.pool.length >= 12;
-      if (plenty && !F.bgFetch && F.picksTried < 400) F.bgFetch = fetchMore().catch(() => 0).finally(() => { F.bgFetch = null; });
-      const c = choose(slot, F.shown.concat(out), F.shown.length + out.length, !plenty && tries < 4 && F.picksTried < 400)
-        || (plenty || tries >= 4 || F.picksTried >= 400 ? choose(slot, F.shown.concat(out), F.shown.length + out.length, false) : null);
+      const c = choose(slot, F.shown.concat(out), F.shown.length + out.length, tries < 4 && F.picksTried < 400)
+        || (tries >= 4 || F.picksTried >= 400 ? choose(slot, F.shown.concat(out), F.shown.length + out.length, false) : null);
       if (!c) { if (F.picksTried >= 400 || tries >= 8) break; await fetchMore(); tries++; continue; }
       if (c.fmt === 'invite') F.invited.add(slug(c.aesthetic));
       out.push(c);
@@ -314,14 +283,9 @@
     const h = new Array(cols).fill(0);
     for (const el of grid.children) {
       if (el.hidden) continue;
-      const place = s => { let best = 0, top = Infinity; for (let i = 0; i + s <= cols; i++) { const t = Math.max(...h.slice(i, i + s)); if (t < top - 1) { top = t; best = i; } } return [best, top]; };
-      // A wide card that would sit far below the shortest column leaves a hole that later cards fill,
-      // so the reading order jumps back up the page. Such a card stays one column wide (and keeps
-      // that for this column count, so the layout settles).
-      let s = Math.min(cols, spanOf(el, cols));
-      if (el._narrowAt === cols) s = 1;
-      let [best, top] = place(s);
-      if (s > 1 && top - Math.min(...h) > 160) { el._narrowAt = cols; s = 1; [best, top] = place(1); }
+      const s = Math.min(cols, spanOf(el, cols));
+      let best = 0, top = Infinity;
+      for (let i = 0; i + s <= cols; i++) { const t = Math.max(...h.slice(i, i + s)); if (t < top - 1) { top = t; best = i; } }
       el.style.width = (cw * s + gap * (s - 1)) + 'px';
       el.style.transform = `translate(${best * (cw + gap)}px, ${top}px)`;
       const bottom = top + el.offsetHeight + gap;

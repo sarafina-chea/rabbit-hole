@@ -31,7 +31,7 @@ pull request as the work it describes.
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 | Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`). Revised by the founder (below). |
-| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged. Approved pictures (migration 0020, Studio → For You pictures) built and tested locally. Next: the `publications` table (migration 0021) for Takes, Edits and the rest. |
+| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 of 7 built: encyclopedia cards out, simpler navigation and filters, stricter pictures. Next: stage 2, the `publications` table (migration 0020). |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -47,8 +47,6 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
-
-**Status 2026-12-13 (approved pictures):** after merging, run `supabase/migrations/0020_foryou_pictures.sql` (SETUP step 26). Then open Studio → **For You pictures** and approve pictures; aim for at least 30, across many aesthetics, so For You uses only those.
 
 **Status 2026-12-13 (For You creative revision, stage 1):** nothing to run. Look at `?foryou=v2` after merging: fewer cards than before, on purpose (see the decision below). The plan is in `docs/FORYOU-CREATIVE.md`.
 
@@ -87,13 +85,6 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
-- 2026-12-13: **Approved pictures for For You** (migration 0020; `docs/FORYOU-CREATIVE.md` §9):
-  - **Built on what exists:** an approved picture is a stored discovery (made only from the feed's signed card, so its licence and source can't be invented) whose link to an aesthetic is marked `for_you`. No new picture table.
-  - **30 is the switch-over:** below 30 approved pictures, For You also uses Wikipedia article and museum pictures (stage 1's rule); from 30, only approved ones. 30 is enough for the variety rules (at most 2 per aesthetic in any 10) to work.
-  - **Turned-down pictures** are remembered per aesthetic (`foryou_skips`) and never hidden from the aesthetic's page: For You is stricter than the archive.
-  - **No paid service:** a person reviews. Studio shows how each picture was found (Wikipedia article, museum, Commons category, keyword search) to help.
-  - **Speed:** approved pictures come from one database request, so the first card no longer waits for feeds. Songs and more pictures are fetched in the background.
-  - **Layout fix:** a two-column card that would leave a gap above it stays one column wide, so reading order never jumps back up the page.
 - 2026-12-13: **For You creative-community revision adopted** (`docs/FORYOU-CREATIVE.md`, the founder's brief; it supersedes the conflicting For You parts of the Living Culture brief). Stage 1 decisions:
   - **Removed from For You:** mini discoveries, connection cards, decade labels and definition text. Invitations to a rabbit hole are now led by one of its pictures ("Fall into …"), at most one in 20 cards.
   - **Filters are Everything · Visuals · Music** for now. Reads and Collections are added when Takes and Edits exist, so no filter is ever empty.
@@ -267,7 +258,6 @@ pull request as the work it describes.
 
 ## Verified
 
-- **2026-12-13, approved pictures (0020):** on a local Postgres 16 with the Supabase stand-in: migrations 0001–0020 applied in order; the undo ran and 0020 re-applied; the security audit flags nothing about the new parts. Permissions: members and admins without two-step sign-in can't approve (no rows change); admins can approve (date set, change logged), take out, turn down and remove a turn-down; who turned a picture down is always recorded as the admin themselves; visitors and members can't read the turned-down list; admins can't set the title column directly (only the server does). For You, with a stand-in list of 35 approved pictures (the sandbox can't reach the database): first card after 0.2–0.4 s (was about 19 s), 40/40 checks passed twice in a row; with no approved pictures, 40/40 once. **Not tested:** the Studio screen and the server's approve action against a real database (the sandbox can't reach Supabase), and the live site.
 - **2026-12-13, For You creative revision stage 1:** checked locally with the working copy's feed (to test the `pick` labels), desktop 1440px and iPhone 13: **40/40 checks passed in two runs in a row** after fixing two bugs found on the way (a picture-less invitation card crashed when its picture failed; a late feed answer could add a card twice). Checked: no mini discoveries, connection cards, decade labels or definitions; one visible "For you"; no repeated All rabbit holes link; Visuals filter; no aesthetic twice in a row; at most 2 per aesthetic in any 10; no repeats; focus order; no overlaps; back button; Hide; accessibility (axe) clean; no script errors; with the switch off, home and Discover are unchanged. At 320px the page is no wider than the screen. **Speed:** the first card took about 19 seconds in the sandbox, which has no cache (the live site caches feed answers, so it should be quicker there; not measured until merged). The reviewed picture pool (stage 3) is the real fix. Not checked on the live site.
 - **2026-12-13, For You v2 quicker start:** the founder opened the live site and saw no change. Two causes: the switch was ignored when typed after `#`, and the first cards took over 25 seconds because the page waited for 20 finished cards. Now: the switch is read from either part of the address; cards appear in small groups (8) as soon as the first few aesthetics arrive, and the page keeps filling while you scroll. Checked locally with live feed data: first card after about 10 seconds (the feed itself is slow to answer), 36/36 checks passed on desktop and iPhone 13. Not checked on the live site until merged.
 - **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, three full runs in a row, 36/36 checks each:
