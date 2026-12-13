@@ -496,6 +496,7 @@
       ${p.bio ? `<p class="bio">${esc(p.bio)}</p>` : ''}
       ${site ? `<p><a href="${esc(site)}" rel="noopener noreferrer nofollow" target="_blank">${esc(new URL(site).host + new URL(site).pathname.replace(/\/$/, ''))}</a></p>` : ''}
       ${(p.favorite_aesthetics || []).length ? `<section aria-labelledby="h-fav"><h2 id="h-fav">Favorite aesthetics</h2><ul class="chips plain">${p.favorite_aesthetics.map(f => { const t = f.replace(/-/g, ' '); return `<li><a href="#t-${esc(f)}" data-title="${esc(t)}">${esc(t)}</a></li>`; }).join('')}</ul></section>` : ''}
+      <section aria-labelledby="h-pposts" id="pposts" class="pposts" hidden></section>
       <section aria-labelledby="h-cols"><h2 id="h-cols">${mine ? 'Your collections' : 'Collections'}</h2><ul class="ctiles" id="ptiles"></ul></section>
       <section aria-labelledby="h-contrib" id="pcontribs" hidden><h2 id="h-contrib">Contributions</h2><div id="pcontrib"></div></section>
       ${mine && A.me?.taken_down_at ? '<p class="say error">Your profile was made private after a report, so it can’t be made public again for now. Write to us if you think that’s a mistake.</p>' : ''}
@@ -515,6 +516,8 @@
     // What this member shared that was published (Contribute, migration 0007).
     const { data: contrib } = await sb.from('discoveries').select('*').eq('discovered_by', p.id).eq('origin', 'community').eq('status', 'published').order('created_at', { ascending: false }).limit(48);
     if (contrib?.length && window.RH_LIBRARY && window.RH_APP) { $('#pcontribs').hidden = false; window.RH_APP.mountCards($('#pcontrib'), contrib.map(window.RH_LIBRARY.asCard)); }
+    // Their posts: Takes, Edits, Finds, Originals and Manifestos (js/publications.js, migration 0021).
+    await window.RH_PUBLICATIONS?.profile(p, box, sb, mine);
     // Recognition and the Follow button (js/people.js, migration 0012).
     await window.RH_PEOPLE?.profile(p, box, sb, mine);
     // Shared Rabbit Trails (js/trails.js, migration 0014).

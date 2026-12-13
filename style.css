@@ -1117,3 +1117,46 @@ body.accounts-on .fy-card > .save { opacity: 1; }
   .fy-visual .fy-menu { bottom: auto; right: auto; left: 0; }
   .fy-visual .fy-more { position: relative; }
 }
+
+/* ---------- members' posts: upvotes, sharing, profiles, the Posts page (js/compose.js, js/publications.js) ---------- */
+.pub-foot { padding: 0 64px 10px 14px; min-height: 44px; display: flex; align-items: center; }
+.pub-vote { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; min-width: 44px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--white); color: var(--ink); font: 700 .9rem var(--ui); cursor: pointer; }
+.pub-vote:hover { background: var(--selected); }
+.pub-vote[aria-pressed="true"] { background: var(--deep-periwinkle); border-color: var(--deep-periwinkle); color: var(--white); }
+.pub-votes { font: 600 .9rem var(--ui); color: inherit; }
+.pub-red .pub-vote:not([aria-pressed="true"]) { border-color: var(--white); }
+.pub-actions .pub-vote { margin-right: 8px; min-height: 44px; }
+.fy-share { margin: 0; display: flex; gap: 14px; align-items: center; font: 600 .95rem var(--ui); }
+.pub-tiles { columns: 3 280px; column-gap: 16px; margin-top: 12px; }
+.pub-tile.fy-card { position: relative; display: inline-block; width: 100%; margin: 0 0 16px; break-inside: avoid; }
+.pposts { margin: 8px 0 24px; }
+.pubposts .dtabs { margin: 8px 0 4px; }
+.pub-kinds { list-style: none; padding: 0; margin: 16px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.pub-kindpick { display: grid; gap: 4px; padding: 16px; min-height: 96px; border-radius: 10px; border: 1.5px solid var(--ink); background: var(--white); color: var(--ink); text-decoration: none; }
+.pub-kindpick b { font: 600 1.35rem/1.1 var(--display, 'Fraunces', Georgia, serif); }
+.pub-kindpick span { font: .95rem/1.4 var(--ui); }
+.pub-kindpick:hover { background: var(--selected); }
+.pk-take { background: var(--custard); } .pk-manifesto { background: var(--deep-red); color: var(--white); border-color: var(--deep-red); }
+.pk-manifesto:hover { background: var(--deep-red); text-decoration: underline; }
+.ppics { display: grid; gap: 10px; }
+.ppicked { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.ppicked li { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--white); }
+.ppicked img, .pnopic { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; background: var(--paper); display: grid; place-items: center; font: .8rem var(--ui); text-align: center; }
+.pmeta .field { margin: 0 0 6px; }
+.pmeta .row { gap: 6px; }
+.psearch { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.psearch .field { flex: 1 1 240px; margin: 0; }
+.pgrid { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.pgrid button { width: 100%; padding: 0; border: 1.5px solid var(--control-line); border-radius: 8px; background: var(--white); cursor: pointer; text-align: left; overflow: hidden; }
+.pgrid button:hover { border-color: var(--deep-periwinkle); }
+.pgrid img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.pgrid span { display: block; padding: 4px 6px; font: .72rem/1.3 var(--ui); color: var(--muted-ink); }
+.linkish { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; font: inherit; cursor: pointer; }
+.mylist { list-style: none; padding: 0; display: grid; gap: 12px; }
+.mylist li { padding: 14px; border: 1px solid var(--rule); border-radius: 10px; background: var(--white); }
+.mylist h2 { font-size: 1.2rem; margin: 6px 0; }
+.danger-text { color: var(--deep-red); }
+@media (max-width: 560px) {
+  .ppicked li { grid-template-columns: 80px 1fr; }
+  .ppicked img, .pnopic { width: 80px; height: 80px; }
+}

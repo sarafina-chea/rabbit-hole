@@ -49,15 +49,21 @@ async function handle(action, req, res, h) {
   const MEMBER_THINGS = {
     trail: { col: 'trail_id', table: 'trails', sel: 'id,owner,is_public,taken_down_at', owner: t => t.owner, label: 'trail' },
     collection: { col: 'collection_id', table: 'collections', sel: 'id,owner,is_public,taken_down_at', owner: t => t.owner, label: 'collection' },
-    profile: { col: 'profile_id', table: 'profiles', sel: 'id,username,is_public,taken_down_at', owner: t => t.id, label: 'profile' }
+    profile: { col: 'profile_id', table: 'profiles', sel: 'id,username,is_public,taken_down_at', owner: t => t.id, label: 'profile' },
+    // A post (migration 0022): "taken down" is its status "removed".
+    publication: { col: 'publication_id', table: 'publications', sel: 'id,author,status,preview_only', owner: t => t.author, label: 'post' }
   };
   const subjectOf = () => Object.keys(MEMBER_THINGS).find(k => typeof body[MEMBER_THINGS[k].col] === 'string' && ID.test(body[MEMBER_THINGS[k].col]));
   async function memberThing(kind, id) {
     const m = MEMBER_THINGS[kind];
-    return (await db(`/rest/v1/${m.table}?select=${m.sel}&id=eq.${id}`)).data?.[0] || null;
+    const t = (await db(`/rest/v1/${m.table}?select=${m.sel}&id=eq.${id}`)).data?.[0] || null;
+    if (t && kind === 'publication') { t.is_public = t.status === 'published' && !t.preview_only; t.taken_down_at = t.status === 'removed' ? true : null; }
+    return t;
   }
-  const lockThing = (kind, id, down) => db(`/rest/v1/${MEMBER_THINGS[kind].table}?id=eq.${id}`, { method: 'PATCH',
-    body: down ? { taken_down_at: new Date().toISOString(), is_public: false } : { taken_down_at: null, is_public: true } });
+  const lockThing = (kind, id, down) => kind === 'publication'
+    ? db(`/rest/v1/publications?id=eq.${id}`, { method: 'PATCH', body: { status: down ? 'removed' : 'published' } })
+    : db(`/rest/v1/${MEMBER_THINGS[kind].table}?id=eq.${id}`, { method: 'PATCH',
+      body: down ? { taken_down_at: new Date().toISOString(), is_public: false } : { taken_down_at: null, is_public: true } });
 
   const hole = typeof body.hole === 'string' && /^[a-z0-9-]{1,120}$/.test(body.hole) ? body.hole : null;
 

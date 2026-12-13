@@ -14,6 +14,7 @@
 //                                        contributions and their review (see api/_contribute.js)
 //   POST ?action=report|copyright|dispute|resolve   reports and copyright takedowns (api/_reports.js)
 //   POST ?action=suggest|suggest-withdraw|suggest-review   suggested edits to aesthetic pages (api/_suggest.js)
+//   POST ?action=pub-images|pub-upload|pub-media|pub-delete|pub-review   members' posts (api/_publish.js)
 //
 // Everything else (profiles, settings, Studio) talks to Supabase directly from the browser
 // and is protected by the database's own rules. This function exists only for things that
@@ -30,6 +31,7 @@ const safety = require('./_safety.js');
 const contribute = require('./_contribute.js');
 const reports = require('./_reports.js');
 const suggest = require('./_suggest.js');
+const publish = require('./_publish.js');
 
 const base = () => String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const publicKey = () => process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '';
@@ -168,6 +170,10 @@ module.exports = async (req, res) => {
     }
 
     // ---------- contributions ----------
+    if (['pub-images', 'pub-upload', 'pub-media', 'pub-delete', 'pub-review'].includes(action)) {
+      return await publish.handle(action, req, res, { supa, currentUser, isAdmin, base, publicKey });
+    }
+
     if (['submit', 'resubmit', 'withdraw', 'review', 'review-media'].includes(action)) {
       return await contribute.handle(action, req, res, { supa, currentUser, isAdmin, base, publicKey });
     }
