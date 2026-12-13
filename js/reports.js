@@ -33,7 +33,7 @@
   };
   // What a report is about: a stored discovery, or a sealed live card (the server stores it first).
   // Members' own public things (migration 0017): a shared trail, a public collection, a profile.
-  const THING_COL = { trail: 'trail_id', collection: 'collection_id', profile: 'profile_id' };
+  const THING_COL = { trail: 'trail_id', collection: 'collection_id', profile: 'profile_id', publication: 'publication_id' };
   const targetOf = it => it._subject ? { [THING_COL[it._subject]]: it._id } : it._discId ? { discovery_id: it._discId, hole: it.hole || null } : { item: it, hole: it.hole || null };
   const titleOf = it => it.title || it.heading || it.big || it.q || 'this';
   const KEEP = 'rh-report-target';
@@ -157,7 +157,7 @@
     render: h => mine(h) ? copyrightPage(h.slice(10) || null) : prev.render(h)
   };
   // A "Report" button for a member's public trail, collection or profile.
-  const thingButton = (kind, id, title) => THING_COL[kind] && ID.test(id) ? `<button type="button" class="btn quiet rthing" data-rk="${kind}" data-rid="${esc(id)}" data-rt="${esc(title)}" aria-label="Report this ${kind}: ${esc(title)}">${FLAG} Report</button>` : '';
+  const thingButton = (kind, id, title) => THING_COL[kind] && ID.test(id) ? `<button type="button" class="btn quiet rthing" data-rk="${kind}" data-rid="${esc(id)}" data-rt="${esc(title)}" aria-label="Report this ${kind === 'publication' ? 'post' : kind}: ${esc(title)}">${FLAG} Report</button>` : '';
   document.addEventListener('click', e => {
     const b = e.target.closest('.rthing'); if (!b) return;
     e.preventDefault();

@@ -107,7 +107,8 @@ Pictures sit on plain white cards. Mini discovery and connection cards are gone.
 | Edit | White, a collage of up to four pictures above the caption, label "Edit" |
 | Find | White, cover picture (if any), the source's web address in the caption, label "Find" |
 | Original | White, led by the member's picture, label "Original" |
-| Demo (admins only, private preview) | Any of the above plus a pale tag "Demo · not real community content" |
+| Upvote button (on every published post card and page) | White pill with an ink outline, "▲ count"; deep periwinkle with white text once you've upvoted. On your own posts, just "N upvotes" as text |
+| "Share something" kind picker | White tiles with an ink outline; the Take tile custard, the Manifesto tile deep red with white text |
 
 Serif only for headlines; body text is sans. A written card is never only colour: the format is always named in words.
 

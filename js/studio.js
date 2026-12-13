@@ -280,7 +280,7 @@
   // ---------- Publications (migration 0021) ----------
   // Write as Rabbit Hole Editorial, review members' posts, and retire seed content from For You.
   const PFORMATS = { take: 'Take: an opinion or essay', edit: 'Edit: a curated set of pictures', find: 'Find: something worth seeing elsewhere', original: 'Original: something made by its author', manifesto: 'Manifesto: a new idea for an aesthetic' };
-  const PORIGINS = { editorial: 'Rabbit Hole Editorial', external: 'Outside recommendation (Reddit, an article…)', archive: 'Archive reference', demo: 'Demo for the private preview (admins only)' };
+  const PORIGINS = { editorial: 'Rabbit Hole Editorial', external: 'Outside recommendation (Reddit, an article…)', archive: 'Archive reference' };
   const PSTATUS = { draft: 'Draft', pending: 'Waiting for review', published: 'Published', changes_requested: 'Changes requested', rejected: 'Not accepted', removed: 'Taken down' };
   async function publications(only = 'pending', msg = '') {
     const only2 = typeof only === 'string' && PSTATUS[only] || only === 'all' ? only : 'pending';
@@ -293,16 +293,22 @@
     const who = r => r.origin === 'member' ? (people.find(p => p.id === r.author)?.username ? '@' + esc(people.find(p => p.id === r.author).username) : 'a member') : esc(PORIGINS[r.origin]);
     const { data: stageRow } = await sb.from('site_settings').select('value').eq('key', 'foryou_stage').maybeSingle();
     const stage = String(stageRow?.value ?? '1').replace(/"/g, '');
+    const { data: launchRow } = await sb.from('site_settings').select('value').eq('key', 'foryou_v2_default').maybeSingle();
+    const launched = launchRow?.value === true || launchRow?.value === 'true';
     show(`<h1>Publications</h1>
-      <p class="muted">Takes, Edits, Finds, Originals and Manifestos. Members send theirs for review; only you publish. Write your own as Rabbit Hole Editorial below. <b>Demos</b> are only ever shown to admins, in the private preview; nobody else can see them.</p>
+      <p class="muted">Takes, Edits, Finds, Originals and Manifestos. Members send theirs for review; only you publish. Write your own as Rabbit Hole Editorial below.</p>
       <p class="say ${msg ? 'ok' : ''}" id="pbsay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="pblaunch"><label><input type="checkbox" name="on" ${launched ? 'checked' : ''}> The new For You (with posts) is everyone’s For You</label> <button type="submit">Save</button>
+        <span class="muted">Off: only people who open <code>?foryou=v2</code> see it. Anyone can still go back with <code>?foryou=old</code>.</span></form>
       <form class="row" id="pbstage"><label>For You stage <select name="v">${[['1', '1 · Private preview: admins also see demos'], ['2', '2 · Early beta: no demos'], ['3', '3 · Growing community: members’ posts first'], ['4', '4 · Established: seed content only when nothing else fits']].map(([v, l]) => `<option value="${v}"${v === stage ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><button type="submit" class="quiet">Save stage</button></form>
       <div class="row" role="group" aria-label="Show">${[['pending', 'Waiting for review'], ['published', 'Published'], ['draft', 'Drafts'], ['changes_requested', 'Changes requested'], ['all', 'Everything']].map(([k, l]) => `<a class="btn-link" href="#publications/${k}"${k === only2 ? ' aria-current="page"' : ''}>${l}</a>`).join(' · ')}</div>
       <h2>${esc(PSTATUS[only2] || 'Everything')} (${rows.length})</h2>
       ${rows.length ? rows.map(r => `<article class="box wide oareq" data-id="${esc(r.id)}">
         <p><span class="pill">${esc(r.format)}</span> <span class="pill">${esc(PSTATUS[r.status])}</span>${r.origin === 'demo' ? ' <span class="pill bad">Demo</span>' : ''}${r.is_seed ? ' <span class="pill">Seed</span>' : ''}${r.retired_at ? ' <span class="pill">Retired from For You</span>' : ''}${!r.feed_eligible ? ' <span class="pill">Not in For You</span>' : ''}</p>
         <h3><a href="/#p-${esc(r.id)}" target="_blank" rel="noopener">${esc(r.title || r.concept || (r.body || '').slice(0, 80) || '(untitled)')}</a></h3>
-        <p class="muted">By ${who(r)} · ${(r.publication_images || []).length} pictures · updated ${esc(new Date(r.updated_at).toLocaleString())}</p>
+        <p class="muted">By ${who(r)} · ${(r.publication_images || []).length} pictures${(r.publication_images || []).some(i => !i.url) ? ' (some uploaded by the member: open the post to look at them before publishing)' : ''} · updated ${esc(new Date(r.updated_at).toLocaleString())}</p>
+        ${r.origin === 'member' && (r.body || r.dek) ? `<p>${esc((r.dek || r.body).slice(0, 400))}${(r.dek || r.body).length > 400 ? '…' : ''}</p>` : ''}
+        ${r.review_note && ['changes_requested', 'rejected', 'removed'].includes(r.status) ? `<p class="muted">Your note: ${esc(r.review_note)}</p>` : ''}
         ${r.origin === 'member' && r.status === 'pending' ? `<label>Message to the member (needed when asking for changes or not accepting)<textarea name="note" rows="2" maxlength="1000"></textarea></label>` : ''}
         <div class="row">
           ${r.status !== 'published' ? '<button type="button" data-pb="publish">Publish</button>' : '<button type="button" class="quiet" data-pb="unpublish">Back to draft</button>'}
@@ -338,6 +344,14 @@
       </form>`);
     const out = $('#pbsay');
     directoryNames().then(n => { if ($('#pblist')) $('#pblist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+    $('#pblaunch').onsubmit = async e => {
+      e.preventDefault();
+      const on = e.target.on.checked;
+      if (on && !confirm('Make the new For You everyone’s For You? Visitors will see members’ posts there.')) return;
+      const { data: done, error: err } = await sb.from('site_settings').update({ value: on }).eq('key', 'foryou_v2_default').select('key');
+      if (err || !done?.length) return say(out, err?.message || 'Run migration 0022 first (docs/SETUP-ACCOUNTS.md, step 27).');
+      say(out, on ? 'The new For You is now everyone’s (within a few minutes).' : 'The old For You is back for everyone.', true);
+    };
     $('#pbstage').onsubmit = async e => {
       e.preventDefault();
       const { error: err } = await sb.from('site_settings').update({ value: Number(e.target.v.value) }).eq('key', 'foryou_stage');
@@ -348,8 +362,9 @@
     main.querySelectorAll('[data-pb]').forEach(b => b.onclick = async () => {
       const card = b.closest('[data-id]'), id = card.dataset.id, r = rows.find(x => x.id === id), act = b.dataset.pb;
       const note = card.querySelector('[name=note]')?.value.trim() || null;
-      const patch = { publish: { status: 'published' }, unpublish: { status: 'draft' }, retire: { retired_at: new Date().toISOString() }, unretire: { retired_at: null },
-        changes: { status: 'changes_requested', review_note: note }, reject: { status: 'rejected', review_note: note }, remove: { status: 'removed' } }[act];
+      const patch = { retire: { retired_at: new Date().toISOString() }, unretire: { retired_at: null } }[act];
+      // Decisions go through the server: publishing moves a member's own pictures into public storage and tells them.
+      const decision = { publish: 'publish', unpublish: 'draft', changes: 'changes', reject: 'reject', remove: 'remove' }[act];
       if ((act === 'changes' || act === 'reject') && !note) return say(out, 'Write a short message to the member first.');
       if (act === 'delete') {
         if (!confirm('Delete this for good? This can’t be undone.')) return;
@@ -360,14 +375,14 @@
       if (act === 'edit') {
         f.id.value = r.id; f.format.value = r.format; f.origin.value = r.origin; f.title.value = r.title || ''; f.concept.value = r.concept || ''; f.dek.value = r.dek || ''; f.body.value = r.body || '';
         f.cover_url.value = r.cover_url || ''; f.cover_alt.value = r.cover_alt || '';
-        f.pics.value = (r.publication_images || []).sort((a, z) => a.position - z.position).map(i => [i.url, i.alt, i.credit || '', i.license || '', i.source_url || ''].join(' | ')).join('\n');
+        f.pics.value = (r.publication_images || []).filter(i => i.url).sort((a, z) => a.position - z.position).map(i => [i.url, i.alt, i.credit || '', i.license || '', i.source_url || ''].join(' | ')).join('\n');
         f.links.value = (r.links || []).map(l => l.url + ' | ' + (l.label || '')).join('\n');
         const s = r.source || {}; f.s_url.value = s.url || ''; f.s_platform.value = s.platform || ''; f.s_author.value = s.author || ''; f.s_title.value = s.title || '';
         f.aes.value = (r.aesthetic_titles || []).join(', '); f.attribution.value = r.attribution || ''; f.license.value = r.license || '';
         f.scrollIntoView(); f.title.focus(); return;
       }
-      const { error: err } = await sb.from('publications').update(patch).eq('id', id);
-      if (err) return say(out, err.message);
+      if (decision) { try { await call('pub-review', { id, decision, note }); } catch (x) { return say(out, x.message); } }
+      else { const { error: err } = await sb.from('publications').update(patch).eq('id', id); if (err) return say(out, err.message); }
       publications(only2, { publish: 'Published.', unpublish: 'Back to draft.', retire: 'Retired from For You. Its page still works.', unretire: 'Back in For You.', changes: 'Changes requested. The member sees your message.', reject: 'Not accepted. The member sees your message.', remove: 'Taken down.' }[act]);
     });
     f.onreset = () => { f.id.value = ''; };
@@ -749,7 +764,7 @@
   const REASON = { copyright: 'Copyright notice', hate: 'Hate or extremism', harassment: 'Harassment', sexual: 'Sexual content', violence: 'Violence or gore', self_harm: 'Self-harm', spam: 'Spam or scam', misinformation: 'Wrong information', wrong_aesthetic: 'Wrong aesthetic', other: 'Something else' };
   const REPSTATUS = { open: 'Waiting', disputed: 'Disputed by the contributor', removed: 'Taken down', kept: 'Kept', restored: 'Put back' };
   async function reports(only = 'waiting', msg = '') {
-    let q = sb.from('reports').select('*, discoveries(id, title, kind, media_url, source_url, status, origin, data), trails(id, title, is_public, taken_down_at), collections(id, title, is_public, taken_down_at)').order('created_at', { ascending: only === 'waiting' }).limit(100);
+    let q = sb.from('reports').select('*, discoveries(id, title, kind, media_url, source_url, status, origin, data), trails(id, title, is_public, taken_down_at), collections(id, title, is_public, taken_down_at), publications(id, title, concept, format, status)').order('created_at', { ascending: only === 'waiting' }).limit(100);
     q = only === 'waiting' ? q.in('status', ['open', 'disputed']) : only === 'all' ? q : q.eq('status', only);
     const res = await q;
     if (res.error) return show(`<h1>Reports</h1><p class="say error">Reports aren’t set up yet. Run <code>supabase/migrations/0009_reports.sql</code> (docs/SETUP-ACCOUNTS.md, step 15), then reload.</p><p class="muted">(${esc(res.error.message)})</p>`);
@@ -762,16 +777,16 @@
       const { data } = await sb.from('reports').select('target_user, discovery_id').eq('kind', 'copyright').eq('status', 'removed').in('target_user', targets);
       for (const x of data || []) (strikes[x.target_user] ||= new Set()).add(x.discovery_id);
     }
-    const keyOf = r => r.discovery_id || r.trail_id || r.collection_id || r.profile_id;
+    const keyOf = r => r.discovery_id || r.trail_id || r.collection_id || r.profile_id || r.publication_id;
     const others = {};   // how many reports each item has in this list
     for (const r of rows) others[keyOf(r)] = (others[keyOf(r)] || 0) + 1;
     // Members' own things (migration 0017): a shared trail, a public collection, a profile.
     const uname = id => people.find(x => x.id === id)?.username;
     const thing = r => {
-      const t = r.subject === 'trail' ? r.trails : r.subject === 'collection' ? r.collections : null;
+      const t = r.subject === 'trail' ? r.trails : r.subject === 'collection' ? r.collections : r.subject === 'publication' ? r.publications && { ...r.publications, title: r.publications.title || r.publications.concept || 'A ' + r.publications.format } : null;
       const name = r.subject === 'profile' ? (uname(r.profile_id) ? '@' + uname(r.profile_id) : 'a profile') : t?.title || r.subject;
-      const href = r.subject === 'trail' ? '/#trail-' + r.trail_id : r.subject === 'collection' ? '/#c-' + r.collection_id : uname(r.profile_id) ? '/#u-' + uname(r.profile_id) : '';
-      const label = { trail: 'Shared trail', collection: 'Public collection', profile: 'Profile' }[r.subject];
+      const href = r.subject === 'trail' ? '/#trail-' + r.trail_id : r.subject === 'collection' ? '/#c-' + r.collection_id : r.subject === 'publication' ? '/#p-' + r.publication_id : uname(r.profile_id) ? '/#u-' + uname(r.profile_id) : '';
+      const label = { trail: 'Shared trail', collection: 'Public collection', profile: 'Profile', publication: 'Post' }[r.subject];
       return { name, href, label, gone: r.subject !== 'profile' && !t };
     };
     const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer nofollow">${esc(u.length > 70 ? u.slice(0, 70) + '…' : u)}</a>` : '';

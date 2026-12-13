@@ -347,14 +347,17 @@ What it adds (the screens come in the next pull requests):
 
 **Undo:** `supabase/rollback/0021_publications.sql`. It deletes every post.
 
-## 27. Optional: add the demo posts for the private preview (1 minute)
+## 27. Turn on members' posts: sharing, upvotes and reporting (1 minute)
 
-This lets you see what Takes, Edits, Finds, Originals and Manifestos look like before any member writes one.
+(The demo posts from the previous version of this step are gone: this migration deletes them, as you asked.)
 
-1. Open Supabase → **SQL Editor** → **New query**.
-2. Paste all of `supabase/seed/preview-demos.sql` and press **Run**. Look for **Success. No rows returned.**
-3. Sign in on the site as yourself (admin), then open `https://rabbit-hole-kappa-three.vercel.app/?foryou=v2#discover`. The demo posts are mixed into For You, each tagged "Demo · not real community content".
+Run `supabase/migrations/0022_member_posts.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
 
-Only admins see them, and only while **Studio → Publications → For You stage** is 1. Visitors and members never see them: the database hides them.
+What it turns on:
+- **Sharing.** Signed-in members get **Share something** (at `#share`, on For You, on their profile and on the Posts page). They pick Take, Edit, Find, Original or Manifesto, write it, save drafts, and press **Send for review**. Nothing is public until you publish it in **Studio → Publications**. They get a notification when you decide.
+- **Pictures.** For Edits, Finds and Manifestos, members pick pictures from Rabbit Hole's picture search or their saved finds; each keeps its credit and licence. For Originals they upload their own picture, which stays private until you publish the post. **Uploads follow your existing switch: Studio → Switches → picture uploads.** While uploads are off, Originals can't be posted (the other four kinds work).
+- **Upvotes.** One per member per post, not on your own. Everyone sees the count; nobody sees who upvoted.
+- **Reporting posts**, like trails and profiles. Decide in Studio → Reports.
+- **A launch switch** in Studio → Publications: "The new For You (with posts) is everyone's For You". It's off. Until you turn it on, only people who open `?foryou=v2` see the new For You; posts still show on the Posts page (`#posts`) and on profiles.
 
-**Undo:** run `supabase/seed/preview-demos-undo.sql`. It deletes only demo posts.
+**Undo:** `supabase/rollback/0022_member_posts.sql`. It deletes every upvote, every report about a post, and pictures still waiting for review. It can't bring the demo posts back.

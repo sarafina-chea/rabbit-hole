@@ -31,9 +31,24 @@
     let q = new URLSearchParams(location.search).get('foryou');
     const h = location.hash.match(/[?&]foryou=(v2|old)\b/);
     if (h) { q = h[1]; history.replaceState(null, '', location.pathname + location.search + location.hash.replace(/[?&]foryou=(v2|old)\b/, '')); }
-    if (q === 'v2') store('rh-foryou', 'v2');
-    if (q === 'old') store('rh-foryou', null);
-    return store('rh-foryou') === 'v2';
+    if (q === 'v2' || q === 'old') store('rh-foryou', q);
+    const mine = store('rh-foryou');
+    // Otherwise: the founder's switch (Studio → Publications), remembered from the last visit.
+    return mine ? mine === 'v2' : store('rh-fy-default') === '1';
+  })();
+  // Check the founder's switch in the background; if it changed, show the right For You once.
+  (async () => {
+    try {
+      const cfg = await (window.RH_ACCOUNT?.ready || fetch('/api/rh?action=config').then(r => r.json()));
+      if (!cfg?.enabled) return;
+      const r = await fetch(cfg.url + '/rest/v1/site_settings?select=value&key=eq.foryou_v2_default', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key } });
+      if (!r.ok) return;
+      const v = (await r.json())?.[0]?.value, on = v === true || v === 'true' ? '1' : '0';
+      if (store('rh-fy-default') === on) return;
+      store('rh-fy-default', on);
+      const h = location.hash.replace(/^#/, '');
+      if (!store('rh-foryou') && (h === '' || h === 'discover') && !sessionStorage.getItem('rh-fy-reloaded')) { sessionStorage.setItem('rh-fy-reloaded', '1'); location.reload(); }
+    } catch {}
   })();
   window.RH_FORYOU = { on: ON };
   if (!ON) return;
@@ -144,6 +159,8 @@
   // Members' and Rabbit Hole Editorial's publications (js/publications.js, migration 0021).
   async function addPubs() {
     if (F.pubsLoaded || !window.RH_PUBLICATIONS) return; F.pubsLoaded = true;
+    // People this member follows (private to them), so their posts rank higher.
+    try { const sb = ACC()?.session && await ACC().client(); if (sb) F.people = new Set(((await sb.from('member_follows').select('followee').limit(1000)).data || []).map(x => x.followee)); } catch {}
     const { list, stage } = await window.RH_PUBLICATIONS.forFeed().catch(() => ({ list: [], stage: 1 }));
     for (const p of list) {
       const key = 'p:' + p.id;
@@ -154,7 +171,10 @@
       const seed = p.is_seed || p.origin !== 'member';
       const shift = stage >= 4 ? (seed ? -2 : 0.4) : stage === 3 ? (seed ? -0.4 : 0.4) : 0;
       const why = p.origin === 'member' ? 'a member’s ' + window.RH_PUBLICATIONS.FORMAT[p.format].label + (a ? ' about ' + a : '') : 'from Rabbit Hole Editorial' + (a ? ', about ' + a : '');
-      F.pool.push({ fmt: p.format, key, pub: p, aesthetic: a, group: a ? slug(a) : 'by:' + p.author + ':' + p.format, why, lane: 'publications', rank: 1.2 + shift + F.r() });
+      // Rank: upvotes and newness (RH_PUBLICATIONS.hot), people you follow, aesthetics you follow, and some chance.
+      const followed = (F.people?.has(p.author) ? 0.5 : 0) + ((p.aesthetics || []).some(x => DISC().marks?.().marks.get(x)?.kind === 'follow') ? 0.3 : 0);
+      F.pool.push({ fmt: p.format, key, pub: p, aesthetic: a, group: a ? slug(a) : 'by:' + p.author + ':' + p.format, why: why + (F.people?.has(p.author) ? ' (you follow them)' : ''), lane: 'publications',
+        rank: 1.0 + shift + 0.5 * window.RH_PUBLICATIONS.hot(p) + followed + F.r() * 0.6 });
     }
   }
   let editorialLoaded = false;
@@ -247,9 +267,10 @@
   }
   function menu(c) {
     const a = c.aesthetic;
-    if (!a) return `<details class="fy-more"><summary aria-label="More about this card: why it’s here"><span aria-hidden="true">•••</span></summary>
-      <div class="fy-menu"><p><b>Why this?</b> ${esc(c.why ? c.why[0].toUpperCase() + c.why.slice(1) : 'Part of today’s mix')}.</p></div></details>`;
-    const canReport = !!(c.it && (c.it.sig || c.it._discId));
+    const reportPub = c.pub && c.pub.origin === 'member' && c.pub.author !== ACC()?.session?.user?.id ? '<button type="button" data-act="report">Report</button>' : '';
+    if (!a) return `<details class="fy-more"><summary aria-label="More about this card: why it’s here${reportPub ? ', report' : ''}"><span aria-hidden="true">•••</span></summary>
+      <div class="fy-menu"><p><b>Why this?</b> ${esc(c.why ? c.why[0].toUpperCase() + c.why.slice(1) : 'Part of today’s mix')}.</p>${reportPub}</div></details>`;
+    const canReport = !!(c.it && (c.it.sig || c.it._discId)) || !!reportPub;
     return `<details class="fy-more"><summary aria-label="More about this card: why it’s here, more or less like it, hide, report"><span aria-hidden="true">•••</span></summary>
       <div class="fy-menu"><p><b>Why this?</b> ${esc(c.why ? c.why[0].toUpperCase() + c.why.slice(1) : 'Part of today’s mix')}.</p>
       <button type="button" data-act="more">More like this</button><button type="button" data-act="less">Less like this</button>
@@ -377,6 +398,7 @@
     $('#app').innerHTML = `<section class="fy wrap" aria-labelledby="fyh">
       <div class="fy-top"><h1 id="fyh" class="sr-only" tabindex="-1">For you</h1>
         <nav class="fy-tabs" aria-label="Discover">${tabs.map(([h, l]) => `<a href="${h}"${h === '#discover' ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
+        <p class="fy-share"><a class="btn" href="#share">Share something</a> <a href="#posts">All posts</a></p>
         <form class="fy-search" role="search"><label for="fyq" class="sr-only">Search aesthetics or any topic</label><input id="fyq" type="search" placeholder="Search aesthetics or any topic" autocomplete="off"><button class="btn" type="submit">Search</button></form></div>
       <div class="fy-filter" role="group" aria-label="Show">${filterTabs(pubKinds).map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
         <button type="button" class="fy-refresh" id="fyrefresh">Start a fresh mix</button></div>
@@ -452,7 +474,7 @@
     const b = e.target.closest('.fy-menu button'); if (!b) return;
     const el = b.closest('.fy-card'), c = el._fy, a = slug(c.aesthetic), toast = m => window.RH_LIBRARY?.toast?.(m);
     b.closest('details').open = false;
-    if (b.dataset.act === 'report') return window.RH_REPORTS?.open(c.it, b);
+    if (b.dataset.act === 'report') return c.pub ? window.RH_REPORTS?.open({ _subject: 'publication', _id: c.pub.id, title: c.pub.title || c.pub.concept || 'this post' }, b) : window.RH_REPORTS?.open(c.it, b);
     if (b.dataset.act === 'more') { F.boost.add(a); F.less.delete(a); return toast('You’ll see more from ' + c.aesthetic + ' during this visit.'); }
     if (b.dataset.act === 'less') {
       F.less.add(a); F.boost.delete(a); F.pool = F.pool.filter(x => slug(x.aesthetic) !== a);

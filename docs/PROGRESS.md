@@ -31,7 +31,7 @@ pull request as the work it describes.
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 | Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`). Revised by the founder (below). |
-| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). The `publications` table (migration 0021) is built and tested locally. Post cards, post pages and Studio → Publications are built and tested locally, with seven labelled demo posts the founder can add. Next: the composer for members. Picture relevance is the last step before launch. |
+| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). The `publications` table (migration 0021) is built and tested locally. Post cards, post pages, Studio → Publications, and members' posts (sharing, pictures, upvotes, reports, profiles, Posts page; migration 0022) are built and tested locally. Next: the founder runs 0022 and tries it; then the launch switch. Picture relevance is the last step before launch. |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -48,7 +48,7 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
-**Status 2026-12-13 (post pages):** after merging, optionally run `supabase/seed/preview-demos.sql` (SETUP step 27) to see seven labelled demo posts. Only admins see them, and only while Studio → Publications has the For You stage at 1. Undo: `supabase/seed/preview-demos-undo.sql`.
+**Status 2026-12-13 (members' posts):** after merging, run `supabase/migrations/0022_member_posts.sql` (SETUP step 27). It deletes the demo posts. To let members post Originals, turn on picture uploads in Studio → Switches. When you're happy, turn on "The new For You is everyone's For You" in Studio → Publications.
 
 **Status 2026-12-13 (publications):** after merging, run `supabase/migrations/0021_publications.sql` (SETUP step 26). Nothing visible changes yet.
 
@@ -90,6 +90,14 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-13: **Members' posts** (migration 0022; `docs/FORYOU-CREATIVE.md` stage 4 and "How posts are ranked"):
+  - **Every post is reviewed first.** Members write and send for review; only editors publish. Changing a published post (words or pictures) sends it back.
+  - **Pictures are checked by the server, never trusted from the browser.** Picked pictures must carry the feed's seal (so the credit and licence are real) or come from the member's saved finds, with a clear open licence, from known picture sites. A member's own pictures are stripped of location data, stored privately, and made public only when an editor publishes the post.
+  - **Upvotes, not likes or follower counts.** One per member per post, not on your own; counts are public, voters are private. Ranking uses upvotes with diminishing returns plus newness that halves every three days.
+  - **Uploads follow the existing uploads switch**, so Originals wait until the founder opens uploads.
+  - **The new For You stays behind a switch** (Studio → Publications); posting works now regardless, through `#share`, `#posts` and profiles.
+  - **Demo posts deleted** (founder's request); the seed file is gone.
 
 - 2026-12-13: **Post pages and cards** (`docs/FORYOU-CREATIVE.md` stage 3):
   - Every publication has its own page at `#p-<id>`, which can be shared. For You cards link there.
@@ -280,6 +288,13 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-13, members' posts (local copy, with a stand-in for Supabase: the real migrations and database rules on a local Postgres through PostgREST, plus a fake sign-in and storage service):
+  - Database: 0022 applies, undoes and re-applies; 17 permission checks (upvotes only on others' published posts, once each, not when restricted; voters private, counts public; members can't write picture rows; bad storage paths refused; reports on posts; taken-down posts locked).
+  - Server: 39 checks, including picture licences that were changed in the browser refused, unclear licences and unknown sites refused, other members locked out, uploads only with "I made this" and when uploads are on, private previews only for the author, publishing moving the picture to public storage and deleting the private copy, notifications, reports, deleting. **One real bug found and fixed:** saving a mix of kept and new pictures failed.
+  - Browser: 33 checks as two members and a visitor: sharing an Edit with searched pictures (reorder, describe, aesthetics), a Take (draft, then review), an Original with an uploaded picture and its private preview; Your posts; Posts page (Popular, New); upvoting, remembering, taking back; Report button; profile posts; For You cards with upvotes; visitors sent to sign in; accessibility scans (axe) on four pages. **One real bug found and fixed:** the post page couldn't preview a picture waiting for review.
+  - Studio: 6 checks (waiting posts listed, asking for changes needs a note, the launch switch saves). Launch switch: visitors get the new For You only when it's on, and `?foryou=old` still works.
+  - **Not tested:** the real Supabase (sign-in, storage) and Vercel; real phones; the picture search against live sources inside the composer (it uses the same feed as For You).
 
 - 2026-12-13, post pages (local copy, mocked database answers because this sandbox can't reach Supabase): 18 checks passed on desktop (1440 wide) and iPhone 13, plus an automatic accessibility scan (axe) of two post pages with no problems: publication cards appear in For You and link to their pages; a demo is hidden from a visitor and its page says Not found; member byline links to the profile; Reads and Collections filters appear; the Edit page shows its four pictures with credits and licences; the Manifesto's subheadings render; the outside-recommendation box credits the original; a missing post says Not found; no page errors. The existing 40 For You checks still all pass. The demo seed was run twice on a local copy of the database (second run adds nothing): seven posts published, all admin-only. **Not tested:** Studio → Publications in a browser (it needs a signed-in admin with two-factor), and the demos as an admin on the real site.
 

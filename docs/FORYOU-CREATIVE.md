@@ -219,8 +219,10 @@ expression is our community. For You is where the two come together.**
    fields, with an undo (0020 was the retired picture review). The founder runs it.
 3. **Built.** Card designs for the five formats, publication pages (`#p-…`), Studio → Publications
    (write as Rabbit Hole Editorial, review, retire, For You stage), labelled demos
-   (`supabase/seed/preview-demos.sql`).
-4. Composer ("What do you have to share?"), drafts, editing, deleting; profile as publication.
+   (removed again in stage 4, at the founder's request).
+4. **Built (migration 0022).** Composer ("What do you have to share?") at `#share`, drafts, editing,
+   deleting (`#my-posts`), members' pictures, upvotes, reporting posts, posts on profiles, the Posts
+   page (`#posts`), and a launch switch in Studio → Publications. Demo posts removed.
 5. Preview content: the founder approves each Editorial piece and each external source before it
    goes in; labelled demos for the private preview only.
 6. Seed retirement controls, end-to-end demonstration, accessibility and performance testing.
@@ -230,3 +232,20 @@ expression is our community. For You is where the two come together.**
    like, keeps the good ones for For You and flags uncertain ones. Until then For You keeps the
    interim rule (Wikipedia article and museum pictures). A manual Studio review queue was built
    and removed on 2026-12-13 at the founder's request (PR #39, reverted).
+
+## How posts are ranked (built 2026-12-13)
+
+One score, used for **Popular** on the Posts page and inside For You:
+
+- **Upvotes, with diminishing returns:** `0.6 × log2(1 + upvotes)`. The first few upvotes matter most, so a handful of friends can't bury everyone else, and a post with 1,000 upvotes isn't 1,000 times more visible.
+- **Newness that fades:** `1.5 × ½^(hours since published ÷ 72)`. A new post starts with a boost worth about seven upvotes; it halves every three days. Good new posts reach people quickly, and old ones don't stay on top forever.
+
+For You adds, per person:
+- **+0.5** if you follow the author, **+0.3** if the post is about an aesthetic you follow;
+- **some chance**, so two visits never look the same;
+- the **For You stage** (Studio → Publications): from stage 3, members' posts are lifted and seed content steps back.
+
+Then For You's layout rules decide *where* a post goes: a fixed rhythm of slots (pictures, Takes,
+Edits, Finds, songs, a Manifesto, invitations) across every 20 cards, at most 2 from one aesthetic
+in 10, never two of the same kind side by side, at most 3 songs in 10. The highest-scoring post that
+fits each slot gets it. **New** on the Posts page is simply newest first.
