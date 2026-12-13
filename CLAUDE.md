@@ -6,7 +6,7 @@ Start every session by reading these three files:
 - `docs/AUDIT-AND-PLAN.md`: the Phase 0 audit, roadmap and reasons.
 - `docs/PROGRESS.md`: what is done, verified, decided, and waiting on the founder. Update it with every pull request.
 
-Also read `docs/LIVING-CULTURE.md`, the founder's product direction (v2.1). Its section 11 makes For You the flagship and sets the order of work.
+Also read `docs/LIVING-CULTURE.md`, the founder's product direction (v2.1). Its section 11 makes For You the flagship. Then read `docs/FORYOU-CREATIVE.md`, the founder's creative-community revision: where the two conflict about For You, it wins, and its plan sets the order of work.
 
 For anything visual, also read `docs/BRAND.md`: the brand colours, logo files and rules. Use its colour roles (`--action`, `--link`, `--selected` and the rest), never new colours, and leave each aesthetic world's own theme alone.
 

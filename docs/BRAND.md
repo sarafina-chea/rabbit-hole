@@ -91,18 +91,18 @@ The founder's rule: **every rabbit hole should feel different, but they should a
 - Optional extra fields: `titleStyle` (`italic`) and `leadFont` (`heading` or `body`, for the first paragraph).
 - The old look is still there: `?look=classic` shows it, and `"layout": "classic"` in a theme keeps it for one aesthetic.
 
-### For You v2 cards (from 2026-12-13, `docs/LIVING-CULTURE.md` §11.3)
+### For You v2 cards (from 2026-12-13, `docs/FORYOU-CREATIVE.md` §12)
 
-Pictures sit on plain white cards. Brand colour goes only on the few text cards, and each one has a text label, so colour is never the only signal:
+Pictures sit on plain white cards. Mini discovery and connection cards are gone. Each card has a text label, so colour is never the only signal:
 
 | Card | Look |
 | --- | --- |
-| Mini discovery | Custard with ink, label "Mini discovery" |
-| Connection | Deep periwinkle with white, label "Connection" |
+| Picture | White, image-led, caption below |
+| Rabbit hole invitation | White, led by a picture, label "Rabbit hole", "Fall into …" link |
 | Editor's pick | Pale periwinkle caption, label "Editor’s pick" |
-| Rabbit hole invitation | White, deep periwinkle "Explore" button |
+| Song | White, label "Listen" |
 
-Each aesthetic's own theme is never used for For You cards.
+Coming with the five publication formats (suggested by the founder, not mandatory): periwinkle for selected Takes; custard for short opinions, observations and prompts; deep periwinkle for editorial features; deep red for occasional Manifestos; neutral, image-led layouts for Edits, Finds and Originals. Expressive serif only for selected headlines; sans for body text. No long serif paragraphs in narrow coloured cards.
 
 ## Checks
 

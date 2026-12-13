@@ -3,6 +3,8 @@ Version 2.1 · Product direction update for Claude Code
 
 Priority amendment: section 11 makes For You the flagship experience and supersedes conflicting implementation ordering. All other requirements remain in force.
 
+> **Superseded in part (2026-12-13):** `docs/FORYOU-CREATIVE.md`, the founder's creative-community revision, replaces any For You content requirement here that conflicts with it (mini discoveries, connection cards, definition-led invitations, the content mix). Everything else here still stands.
+
 ## Mission and authority
 Rabbit Hole is a living cultural discovery platform: explore aesthetics, understand their origins, discover perspectives, develop taste and contribute to culture. Stay curious. Do not build another Pinterest clone, newsletter service or video-first social network. The organizing unit is the cultural subject, not the author or isolated image. Authors remain credited and followable. Preserve the existing aesthetic encyclopedia as the foundation.
 
