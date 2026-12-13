@@ -229,6 +229,8 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-13, username fix:** reproduced the founder's report locally. Without migration 0019 on the database, a new username saved but the site couldn't read it back, so Settings and Contribute kept asking for one (and uploads stayed locked). With the fix, a new member's username saves and is remembered after a reload, with and without 0019 (`e2e-username.js`, 5/5 checks each way). Saving now also refuses to say "Saved." if no profile record was changed.
+
 - **2026-12-12, Phase 1 pilot:** desktop (1440px) and iPhone 13 screenshots of 90s Butter Mom, plus Rococo, Dark Academia, Cottagecore and Y2K previewed with `?look=modern`. axe: 0 problems on 90s Butter Mom and on 40 aesthetics previewed in the new look (one contrast problem found and fixed by darkening muted text). Phone check: no card button covers text. No cards overlap in the grid at 1440px or 390px. Tests: pages 32/32, library 59/59, reactions 22/22, reports 41/41, discover 39/39, trails 29/29. Not rerun: connections and editorial (the test machine restarted mid-run).
 - **2026-12-12, phone card buttons:** an iPhone 13 check signed in as a member found 145 places on 4 pages where a card button covered text, a label or another button; after the fix, 0 on Cottagecore, 90s Butter Mom, Discover, Dark Academia, Rococo and Y2K. axe found no problems on those 6 pages on the phone. Tests: pages 32/32, library 59/59, reactions 22/22, reports 41/41. Not checked: real phones, and pictures from hosts this machine can't reach.
 - **2026-12-11, Phase 8 passes and migration 0019 (private settings):** 0019 applied, undone and reapplied locally.

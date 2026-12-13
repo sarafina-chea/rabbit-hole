@@ -53,7 +53,16 @@
       A.sb.rpc('my_profile').maybeSingle(),            // your own settings stay private (migration 0019)
       A.sb.from('user_roles').select('role, restricted, suspended').eq('user_id', id).maybeSingle()
     ]);
-    A.me = p.data || null; A.role = r.data || null;
+    let me = p.data || null;
+    // If migration 0019 hasn't been run yet, my_profile() doesn't exist. Read the profile directly
+    // instead, so a saved username is still seen (otherwise saving looks like it did nothing).
+    if (!me && p.error) {
+      const q = await A.sb.from('profiles').select('*').eq('id', id).maybeSingle();
+      me = q.data || null;
+      if (!me) { const q2 = await A.sb.from('profiles').select('id, username, display_name, bio, website, avatar_path, cover_path, is_public, created_at, favorite_aesthetics, avatar_discovery, cover_discovery').eq('id', id).maybeSingle(); me = q2.data || null; }
+      if (p.error) console.warn('my_profile() failed; has migration 0019 been run?', p.error.message);
+    }
+    A.me = me; A.role = r.data || null;
   }
 
   function nav() {
@@ -332,9 +341,12 @@
       if (!v.username || !/^[a-z0-9_]{3,30}$/.test(v.username)) return say(fp, 'Use 3–30 lowercase letters, numbers or underscores.');
       if (v.website && !httpsUrl(v.website)) return say(fp, 'The website must start with https://');
       busy(fp, true);
-      const { error } = await sb.from('profiles').update(v).eq('id', user.id);
+      const { data: rows, error } = await sb.from('profiles').update(v).eq('id', user.id).select('id');
       busy(fp, false);
       if (error) return say(fp, explain(error));
+      // An update that matches no row isn't an error to the database, so check: it means this
+      // account has no profile row, and saying "Saved." would be untrue.
+      if (!rows || !rows.length) return say(fp, 'Your profile couldn’t be saved: this account has no profile record yet. Please tell us through Feedback.');
       const first = !A.me?.username;
       await refreshMe(); nav(); say(fp, 'Saved.', 'ok');
       // First time a username is chosen: offer the optional welcome step.
