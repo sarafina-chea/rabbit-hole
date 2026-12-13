@@ -312,7 +312,7 @@
         const u = safeUrl(it.url, IMG_HOSTS);
         if (!u) return null;
         const ratio = Math.max(.5, Math.min(2.2, (it.w || 4) / (it.h || 3)));
-        el._ratio = ratio;
+        el._ratio = ratio; el._n = S.imgN = (S.imgN || 0) + 1;
         if (it.feature) el.classList.add('feature');
         if (!SHOWN.has(it)) SHOWN.set(it, cleanTitle(it.title));   // kept off the card itself: its fields are sealed by the server
         const shown = SHOWN.get(it), name = shown || 'Untitled picture' + (it.about ? ' from ' + it.about : '');
@@ -324,7 +324,9 @@
         if (!audio) return null;
         el.dataset.preview = audio;
         const play = `<button class="play" type="button" aria-label="Play a preview of ${esc(it.title)} by ${esc(it.artist)}"><span aria-hidden="true">▶</span></button>`;
-        const meta = `<b>${esc(it.title)}</b><small>${hole(it.artist, esc(it.artist))}${it.year ? ' · ' + esc(it.year) : ''}</small>`;
+        // The song is a rabbit hole too: "Rock Lobster" -> its own page -> The B-52's -> new wave...
+        const song = String(it.title).replace(/\s*[([].*?[)\]]/g, '').replace(/\s+-\s+.*$/, '').trim() || it.title;
+        const meta = `<b>${hole(song + ' (' + it.artist + ' song)', esc(it.title), 'songlink')}</b><small>${hole(it.artist, esc(it.artist))}${it.year ? ' · ' + esc(it.year) : ''}</small>`;
         const apple = `<p class="src">Preview ${ext(it.link, 'on Apple Music')}</p>`;
         el.classList.add(r() < .45 ? 'cover' : 'row');
         html = el.classList.contains('cover')
@@ -415,10 +417,15 @@
         const ratio = el._ratio || 1;
         el.classList.toggle('crop', false);
         if (it.feature) return ratio > 1.25 ? huge : wide;
-        if (c <= 2) return 1;
-        if ((it.hi || it.art) && ratio >= 1.15 && r < .38) return r < .08 ? huge : wide;
-        if (it.art && ratio < .9 && r < .22 && c >= 4) return wide;   // a tall painting, shown large
-        if (r > .82 && ratio > .8 && ratio < 1.7) el.classList.add('crop'); // a small square
+        // A rhythm that keeps going all the way down, not only at the top: every few
+        // pictures one is shown large, now and then a wide one fills the whole row like a
+        // magazine spread, and some are small squares. (_n counts pictures on this page.)
+        const n = el._n || 0;
+        if (c <= 2) return n % 4 === 2 && ratio > 1.15 ? c : 1;      // phone: every 4th wide picture runs full width
+        if (n % 9 === 5 && ratio >= 1.45 && c >= 4) return c;       // a spread
+        if (n % 3 === 1) return ratio > 1.1 ? huge : wide;          // a big one
+        if ((it.hi || it.art) && ratio >= 1.15 && r < .3) return wide;
+        if (r > .7 && ratio > .7 && ratio < 1.8) el.classList.add('crop'); // a small square
         return 1;
       }
       case 'text': return c <= 2 ? c : el.classList.contains('lead') ? wide : (it.body || '').length > 420 && c >= 5 && r < .35 ? 2 : 1;
@@ -438,7 +445,7 @@
   const gap = () => { const f = $('#feed'); return (f && parseFloat(getComputedStyle(f).columnGap)) || 16; };
   function columnCountFor(t) {
     const feed = $('#feed'), w = feed ? feed.clientWidth : innerWidth - 32;
-    const min = isModern(t) ? 280 : t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
+    const min = isModern(t) ? 230 : t.density === 'airy' ? 300 : t.density === 'maximalist' ? 210 : 250;
     return Math.max(w < 520 ? 2 : 1, Math.floor((w + 16) / (min + 16)));
   }
 
@@ -631,7 +638,7 @@
     world.innerHTML = `${S.mode === 'snapshot' ? '<p class="notice wrap" style="margin-top:0">Preview with sample content. On the deployed site this feed loads live from the Aesthetics Wiki, museums, Wikimedia Commons, Openverse and Apple Music, and never runs out.</p>' : ''}<div class="wrap"><header class="hero ${isModern(theme) ? 'plain' : theme.hero}">${theme.hero === 'arch' && !isModern(theme) ? `<div class="frame">${heroInner}${orn}</div>` : heroInner}</header></div><div class="feed" id="feed"></div><div class="sentinel" id="sentinel" role="status">Loading more…</div><p class="credits wrap">Text from ${textSource}, shortened. Each picture carries its own author and license; open it for the full credit. Song previews courtesy of Apple Music. Reformatted by Rabbit Hole.</p>`;
     $('#app').replaceChildren(world);
     window.RH_DISCOVER?.topicHeader(world.querySelector('header.hero'), t.display || t.title);
-    setupGrid(theme);
+    setupGrid(theme); S.imgN = 0;
     ingest(first, token);
     window.RH_PAGES?.open(world, t, s, token);   // founder's notes, saved finds, filters (js/pages.js)
     watchSentinel(token);

@@ -221,6 +221,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .k-music .line { display: flex; align-items: center; gap: 12px; }
 .k-music .line img { width: 64px; height: 64px; border-radius: calc(var(--radius) * .5); flex: none; object-fit: cover; }
 .k-music .meta { min-width: 0; flex: 1; }
+/* Song titles are links into the song's own rabbit hole; long live-version titles stay inside the card. */
+.k-music b { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.k-music b a.songlink { color: inherit; text-decoration: none; }
+.k-music b a.songlink:hover, .k-music b a.songlink:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.k-music .line .play { flex: none; }
 .play {
   flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center;
   background: var(--accent-fill, var(--accent)); color: var(--on-accent, #fff); font-size: 1.05rem; box-shadow: 0 4px 14px rgba(0,0,0,.25);
@@ -838,6 +843,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .dna dt { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-top: .5rem; opacity: .8; }
 .dna dd { margin: 0; line-height: 1.45; }
 .fk.ed { opacity: .7; border-style: dotted; }
+/* In the modern look, faded labels use the readable dim colour instead of transparency (which failed contrast on some palettes). */
+.world.modern .fk.int, .world.modern .fk.ed { opacity: 1; color: var(--dim); }
 .cmap { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s2); margin: var(--s3) 0 var(--s5); }
 .cmap svg { display: block; width: 100%; height: auto; max-height: 72vh; }
 .cmap .cedge { stroke: var(--control-line); stroke-width: 1; }
@@ -954,6 +961,7 @@ body:has(#fbtab:not([hidden])) #app { padding-bottom: 72px; }
 .world.modern .k-fact .big { font-family: var(--hf); font-weight: var(--tw, 400); font-size: clamp(2.6rem, 4vw, 3.6rem); color: var(--fg); letter-spacing: -.01em; }
 
 .world.modern .k-music b, .world.modern .k-video b { font-family: var(--hf); font-weight: 400; font-size: 1.35rem; }
+.world.modern .k-music.row b { font-size: 1.15rem; }
 .world.modern .k-music small { font: .82rem/1.4 var(--ui); color: var(--dim); opacity: 1; }
 .world.modern .k-music .line img { border-radius: 4px; }
 .world.modern .play, .world.modern .big-play { background: var(--fg); color: var(--bg); box-shadow: none; }
