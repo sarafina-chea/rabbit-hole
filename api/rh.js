@@ -233,6 +233,23 @@ module.exports = async (req, res) => {
       return res.json({ items });
     }
 
+    // Pictures approved for For You (migration 0020), newest first. Public: only published
+    // discoveries, not hidden on that aesthetic, and never from a blocked aesthetic.
+    if (action === 'foryou') {
+      if (req.method !== 'GET') return res.status(405).json({ error: 'GET required' });
+      const secret = process.env.SUPABASE_SECRET_KEY;
+      if (!base() || !secret) return res.json({ items: [] });
+      const r = await supa(`/rest/v1/discovery_aesthetics?select=aesthetic,for_you_title,for_you_at,discoveries!inner(${DISC_FIELDS})&for_you=eq.true&hidden=eq.false&discoveries.status=eq.published&order=for_you_at.desc&limit=600`, { key: secret });
+      if (!r.ok) return res.json({ items: [], ready: false });     // migration 0020 not run yet
+      const rows = r.data || [];
+      const blocked = new Set();
+      for (const a of new Set(rows.map(x => x.aesthetic))) if (await safety.blockedSlug(a)) blocked.add(a);
+      const items = rows.filter(x => !blocked.has(x.aesthetic))
+        .map(x => ({ ...x.discoveries, aesthetic: x.aesthetic, aesthetic_title: x.for_you_title || x.aesthetic }));
+      res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=300');
+      return res.json({ items, ready: true });
+    }
+
     if (action === 'curate') {
       if (req.method !== 'POST') return res.status(405).json({ error: 'POST required' });
       const secret = process.env.SUPABASE_SECRET_KEY;
@@ -258,6 +275,25 @@ module.exports = async (req, res) => {
         const u = await supa(`/rest/v1/discovery_aesthetics?discovery_id=eq.${id}&aesthetic=eq.${slug}`, { key: secret, method: 'PATCH', body: patch, prefer: 'return=representation' });
         if (!u.ok || !u.data?.length) return res.status(u.ok ? 404 : 502).json({ error: u.ok ? 'That find isn’t linked to this aesthetic.' : 'Could not change it. Has migration 0006 been run?' });
         await log('discovery.' + op, slug, { discovery: id });
+        return res.json({ ok: true, id });
+      }
+
+      // Approve a picture for For You: store the feed's signed card (or use a stored one) and mark it.
+      if (op === 'foryou-approve') {
+        const title = String(body.title || '').replace(/[\x00-\x1f]/g, '').trim().slice(0, 200);
+        if (!title) return res.status(400).json({ error: 'Which aesthetic is it for?' });
+        let id = typeof body.discovery_id === 'string' && /^[0-9a-f-]{36}$/.test(body.discovery_id) ? body.discovery_id : null;
+        if (!id) {
+          if (!capture.verify(body.item) || body.item.hole !== slug || body.item.kind !== 'image') return res.status(400).json({ error: 'This picture can’t be approved. Reload and try again.' });
+          if (await safety.blockedSlug(slug)) return res.status(451).json({ error: 'This aesthetic isn’t available on Rabbit Hole.' });
+          const st = await storeDiscovery(body.item, secret);
+          if (st.error) return res.status(st.status).json({ error: st.error });
+          id = st.d.id;
+        }
+        const u = await supa(`/rest/v1/discovery_aesthetics?discovery_id=eq.${id}&aesthetic=eq.${slug}`, { key: secret, method: 'PATCH',
+          body: { for_you: true, for_you_at: new Date().toISOString(), for_you_title: title, hidden: false }, prefer: 'return=representation' });
+        if (!u.ok || !u.data?.length) return res.status(u.ok ? 404 : 502).json({ error: u.ok ? 'That picture isn’t linked to this aesthetic.' : 'Could not approve it. Has migration 0020 been run?' });
+        await log('discovery.foryou-approve', slug, { discovery: id });
         return res.json({ ok: true, id });
       }
 
