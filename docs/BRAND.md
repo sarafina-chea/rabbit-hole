@@ -65,6 +65,32 @@ Each aesthetic page (Rococo, Gothic, Cottagecore…) keeps its own palette, font
 
 Shared controls inside a world use that world's own text and background colours (`.world .dfilter`), so they always match it.
 
+### The modern look (Phase 1, from 2026-12-12)
+
+The founder's rule: **every rabbit hole should feel different, but they should all feel like the same beautifully designed product.** Each aesthetic is a **modern reinterpretation of its era, not a costume of it**:
+
+- 90s Butter Mom reads as a 90s catalogue, art-directed today, not rounded "old school 90s".
+- City Pop reads as contemporary Japanese design that remembers the 80s, not neon-grid retro clichés.
+
+**How it works:**
+- The interface is shared: plain canvas, sans-serif controls and captions, rectangular buttons, 10px cards, 6px pictures and a compact title area (`.world.modern` in `style.css`).
+- Each aesthetic brings only its title type, palette and content, and opts in with `"layout": "modern"` in `themes.json`.
+- Optional title settings: `titleWeight` (300–800) and `titleTracking` (in em, −0.05 to 0.1).
+- `nativeTitle` (with `nativeLang`, default `ja`) shows the aesthetic's real name in its own language under the title. City Pop uses シティ・ポップ.
+- `accentActions: true` lets the accent colour the Follow button, the chosen filter and the play buttons. City Pop uses its pink this way.
+- **Type needs character.** A neutral font makes every aesthetic look the same. Pick a typeface that carries the era in a current way: City Pop uses Unbounded (wide and rounded, like brochures and signs of the period, as a studio would draw it today).
+- Avoid patterns, gradients, glows, neon, drop shadows and novelty display fonts. Let the pictures carry the era.
+- **Backgrounds may change** (founder, 2026-12-13: "goth can be black"), as long as the page still looks modern. Dark aesthetics get dark pages.
+
+**Every aesthetic now uses the modern look by default** (from 2026-12-13). `js/designer.js` is the house designer:
+- It sorts each aesthetic name into a **family** (goth, dark academia, cottagecore, kawaii, cyber, noir, art deco, Japanese, Y2K chrome and about 40 more) by matching words in the name, plus a hand-made list for names the words get wrong.
+- Each family has two or three palettes (background, text, accent, secondary, surface) and two or three type pairings from Google Fonts (free). The aesthetic's name picks one, so related aesthetics look related but not identical, and each always gets the same look.
+- Names that fit no family (about 30 of 1,161, mostly obscure) get a neutral editorial look.
+- A hand-written entry in `themes.json` always wins over the designer (City Pop, 90s Butter Mom and Rococo have one).
+- To fix one aesthetic that looks wrong, add its name to `NAMES` in `js/designer.js` with a better family, or write it a `themes.json` entry.
+- Optional extra fields: `titleStyle` (`italic`) and `leadFont` (`heading` or `body`, for the first paragraph).
+- The old look is still there: `?look=classic` shows it, and `"layout": "classic"` in a theme keeps it for one aesthetic.
+
 ## Checks
 
 These were run on a local copy only:
