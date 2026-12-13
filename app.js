@@ -531,7 +531,7 @@
     els.forEach((el, i) => { el.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((hs[i] + g) / ROW)); sizeWatch.observe(el); });
     return els;
   }
-  window.RH_APP = { addToFeed, removeFromFeed, feedNodes: () => S.nodes, token: () => S.token, renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS, walk: (s, i) => walk(s, i) };
+  window.RH_APP = { cleanTitle, addToFeed, removeFromFeed, feedNodes: () => S.nodes, token: () => S.token, renderItem, mountCards, safeUrl, IMG_HOSTS, LINK_HOSTS, esc, slug, liveFeed, getDirectory, flagOf: t => flagOf(t), loadFonts, HEADING_FONTS: () => HEADING_FONTS, walk: (s, i) => walk(s, i) };
 
   function relayoutAll() {
     if (!$('#feed') || !S.theme) return;

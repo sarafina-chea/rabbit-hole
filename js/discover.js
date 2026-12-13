@@ -365,5 +365,5 @@
   // Leaving Discover for any other page stops its loading.
   addEventListener('hashchange', () => { if (!/^#discover/.test(location.hash)) run++; });
 
-  window.RH_DISCOVER = { topicHeader, settingsPanel, loadMarks, reset: () => { M.loaded = false; plan.near = null; plan.cursors.clear(); } };
+  window.RH_DISCOVER = { topicHeader, settingsPanel, loadMarks, lanes, weights, editorial, setMark, marks: () => M, interests: INTERESTS, reset: () => { M.loaded = false; plan.near = null; plan.cursors.clear(); } };
 })();

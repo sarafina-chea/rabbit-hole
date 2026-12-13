@@ -30,6 +30,7 @@ pull request as the work it describes.
 | Fixes before the beta | ✅ Built and tested locally (migration 0017): readable text on every aesthetic's theme colours, and reporting for shared trails, public collections and profiles. |
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
+| Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`), waiting for the founder's review. No database changes. Next: A2 after approval. |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -45,6 +46,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-13 (For You v2, gate A1):** review the new For You by adding `?foryou=v2` to the site's address (the pull request's preview link, or the live site after merging: either way the old feed stays the default until you say so). `?foryou=old` switches back. All migrations 0001–0019 are now run on the live database (founder, 2026-12-13).
 
 **Status 2026-12-11 (Phase 8):** after that pull request is merged, run `supabase/migrations/0018_beta.sql` (SETUP step 24), then `supabase/migrations/0019_profile_privacy.sql` (step 25). Then follow `docs/BETA.md` to start the invite-only beta.
 
@@ -79,6 +82,16 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-13: **Living Culture brief v2.1 adopted** (`docs/LIVING-CULTURE.md`; founder: "Do all of your recommendations… do what you think is best"). For You becomes the flagship. Four calls, made on the founder's behalf:
+  - **Aesthetics Wiki uploads stay out of For You**, because their rights are unclear (brief §11.1). They stay on aesthetic pages for now (the `WIKI_IMAGES` personal-test switch). For You pictures come from Wikimedia Commons, Openverse, museums and approved contributions, all with real licenses.
+  - **For You becomes the home page** once approved. Until then it shows only with the `?foryou=v2` switch.
+  - **Working method:** commit to a branch and open a pull request. Nothing reaches the live site until the founder merges it. This counts as the "authorization to commit" the brief asks for.
+  - **`docs/BRAND.md` is the brand spec** the brief calls `BRAND_SPEC.md`: its colours match the brief exactly. The brief is saved in `docs/` (it holds no private details).
+- 2026-12-13: **What goes into For You (v2)**, so nothing is invented:
+  - **Rabbit hole invitations** use the aesthetic's own first sentence, credited. Written teasers such as "How four colors shaped early PC game art" need a reviewed field (Studio, gate B), so none are shown yet.
+  - **Mini discoveries** are whole sentences, 25–60 words, that name their subject and don't start mid-thought.
+  - **Connections** say only "the Aesthetics Wiki lists these as related", never influence.
+  - **Essays, questions and community cards** don't exist yet, so their share goes to the other card types.
 - 2026-12-13: **Rabbit holes go deeper, like Wikipedia** (founder: "if we're in the rabbit hole of goth and you see rock lobster come on, then you can click on rock lobster… B52 rabbit hole… a different artist… a different genre"). Every song card's title now opens that song's own rabbit hole. A song page plays the song and offers its band, label, city and people. A band's page offers its songs and members, and a genre leads back into the aesthetic worlds. Fixed two dead ends: a musician's page offered only itself, and song pages offered words like "Guitar" and "Riff".
 - 2026-12-13: **Picture sizes keep varying all the way down** (founder: "after you scroll, things become too similar in size"). Every third picture is large, a wide picture now and then fills the whole row like a magazine spread, some are small squares, and columns are narrower so the contrast shows. On phones, every fourth wide picture runs full width.
 - 2026-12-13: **The modern look for every aesthetic** (founder: "lets do the same type of thing across the board… ur allowed to [change the background] as long as it looks modern eg goth can be black"). A house designer (`js/designer.js`) sorts all 1,161 aesthetics into about 40 families, each with fitting palettes (dark ones for goth, vampire, noir, cyberpunk and similar) and free Google Fonts pairings. Rococo got a hand-written modern theme in place of its script-font arch. About 30 obscure names get a neutral editorial look. Details are in `docs/BRAND.md`.
@@ -236,6 +249,21 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, three full runs in a row, 36/36 checks each:
+  - no aesthetic twice in a row, and at most 2 per aesthetic in any 10;
+  - at most one text card in the first four;
+  - no standalone dates or paragraphs, and no Aesthetics Wiki uploads;
+  - every card links somewhere, no item repeats, and no cards overlap;
+  - keyboard focus follows the page top to bottom;
+  - axe finds no problems, including with a card menu open;
+  - the Pictures filter works, and Hide removes that aesthetic at once;
+  - the back button returns the same cards with the same card in the same spot;
+  - no script errors;
+  - with the switch off, the home page and Discover are unchanged.
+
+  At 320px wide nothing sticks out sideways (one column).
+
+  **Not tested:** signed-in use (the local database was down), screen readers by hand, and pictures from Flickr and two museums, which the test machine can't reach (on the live site they load). **Known limit:** if a picture fails to load, its card drops out, which can put two cards from the same aesthetic next to each other.
 - **2026-12-13, deeper rabbit holes and picture sizes:** checked the feed server directly. Siouxsie Sioux now leads to her band, The Creatures, albums and songs (before: only to herself). Rock Lobster plays the song and leads to The B-52's, Athens (Georgia), the label and band members (before: "Guitar", "Riff"). The B-52's page leads to its songs and members. New wave leads to post-punk and bands. In the browser, song titles on Goth are links, and long titles stay inside their cards. Cards don't overlap with the new sizes at 1440px or 390px (Kawaii). axe: Goth and Cottagecore have no problems, after making the "Interpretation" label readable. **Not fully tested:** a click-by-click browser run through several holes, because Wikipedia rate-limited the test machine. Each step was checked through the server instead.
 - **2026-12-13, username fix:** reproduced the founder's report locally. Without migration 0019 on the database, a new username saved but the site couldn't read it back, so Settings and Contribute kept asking for one (and uploads stayed locked). With the fix, a new member's username saves and is remembered after a reload, with and without 0019 (`e2e-username.js`, 5/5 checks each way). Saving now also refuses to say "Saved." if no profile record was changed.
 - **2026-12-13, modern look for every aesthetic:** axe found no problems on 48 pages in the new default view: 40 from the usual sweep plus Goth, Film Noir, Vampire, Cyberpunk, Rococo, Barbiecore, Old Money, Gothic Lolita and the home page. Cards don't overlap, and title, filters and feed line up, at 1440px and 390px on Goth, Rococo, Kawaii and Cyberpunk. Contact sheets of 27 aesthetics were checked by eye. **Not tested:** the automated test suites (the local database was down after a machine restart; this change is styles and theme data only), and most of the 1,161 aesthetics, which were only sorted by script, not looked at one by one.
