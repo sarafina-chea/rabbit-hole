@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, beta, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, beta, review, reports, edits, connections, editorial, publications, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -277,6 +277,137 @@
     };
   }
 
+  // ---------- Publications (migration 0021) ----------
+  // Write as Rabbit Hole Editorial, review members' posts, and retire seed content from For You.
+  const PFORMATS = { take: 'Take: an opinion or essay', edit: 'Edit: a curated set of pictures', find: 'Find: something worth seeing elsewhere', original: 'Original: something made by its author', manifesto: 'Manifesto: a new idea for an aesthetic' };
+  const PORIGINS = { editorial: 'Rabbit Hole Editorial', external: 'Outside recommendation (Reddit, an article…)', archive: 'Archive reference', demo: 'Demo for the private preview (admins only)' };
+  const PSTATUS = { draft: 'Draft', pending: 'Waiting for review', published: 'Published', changes_requested: 'Changes requested', rejected: 'Not accepted', removed: 'Taken down' };
+  async function publications(only = 'pending', msg = '') {
+    const only2 = typeof only === 'string' && PSTATUS[only] || only === 'all' ? only : 'pending';
+    let q = sb.from('publications').select('*, publication_images(*)').order('updated_at', { ascending: false }).limit(300);
+    if (only2 !== 'all') q = q.eq('status', only2);
+    const { data: rows, error } = await q;
+    if (error) return show('<h1>Publications</h1><p class="muted">Run migration 0021 to switch this on (docs/SETUP-ACCOUNTS.md, step 26).</p>');
+    const ids = [...new Set(rows.filter(r => r.origin === 'member').map(r => r.author))];
+    const people = ids.length ? must(await sb.from('profiles').select('id, username').in('id', ids)) : [];
+    const who = r => r.origin === 'member' ? (people.find(p => p.id === r.author)?.username ? '@' + esc(people.find(p => p.id === r.author).username) : 'a member') : esc(PORIGINS[r.origin]);
+    const { data: stageRow } = await sb.from('site_settings').select('value').eq('key', 'foryou_stage').maybeSingle();
+    const stage = String(stageRow?.value ?? '1').replace(/"/g, '');
+    show(`<h1>Publications</h1>
+      <p class="muted">Takes, Edits, Finds, Originals and Manifestos. Members send theirs for review; only you publish. Write your own as Rabbit Hole Editorial below. <b>Demos</b> are only ever shown to admins, in the private preview; nobody else can see them.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="pbsay" role="status" aria-live="polite">${esc(msg)}</p>
+      <form class="row" id="pbstage"><label>For You stage <select name="v">${[['1', '1 · Private preview: admins also see demos'], ['2', '2 · Early beta: no demos'], ['3', '3 · Growing community: members’ posts first'], ['4', '4 · Established: seed content only when nothing else fits']].map(([v, l]) => `<option value="${v}"${v === stage ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><button type="submit" class="quiet">Save stage</button></form>
+      <div class="row" role="group" aria-label="Show">${[['pending', 'Waiting for review'], ['published', 'Published'], ['draft', 'Drafts'], ['changes_requested', 'Changes requested'], ['all', 'Everything']].map(([k, l]) => `<a class="btn-link" href="#publications/${k}"${k === only2 ? ' aria-current="page"' : ''}>${l}</a>`).join(' · ')}</div>
+      <h2>${esc(PSTATUS[only2] || 'Everything')} (${rows.length})</h2>
+      ${rows.length ? rows.map(r => `<article class="box wide oareq" data-id="${esc(r.id)}">
+        <p><span class="pill">${esc(r.format)}</span> <span class="pill">${esc(PSTATUS[r.status])}</span>${r.origin === 'demo' ? ' <span class="pill bad">Demo</span>' : ''}${r.is_seed ? ' <span class="pill">Seed</span>' : ''}${r.retired_at ? ' <span class="pill">Retired from For You</span>' : ''}${!r.feed_eligible ? ' <span class="pill">Not in For You</span>' : ''}</p>
+        <h3><a href="/#p-${esc(r.id)}" target="_blank" rel="noopener">${esc(r.title || r.concept || (r.body || '').slice(0, 80) || '(untitled)')}</a></h3>
+        <p class="muted">By ${who(r)} · ${(r.publication_images || []).length} pictures · updated ${esc(new Date(r.updated_at).toLocaleString())}</p>
+        ${r.origin === 'member' && r.status === 'pending' ? `<label>Message to the member (needed when asking for changes or not accepting)<textarea name="note" rows="2" maxlength="1000"></textarea></label>` : ''}
+        <div class="row">
+          ${r.status !== 'published' ? '<button type="button" data-pb="publish">Publish</button>' : '<button type="button" class="quiet" data-pb="unpublish">Back to draft</button>'}
+          ${r.origin === 'member' && r.status === 'pending' ? '<button type="button" class="quiet" data-pb="changes">Ask for changes</button><button type="button" class="quiet" data-pb="reject">Don’t accept</button>' : ''}
+          ${r.status === 'published' ? (r.retired_at ? '<button type="button" class="quiet" data-pb="unretire">Back into For You</button>' : '<button type="button" class="quiet" data-pb="retire">Retire from For You</button>') : ''}
+          ${r.origin !== 'member' ? '<button type="button" class="quiet" data-pb="edit">Edit</button>' : ''}
+          ${r.origin === 'member' && r.status === 'published' ? '<button type="button" class="danger" data-pb="remove">Take down</button>' : ''}
+          ${r.origin !== 'member' ? '<button type="button" class="danger" data-pb="delete">Delete</button>' : ''}
+        </div></article>`).join('') : '<p class="muted">Nothing here.</p>'}
+      <h2 id="pbformh">Write as Rabbit Hole Editorial</h2>
+      <form class="stack box wide" id="pbform" aria-labelledby="pbformh">
+        <input type="hidden" name="id">
+        <label>Kind <select name="format">${Object.entries(PFORMATS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+        <label>Published as <select name="origin">${Object.entries(PORIGINS).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+        <label>Title (optional, except for Edits) <input name="title" maxlength="200"></label>
+        <label>Manifesto: the idea’s name <input name="concept" maxlength="120" placeholder="e.g. Office Romanticism"></label>
+        <label>One-line summary or caption (optional) <input name="dek" maxlength="400"></label>
+        <label>Writing <textarea name="body" rows="10" maxlength="40000"></textarea></label>
+        <p class="muted">A blank line starts a new paragraph. <code>## </code> starts a subheading, <code>&gt; </code> a quotation. <code>**bold**</code>, <code>*italic*</code>, <code>[words](https://address)</code>.</p>
+        <label>Cover picture address (optional; Wikimedia, museums, Openverse or your Supabase storage) <input name="cover_url" type="url" maxlength="1000"></label>
+        <label>Describe the cover picture <input name="cover_alt" maxlength="300"></label>
+        <label>Pictures, one per line: <code>address | description | credit | licence | source page</code> <textarea name="pics" rows="5"></textarea></label>
+        <label>Links, one per line: <code>address | label</code> <textarea name="links" rows="3"></textarea></label>
+        <fieldset><legend>Outside recommendation: the original (required for that kind)</legend>
+          <label>Address <input name="s_url" type="url" maxlength="1000" placeholder="https://www.reddit.com/r/…"></label>
+          <label>Platform <input name="s_platform" maxlength="80" placeholder="Reddit"></label>
+          <label>Original author, as they’re publicly named <input name="s_author" maxlength="120" placeholder="u/…"></label>
+          <label>Original title <input name="s_title" maxlength="200"></label></fieldset>
+        <label>Aesthetics (up to 5, exact names, commas between) <input name="aes" list="pblist" autocomplete="off"></label><datalist id="pblist"></datalist>
+        <label>Credit for the writing or pictures (optional) <input name="attribution" maxlength="600"></label>
+        <label>Licence (optional) <input name="license" maxlength="120"></label>
+        <div class="row"><button type="submit" name="go" value="draft" class="quiet">Save as draft</button><button type="submit" name="go" value="published">Publish</button><button type="reset" class="quiet">Clear</button></div>
+      </form>`);
+    const out = $('#pbsay');
+    directoryNames().then(n => { if ($('#pblist')) $('#pblist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+    $('#pbstage').onsubmit = async e => {
+      e.preventDefault();
+      const { error: err } = await sb.from('site_settings').update({ value: Number(e.target.v.value) }).eq('key', 'foryou_stage');
+      if (err) return say(out, err.message);
+      say(out, 'Stage saved. For You uses it within two minutes.', true);
+    };
+    const f = $('#pbform');
+    main.querySelectorAll('[data-pb]').forEach(b => b.onclick = async () => {
+      const card = b.closest('[data-id]'), id = card.dataset.id, r = rows.find(x => x.id === id), act = b.dataset.pb;
+      const note = card.querySelector('[name=note]')?.value.trim() || null;
+      const patch = { publish: { status: 'published' }, unpublish: { status: 'draft' }, retire: { retired_at: new Date().toISOString() }, unretire: { retired_at: null },
+        changes: { status: 'changes_requested', review_note: note }, reject: { status: 'rejected', review_note: note }, remove: { status: 'removed' } }[act];
+      if ((act === 'changes' || act === 'reject') && !note) return say(out, 'Write a short message to the member first.');
+      if (act === 'delete') {
+        if (!confirm('Delete this for good? This can’t be undone.')) return;
+        const { error: err } = await sb.from('publications').delete().eq('id', id);
+        return err ? say(out, err.message) : publications(only2, 'Deleted.');
+      }
+      if (act === 'remove' && !confirm('Take this member’s post down? It disappears for everyone except them.')) return;
+      if (act === 'edit') {
+        f.id.value = r.id; f.format.value = r.format; f.origin.value = r.origin; f.title.value = r.title || ''; f.concept.value = r.concept || ''; f.dek.value = r.dek || ''; f.body.value = r.body || '';
+        f.cover_url.value = r.cover_url || ''; f.cover_alt.value = r.cover_alt || '';
+        f.pics.value = (r.publication_images || []).sort((a, z) => a.position - z.position).map(i => [i.url, i.alt, i.credit || '', i.license || '', i.source_url || ''].join(' | ')).join('\n');
+        f.links.value = (r.links || []).map(l => l.url + ' | ' + (l.label || '')).join('\n');
+        const s = r.source || {}; f.s_url.value = s.url || ''; f.s_platform.value = s.platform || ''; f.s_author.value = s.author || ''; f.s_title.value = s.title || '';
+        f.aes.value = (r.aesthetic_titles || []).join(', '); f.attribution.value = r.attribution || ''; f.license.value = r.license || '';
+        f.scrollIntoView(); f.title.focus(); return;
+      }
+      const { error: err } = await sb.from('publications').update(patch).eq('id', id);
+      if (err) return say(out, err.message);
+      publications(only2, { publish: 'Published.', unpublish: 'Back to draft.', retire: 'Retired from For You. Its page still works.', unretire: 'Back in For You.', changes: 'Changes requested. The member sees your message.', reject: 'Not accepted. The member sees your message.', remove: 'Taken down.' }[act]);
+    });
+    f.onreset = () => { f.id.value = ''; };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const go = e.submitter?.value || 'draft';
+      const names = await directoryNames();
+      const aes = f.aes.value.split(',').map(x => x.trim()).filter(Boolean);
+      if (aes.length > 5) return say(out, 'Up to five aesthetics.');
+      const titles = [];
+      for (const a of aes) { const n = names.find(x => x.toLowerCase() === a.toLowerCase()) || (names.length ? null : a); if (!n) return say(out, `“${a}” isn’t on the site. Pick names from the suggestions.`); titles.push(n); }
+      const lines = t => t.split('\n').map(l => l.split('|').map(x => x.trim())).filter(x => x[0]);
+      const pics = lines(f.pics.value);
+      for (const [u, alt] of pics) { if (!/^https:\/\/\S+$/.test(u)) return say(out, 'Each picture needs an address starting with https://.'); if (!alt) return say(out, 'Describe every picture (the part after the first |).'); }
+      const links = lines(f.links.value).map(([url, label]) => ({ url, label: label || null }));
+      if (links.some(l => !/^https:\/\/\S+$/.test(l.url))) return say(out, 'Each link needs an address starting with https://.');
+      const row = { format: f.format.value, origin: f.origin.value, title: f.title.value.trim() || null, concept: f.concept.value.trim() || null, dek: f.dek.value.trim() || null, body: f.body.value.trim() || null,
+        cover_url: f.cover_url.value.trim() || null, cover_alt: f.cover_alt.value.trim() || null, links,
+        source: f.s_url.value.trim() ? { url: f.s_url.value.trim(), platform: f.s_platform.value.trim() || null, author: f.s_author.value.trim() || null, title: f.s_title.value.trim() || null } : null,
+        aesthetics: titles.map(slugOf), aesthetic_titles: titles, attribution: f.attribution.value.trim() || null, license: f.license.value.trim() || null,
+        is_seed: true, status: 'draft' };
+      // Save as a draft with its pictures first, then publish: what a format needs is checked on publishing.
+      let id = f.id.value;
+      const saved = id ? await sb.from('publications').update(row).eq('id', id).select('id').single() : await sb.from('publications').insert({ ...row, author: me.id }).select('id').single();
+      if (saved.error) return say(out, saved.error.message);
+      id = saved.data.id;
+      const del = await sb.from('publication_images').delete().eq('publication_id', id);
+      if (del.error) return say(out, del.error.message);
+      if (pics.length) {
+        const ins = await sb.from('publication_images').insert(pics.map(([url, alt, credit, license, source_url], i) => ({ publication_id: id, position: i, url, alt, credit: credit || null, license: license || null, source_url: source_url || null })));
+        if (ins.error) return say(out, ins.error.message);
+      }
+      if (go === 'published') {
+        const pub = await sb.from('publications').update({ status: 'published' }).eq('id', id);
+        if (pub.error) { f.id.value = id; return say(out, 'Saved as a draft, but not published: ' + pub.error.message); }
+      }
+      publications(go === 'published' ? 'published' : 'draft', go === 'published' ? 'Published. Open it from the list to see its page.' : 'Saved as a draft.');
+    };
+  }
+
   // ---------- Editorial (migration 0016) ----------
   // Hand-picked sections with a note in the founder's words. A pick shows only while it's live
   // (between its start and end) and only if what it points to is really public.
@@ -381,7 +512,7 @@
     const [k, arg] = (location.hash.slice(1) || 'overview').split('/');
     const view = VIEWS[k] || overview;
     document.querySelectorAll('#tabs a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + (VIEWS[k] ? k : 'overview')));
-    (k === 'pages' && arg ? pageEditor(decodeURIComponent(arg)) : view()).catch(e => show(`<h1>Something went wrong</h1><p class="say error">${esc(e.message || e)}</p>`));
+    (k === 'pages' && arg ? pageEditor(decodeURIComponent(arg)) : k === 'publications' ? publications(arg) : view()).catch(e => show(`<h1>Something went wrong</h1><p class="say error">${esc(e.message || e)}</p>`));
   }
   const must = ({ data, error }) => { if (error) throw new Error(error.message); return data; };
 

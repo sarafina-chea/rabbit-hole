@@ -141,6 +141,22 @@
       }
     });
   }
+  // Members' and Rabbit Hole Editorial's publications (js/publications.js, migration 0021).
+  async function addPubs() {
+    if (F.pubsLoaded || !window.RH_PUBLICATIONS) return; F.pubsLoaded = true;
+    const { list, stage } = await window.RH_PUBLICATIONS.forFeed().catch(() => ({ list: [], stage: 1 }));
+    for (const p of list) {
+      const key = 'p:' + p.id;
+      if (F.known.has(key)) continue; F.known.add(key);
+      const a = (p.aesthetic_titles || [])[0] || '';
+      if (a && hiddenTitle(a)) continue;
+      // As the community grows (Studio → Switches, foryou_stage), seed content steps back.
+      const seed = p.is_seed || p.origin !== 'member';
+      const shift = stage >= 4 ? (seed ? -2 : 0.4) : stage === 3 ? (seed ? -0.4 : 0.4) : 0;
+      const why = p.origin === 'member' ? 'a member’s ' + window.RH_PUBLICATIONS.FORMAT[p.format].label + (a ? ' about ' + a : '') : 'from Rabbit Hole Editorial' + (a ? ', about ' + a : '');
+      F.pool.push({ fmt: p.format, key, pub: p, aesthetic: a, group: a ? slug(a) : 'by:' + p.author + ':' + p.format, why, lane: 'publications', rank: 1.2 + shift + F.r() });
+    }
+  }
   let editorialLoaded = false;
   async function addEditorial() {
     if (editorialLoaded) return; editorialLoaded = true;
@@ -155,22 +171,25 @@
   }
 
   // ---------- the order of one page of 20 ----------
-  // Soft targets per 20 (docs/FORYOU-CREATIVE.md §6). Until members' Takes, Edits, Finds and
-  // Manifestos exist, their share goes to pictures: 15 pictures, 2 songs, 2 editor's picks,
-  // 1 invitation. Nothing is padded out to meet a quota.
-  const PLAN = ['V', 'V', 'V', 'M', 'V', 'V', 'E', 'V', 'V', 'V', 'I', 'V', 'V', 'M', 'V', 'V', 'E', 'V', 'V', 'V'];
-  const WANT = { V: ['visual'], M: ['music'], I: ['invite'], E: ['editorial'] };
-  const FALLBACK = ['visual', 'editorial', 'music', 'invite'];
-  const TEXTY = new Set();
+  // Soft targets per 20 (docs/FORYOU-CREATIVE.md §6): about 40% pictures and Originals, 20% Edits
+  // and editor's picks, 20% Takes, 10% Finds, 5% Manifestos, 5% invitations, plus a little music.
+  // A missing format's share goes to pictures: nothing is padded out to fill a quota, and a
+  // written card only ever fills its own kind of slot.
+  const PLAN = ['V', 'T', 'V', 'E', 'V', 'M', 'F', 'V', 'T', 'E', 'V', 'X', 'V', 'T', 'M', 'V', 'E', 'F', 'T', 'I'];
+  const WANT = { V: ['original', 'visual'], T: ['take'], E: ['edit', 'editorial'], F: ['find'], X: ['manifesto'], M: ['music'], I: ['invite'] };
+  const FALLBACK = ['visual', 'original', 'editorial', 'edit', 'music', 'invite', 'take', 'find', 'manifesto'];
+  const TEXTY = new Set(['take', 'manifesto', 'find']);
+  const PUBS = new Set(['take', 'edit', 'find', 'original', 'manifesto']);
+  const grp = c => c.group || slug(c.aesthetic);
   function choose(slot, recent, total, strict) {
     const last = recent[recent.length - 1];
-    const window10 = recent.slice(-9).map(c => slug(c.aesthetic));
+    const window10 = recent.slice(-9).map(grp);
     const count = a => window10.filter(x => x === a).length;
     const firstFour = total < 4 ? recent.filter(c => TEXTY.has(c.fmt)).length : 0;
     const fits = (c, level) => {
-      const a = slug(c.aesthetic);
-      if (F.less.has(a) || hiddenTitle(c.aesthetic)) return false;
-      if (c.fmt === 'invite' && F.invited.has(a)) return false;
+      const a = grp(c);
+      if (F.less.has(slug(c.aesthetic)) || hiddenTitle(c.aesthetic)) return false;
+      if (c.fmt === 'invite' && F.invited.has(slug(c.aesthetic))) return false;
       if (total < 4 && firstFour >= 1 && TEXTY.has(c.fmt)) return false;
       // The 2-in-10 cap and "never twice in a row" always hold: when good cards run short the
       // page is shorter. Only "seen in the last 7 days" is relaxed, when nothing else fits.
@@ -178,7 +197,7 @@
       if (count(a) >= 2) return false;
       // Songs never crowd out pictures: when pictures run short, the page is shorter, not all songs.
       if (c.fmt === 'music' && recent.slice(-9).filter(x => x.fmt === 'music').length >= 3) return false;
-      if (last && slug(last.aesthetic) === a) return false;
+      if (last && grp(last) === a) return false;
       return true;
     };
     // Strict: only the slot's own formats, with every cap. Otherwise fall back and relax, in order.
@@ -196,7 +215,7 @@
   async function composePage(want = 20) {
     const out = [];
     let tries = 0;
-    await addEditorial();
+    await Promise.all([addEditorial(), addPubs()]);
     while (out.length < want && tries < 9) {
       // Keep enough variety in the pool for the caps to work.
       const aesthetics = new Set(F.pool.map(c => slug(c.aesthetic)));
@@ -228,6 +247,8 @@
   }
   function menu(c) {
     const a = c.aesthetic;
+    if (!a) return `<details class="fy-more"><summary aria-label="More about this card: why it’s here"><span aria-hidden="true">•••</span></summary>
+      <div class="fy-menu"><p><b>Why this?</b> ${esc(c.why ? c.why[0].toUpperCase() + c.why.slice(1) : 'Part of today’s mix')}.</p></div></details>`;
     const canReport = !!(c.it && (c.it.sig || c.it._discId));
     return `<details class="fy-more"><summary aria-label="More about this card: why it’s here, more or less like it, hide, report"><span aria-hidden="true">•••</span></summary>
       <div class="fy-menu"><p><b>Why this?</b> ${esc(c.why ? c.why[0].toUpperCase() + c.why.slice(1) : 'Part of today’s mix')}.</p>
@@ -237,7 +258,7 @@
   function render(c) {
     const el = document.createElement('article');
     el.className = 'card fy-card fy-' + c.fmt;
-    el.dataset.key = c.key; el.dataset.fmt = c.fmt; el.dataset.a = slug(c.aesthetic);
+    el.dataset.key = c.key; el.dataset.fmt = c.fmt; el.dataset.a = slug(c.aesthetic || '');
     el._fy = c;
     const a = c.aesthetic, it = c.it;
     let html = '';
@@ -263,6 +284,7 @@
           <p class="fy-meta">Picture: ${esc(c.cover.license)}, <a href="${esc(APP().safeUrl(c.cover.source, [...APP().IMG_HOSTS, ...APP().LINK_HOSTS]) || '#')}" target="_blank" rel="noopener noreferrer">source</a></p></div>`;
         break;
     }
+    if (PUBS.has(c.fmt)) { const d = window.RH_PUBLICATIONS.card(c.pub); el.classList.add(d.tone); html = d.html; }
     el.innerHTML = html + menu(c);
     if (it) { el._item = it; window.RH_LIBRARY?.decorate(el, it); }
     return el;
@@ -275,7 +297,8 @@
   function spanOf(el, cols) {
     const c = el._fy;
     if (cols === 1) return 1;
-    if (cols === 2 && innerWidth < 520) return ['invite', 'music', 'editorial'].includes(c.fmt) ? 2 : 1;
+    if (cols === 2 && innerWidth < 520) return ['invite', 'music', 'editorial', 'take', 'find', 'manifesto', 'edit'].includes(c.fmt) ? 2 : 1;
+    if (c.fmt === 'edit' && cols >= 3) return 2;
     if (c.fmt === 'invite' && cols >= 3) return 2;
     if (c.fmt === 'visual' && cols >= 3) { const r = (c.it.w || 4) / (c.it.h || 3); return r >= 1.4 && c.featured ? 2 : 1; }
     return 1;
@@ -317,14 +340,22 @@
       // A picture that won't load: drop the card (and forget it, so the back button doesn't bring it back).
       el.querySelectorAll('img').forEach(i => i.addEventListener('error', () => {
         const fig = i.closest('.fy-media');
-        if (fig) { el.remove(); F.shown = F.shown.filter(x => x !== c); }
+        // A written post keeps its words without the picture; an Original is its picture, so it goes.
+        if (c.pub && c.fmt !== 'original') {
+          const col = i.closest('.pub-collage'); (fig || i).remove();
+          if (col) { const n = col.querySelectorAll('img').length; n ? (col.className = 'pub-collage n' + n) : col.remove(); }
+        }
+        else if (fig) { el.remove(); F.shown = F.shown.filter(x => x !== c); }
         else if (c.fmt === 'music') i.remove();
         relayout();
       }, { once: true }));
     }
     relayout();
   }
-  const FILTERS = { '': () => true, visuals: f => f === 'visual' || f === 'editorial' || f === 'invite', music: f => f === 'music' };
+  const FILTERS = { '': () => true, visuals: f => ['visual', 'editorial', 'invite', 'original'].includes(f), reads: f => ['take', 'find', 'manifesto'].includes(f),
+    collections: f => f === 'edit', music: f => f === 'music' };
+  const filterTabs = kinds => [['', 'Everything'], ['visuals', 'Visuals'],
+    ...(['take', 'find', 'manifesto'].some(k => kinds.has(k)) ? [['reads', 'Reads']] : []), ...(kinds.has('edit') ? [['collections', 'Collections']] : []), ['music', 'Music']];
   const applyFilter = el => { el.hidden = !FILTERS[F.filter](el.dataset.fmt); };
 
   // ---------- the page ----------
@@ -337,13 +368,17 @@
     const returning = !!(F && F.shown.length);
     if (!F) F = fresh();
     F.r ||= rng(F.seed);
+    // Reads and Collections appear once there's something in them, so no filter is ever empty.
+    const pubKinds = new Set(((await window.RH_PUBLICATIONS?.forFeed().catch(() => null))?.list || []).map(p => p.format));
+    if (my !== run) return;
+    if (!FILTERS[F.filter]) F.filter = '';
     const tabs = [['#discover', 'For you'], ['#discover/following', 'Following']];
     if (cfg?.enabled) tabs.push(['#discover/new', 'Newly saved'], ['#editorial', 'Editorial']);
     $('#app').innerHTML = `<section class="fy wrap" aria-labelledby="fyh">
       <div class="fy-top"><h1 id="fyh" class="sr-only" tabindex="-1">For you</h1>
         <nav class="fy-tabs" aria-label="Discover">${tabs.map(([h, l]) => `<a href="${h}"${h === '#discover' ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
         <form class="fy-search" role="search"><label for="fyq" class="sr-only">Search aesthetics or any topic</label><input id="fyq" type="search" placeholder="Search aesthetics or any topic" autocomplete="off"><button class="btn" type="submit">Search</button></form></div>
-      <div class="fy-filter" role="group" aria-label="Show">${[['', 'Everything'], ['visuals', 'Visuals'], ['music', 'Music']].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
+      <div class="fy-filter" role="group" aria-label="Show">${filterTabs(pubKinds).map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
         <button type="button" class="fy-refresh" id="fyrefresh">Start a fresh mix</button></div>
       <div id="fygrid" class="fy-grid"></div>
       <div class="fy-end" id="fyend" role="status" aria-live="polite"></div></section>`;

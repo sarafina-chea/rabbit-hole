@@ -31,7 +31,7 @@ pull request as the work it describes.
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 | Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`). Revised by the founder (below). |
-| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). The `publications` table (migration 0021) is built and tested locally. Next: post cards, post pages and Rabbit Hole Editorial. Picture relevance is the last step before launch. |
+| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). The `publications` table (migration 0021) is built and tested locally. Post cards, post pages and Studio → Publications are built and tested locally, with seven labelled demo posts the founder can add. Next: the composer for members. Picture relevance is the last step before launch. |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -47,6 +47,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-13 (post pages):** after merging, optionally run `supabase/seed/preview-demos.sql` (SETUP step 27) to see seven labelled demo posts. Only admins see them, and only while Studio → Publications has the For You stage at 1. Undo: `supabase/seed/preview-demos-undo.sql`.
 
 **Status 2026-12-13 (publications):** after merging, run `supabase/migrations/0021_publications.sql` (SETUP step 26). Nothing visible changes yet.
 
@@ -88,6 +90,14 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-13: **Post pages and cards** (`docs/FORYOU-CREATIVE.md` stage 3):
+  - Every publication has its own page at `#p-<id>`, which can be shared. For You cards link there.
+  - **No likes, counts, comments or Save on posts yet**, because none exist for publications; showing them would be fake.
+  - Rabbit Hole Editorial is always shown as "Rabbit Hole Editorial", never as a person. Outside recommendations show a box naming the original, its platform and author, saying they aren't a Rabbit Hole member.
+  - A post whose picture fails to load keeps its words and loses the picture; an Original (which is its picture) is dropped.
+  - New For You filters **Reads** (Takes, Finds, Manifestos) and **Collections** (Edits) appear only when there are such posts.
+  - Demo posts are written by Rabbit Hole as placeholders, use real credited open-licence pictures, and are labelled on every card and page.
 
 - 2026-12-13: **Publications** (migration 0021; `docs/FORYOU-CREATIVE.md` §3, §7, §8):
   - **One table for five formats** (`publications`, plus `publication_images`), not five systems. The existing `submissions` table stays for contributions to aesthetic pages; publications are people's own work and opinions, with an author.
@@ -270,6 +280,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-13, post pages (local copy, mocked database answers because this sandbox can't reach Supabase): 18 checks passed on desktop (1440 wide) and iPhone 13, plus an automatic accessibility scan (axe) of two post pages with no problems: publication cards appear in For You and link to their pages; a demo is hidden from a visitor and its page says Not found; member byline links to the profile; Reads and Collections filters appear; the Edit page shows its four pictures with credits and licences; the Manifesto's subheadings render; the outside-recommendation box credits the original; a missing post says Not found; no page errors. The existing 40 For You checks still all pass. The demo seed was run twice on a local copy of the database (second run adds nothing): seven posts published, all admin-only. **Not tested:** Studio → Publications in a browser (it needs a signed-in admin with two-factor), and the demos as an admin on the real site.
 
 - **2026-12-13, publications (0021):** local Postgres 16 with the Supabase stand-in: migrations 0001–0021 apply in order (0020 isn't in the folder); the undo removes everything and 0021 re-applies. 23 permission checks: members' drafts are forced to origin "member", not seed, not published; members can't publish (clear message) but can send for review; pending posts are invisible to visitors and other members; admins publish (date and reviewer recorded); visitors then see it; editing a published post sends it back to review; other members can't edit it; empty Takes and Edits without two pictures can't be sent for review; members can't add pictures; demos are forced admin-only and visitors and members can't see them; an outside recommendation without the original's address is refused; Edit pictures are visible once published; retiring seed content keeps its page; restricted members can't write; members can delete their own; every status change is logged. Security audit: nothing risky for the new tables. **Not tested:** the live database (the sandbox can't reach it).
 - **2026-12-13, For You creative revision stage 1:** checked locally with the working copy's feed (to test the `pick` labels), desktop 1440px and iPhone 13: **40/40 checks passed in two runs in a row** after fixing two bugs found on the way (a picture-less invitation card crashed when its picture failed; a late feed answer could add a card twice). Checked: no mini discoveries, connection cards, decade labels or definitions; one visible "For you"; no repeated All rabbit holes link; Visuals filter; no aesthetic twice in a row; at most 2 per aesthetic in any 10; no repeats; focus order; no overlaps; back button; Hide; accessibility (axe) clean; no script errors; with the switch off, home and Discover are unchanged. At 320px the page is no wider than the screen. **Speed:** the first card took about 19 seconds in the sandbox, which has no cache (the live site caches feed answers, so it should be quicker there; not measured until merged). The reviewed picture pool (stage 3) is the real fix. Not checked on the live site.

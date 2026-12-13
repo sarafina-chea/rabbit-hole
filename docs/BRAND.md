@@ -101,8 +101,17 @@ Pictures sit on plain white cards. Mini discovery and connection cards are gone.
 | Rabbit hole invitation | White, led by a picture, label "Rabbit hole", "Fall into …" link |
 | Editor's pick | Pale periwinkle caption, label "Editor’s pick" |
 | Song | White, label "Listen" |
+| Take by a member | Custard with ink text, label "Take" |
+| Take by Rabbit Hole Editorial | Periwinkle with ink text, label "Take · Editorial" |
+| Manifesto | Deep red with white text, larger serif headline, label "Manifesto" |
+| Edit | White, a collage of up to four pictures above the caption, label "Edit" |
+| Find | White, cover picture (if any), the source's web address in the caption, label "Find" |
+| Original | White, led by the member's picture, label "Original" |
+| Demo (admins only, private preview) | Any of the above plus a pale tag "Demo · not real community content" |
 
-Coming with the five publication formats (suggested by the founder, not mandatory): periwinkle for selected Takes; custard for short opinions, observations and prompts; deep periwinkle for editorial features; deep red for occasional Manifestos; neutral, image-led layouts for Edits, Finds and Originals. Expressive serif only for selected headlines; sans for body text. No long serif paragraphs in narrow coloured cards.
+Serif only for headlines; body text is sans. A written card is never only colour: the format is always named in words.
+
+**Publication pages** (`#p-…`): paper background, a small badge naming the format (ink for most; deep periwinkle for Takes; deep red for Manifestos) with a plain description beside it ("an opinion", "a curated selection" …), a large serif headline, sans body text with serif subheadings, and pictures with their caption, credit, licence and source link beneath each.
 
 ## Checks
 

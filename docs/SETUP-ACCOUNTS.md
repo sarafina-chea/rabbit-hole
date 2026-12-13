@@ -347,3 +347,14 @@ What it adds (the screens come in the next pull requests):
 
 **Undo:** `supabase/rollback/0021_publications.sql`. It deletes every post.
 
+## 27. Optional: add the demo posts for the private preview (1 minute)
+
+This lets you see what Takes, Edits, Finds, Originals and Manifestos look like before any member writes one.
+
+1. Open Supabase → **SQL Editor** → **New query**.
+2. Paste all of `supabase/seed/preview-demos.sql` and press **Run**. Look for **Success. No rows returned.**
+3. Sign in on the site as yourself (admin), then open `https://rabbit-hole-kappa-three.vercel.app/?foryou=v2#discover`. The demo posts are mixed into For You, each tagged "Demo · not real community content".
+
+Only admins see them, and only while **Studio → Publications → For You stage** is 1. Visitors and members never see them: the database hides them.
+
+**Undo:** run `supabase/seed/preview-demos-undo.sql`. It deletes only demo posts.
