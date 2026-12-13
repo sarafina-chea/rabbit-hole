@@ -397,15 +397,22 @@ async function profileFromWikipedia(input) {
   }
   flush();
   const desc = page.description || '';
-  const musician = /singer|musician|band|composer|rapper|songwriter|\bgroup\b|\bdj\b|producer|duo|pianist|guitarist/i.test(desc);
+  const musician = /singer|musician|band|composer|rapper|songwriter|\bgroup\b|\bdj\b|producer|duo|pianist|guitarist/i.test(desc) && !/\b(song|single|album|EP)\b/i.test(desc);
+  // "1978 single by the B-52's" / "1979 song by Siouxsie and the Banshees" / "album by The Cure"
+  const work = desc.match(/\b(song|single|album|EP)\b.*?\bby (?:the )?(.+?)(?:\s*\(.*)?$/i);
+  const byArtist = work ? work[2].trim() : '';
+  const songs = work && /song|single/i.test(work[1]) ? [{ title: page.title.replace(/\s*\(.*?\)\s*$/, ''), artist: byArtist }] : [];
   const links = await soft('links', () => wikiLinks(page.title, page.extract || ''), [], []);
   return {
     source: 'wikipedia', title: page.title, url, credit: 'Wikipedia, CC BY-SA 4.0', description: desc,
-    text, motifs: [], colours: [], values: [], otherNames: [], related: [], people: [], artists: musician ? [page.title] : [], songs: [],
+    text, motifs: [], colours: [], values: [], otherNames: [], related: [], people: [], artists: musician ? [page.title] : byArtist ? [byArtist] : [], songs,
     films: [], tv: [], anime: [], books: [], games: [], fashion: [], activities: [], places: [], media: [], links,
     decade: '', location: '', playlist: null
   };
 }
+
+// Music-industry words every song and band article links to; they lead nowhere interesting.
+const GENERIC_LINK = /^(Single \(music\)|Song|Album|Studio album|Live album|Compilation album|Record label|Record producer|Record chart|Music genre|Extended play|Music video|Cover version|Lead vocalist|Singing|Songwriter|Guitar|Bass guitar|Electric guitar|Drum kit|Riff|Lyrics|Refrain|Verse|B-side|Phonograph record|Billboard \(magazine\)|Billboard Hot 100|UK Singles Chart|Gramophone record|Rolling Stone)$/i;
 
 // Links inside a Wikipedia article, ranked by how often the article mentions them.
 async function wikiLinks(title, extract) {
@@ -417,13 +424,23 @@ async function wikiLinks(title, extract) {
     if (!d.continue) break;
     cont = d.continue;
   }
-  const lower = extract.toLowerCase();
+  // Score: how often the article mentions it, much more if the opening paragraph does, and
+  // less if it's only ever written in lower case (a common word such as "guitar", not a name).
+  const lower = extract.toLowerCase(), intro = extract.slice(0, 900).toLowerCase();
   return [...new Set(found)]
     .filter(t => !/^\d{1,4}$/.test(t) && !/^(List of|Index of|Outline of)/i.test(t) && !/disambiguation/i.test(t) && t !== title)
-    .map(t => ({ t, n: lower.split(t.toLowerCase()).length - 1 }))
+    .filter(t => !GENERIC_LINK.test(t))
+    .map(t => {
+      const name = t.replace(/\s*\(.*?\)\s*$/, ''), k = name.toLowerCase();
+      const n = lower.split(k).length - 1;
+      // A name is written with its capitals mid-sentence ("by the B-52's", "in Athens"), a common word isn't.
+      const at = extract.indexOf(name), named = at > 0 && /[a-z,;:'"] $/.test(extract.slice(Math.max(0, at - 2), at)) || /[A-Z0-9]/.test(name.slice(1)) && at >= 0;
+      const common = !named && !/[\s-]/.test(name);              // one plain word: "Single", "Guitar"
+      return { t, n, score: n + (intro.includes(k) ? 6 : 0) + (named ? 2 : 0) - (named ? 0 : 3) - (common ? 8 : 0) };
+    })
     .filter(x => x.n > 0)
-    .sort((a, b) => b.n - a.n || a.t.localeCompare(b.t))
-    .slice(0, 40).map(x => x.t);
+    .sort((a, b) => b.score - a.score || a.t.localeCompare(b.t))
+    .slice(0, 48).map(x => x.t);
 }
 
 async function getProfile(input) {
@@ -499,7 +516,9 @@ function plan(p) {
   while (songs.length || rest.length) { if (songs.length) music.push(songs.shift()); if (rest.length) music.push(rest.shift()); }
 
   const screen = [...p.films.map(f => ({ ...f, type: 'film' })), ...p.tv.map(f => ({ ...f, type: 'tv' })), ...p.anime.map(f => ({ ...f, type: 'anime' }))];
-  const people = uniq([...p.people, ...p.artists]);
+  // Never offer the page's own subject as a way further in (a band's page listed only the band).
+  const self = new Set([norm(topic), norm(p.title)]);
+  const people = uniq([...p.people, ...p.artists]).filter(n => !self.has(norm(n)));
   const video = [...(p.videoQueries || []), ...p.songs.map(s => s.title + ' ' + s.artist), ...p.artists.slice(0, 10).map(a => a + ' live')];
   for (const q of museum) if (!need.has(q)) need.set(q, (p.museumQueries || []).includes(q) ? [] : [q]);
   // Commons categories are sorted by hand, so everything in them is on topic.
@@ -696,8 +715,9 @@ async function music(job) {
     // Pop: the artist is the singer. Classical: iTunes names the performer, so the
     // composer's surname has to appear in the track or album title instead.
     if (job.artist) {
-      const a = norm(job.artist), last = a.split(' ').pop();
-      const byArtist = r.filter(t => { const n = norm(t.artistName); return n && (n.includes(a) || a.includes(n)); });
+      // Spaces ignored, so "The B-52s" matches "The B-52's".
+      const a = norm(job.artist).replace(/ /g, ''), last = norm(job.artist).split(' ').pop();
+      const byArtist = r.filter(t => { const n = norm(t.artistName).replace(/ /g, ''); return n && (n.includes(a) || a.includes(n)); });
       r = byArtist.length ? byArtist : r.filter(t => last.length > 3 && norm(t.trackName + ' ' + t.collectionName).includes(last));
     }
     if (job.type === 'song') { const s = norm(job.title); r = r.filter(t => norm(t.trackName).includes(s)).slice(0, 1); }
@@ -872,9 +892,15 @@ async function buildPage(input, cursorText) {
     const related = p.related.filter(t => safety.levelOf(flags, t) !== 'blocked');
     if (related.length) other.push({ kind: 'links', style: 'aesthetics', heading: 'Related aesthetics', links: cycle(related, cur.li * 6, 6).map(t => ({ title: t })) });
   }
-  if (people) other.push({ kind: 'links', style: 'people', heading: p.source === 'wikipedia' ? 'Fall further' : 'People of ' + topic, links: people });
+  if (people && p.source === 'wikipedia' && p.links?.length && people.length < 6) {
+    // A song's page: its artist first, then what the article links to (album, genre, city...).
+    const have = new Set(people.map(x => norm(x.title)));
+    const pick = cycle(p.links, cur.li * 6, 8).filter(t => !have.has(norm(t))).slice(0, 6 - people.length);
+    const more = await soft('describe', () => describe(pick), pick.map(t => ({ title: t })), failed);
+    other.push({ kind: 'links', heading: 'Fall further', links: [...people, ...more] });
+  } else if (people) other.push({ kind: 'links', style: 'people', heading: p.source === 'wikipedia' ? 'Fall further' : 'People of ' + topic, links: people });
   else if (p.links?.length) {
-    const pick = cycle(p.links, cur.li * 4, 4);
+    const pick = cycle(p.links, cur.li * 6, 6);
     other.push({ kind: 'links', heading: 'Fall further', links: await soft('describe', () => describe(pick), pick.map(t => ({ title: t })), failed) });
   }
   if (screen?.length) other.push({ kind: 'screen', heading: 'On screen', items: screen.map(s => ({ title: s.title, year: s.year, type: s.type, poster: s.poster || null, link: s.tmdb || null })) });
