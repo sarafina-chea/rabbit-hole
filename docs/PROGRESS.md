@@ -47,7 +47,7 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
-**Status 2026-12-13 (For You v2, gate A1):** review the new For You by adding `?foryou=v2` to the site's address (the pull request's preview link, or the live site after merging: either way the old feed stays the default until you say so). `?foryou=old` switches back. All migrations 0001–0019 are now run on the live database (founder, 2026-12-13).
+**Status 2026-12-13 (For You v2, gate A1):** review the new For You by adding `?foryou=v2` to the site's address (the pull request's preview link, or the live site after merging: either way the old feed stays the default until you say so). `?foryou=old` switches back. The switch works before or after the `#` in the address (fixed 2026-12-13, after it was missed when typed after `#`). All migrations 0001–0019 are now run on the live database (founder, 2026-12-13).
 
 **Status 2026-12-11 (Phase 8):** after that pull request is merged, run `supabase/migrations/0018_beta.sql` (SETUP step 24), then `supabase/migrations/0019_profile_privacy.sql` (step 25). Then follow `docs/BETA.md` to start the invite-only beta.
 
@@ -249,6 +249,7 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-13, For You v2 quicker start:** the founder opened the live site and saw no change. Two causes: the switch was ignored when typed after `#`, and the first cards took over 25 seconds because the page waited for 20 finished cards. Now: the switch is read from either part of the address; cards appear in small groups (8) as soon as the first few aesthetics arrive, and the page keeps filling while you scroll. Checked locally with live feed data: first card after about 10 seconds (the feed itself is slow to answer), 36/36 checks passed on desktop and iPhone 13. Not checked on the live site until merged.
 - **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, three full runs in a row, 36/36 checks each:
   - no aesthetic twice in a row, and at most 2 per aesthetic in any 10;
   - at most one text card in the first four;
