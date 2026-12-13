@@ -904,8 +904,8 @@ body:has(#fbtab:not([hidden])) #app { padding-bottom: 72px; }
 .world.modern .hero { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 56px 0 26px; margin-bottom: 18px;
   border-bottom: 1px solid var(--line); text-align: left; background: none; border-radius: 0; }
 .world.modern .hero > * { flex: 0 0 100%; margin: 0; }
-.world.modern .hero .kicker { font: 600 .75rem/1.4 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); opacity: 1; }
-.world.modern .hero h1 { font-family: var(--hf); font-weight: 400; font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1; letter-spacing: -.015em;
+.world.modern .hero .kicker { font: 600 .75rem/1.4 var(--ui); letter-spacing: .16em; text-transform: uppercase; color: var(--accent-ink, var(--dim)); opacity: 1; }
+.world.modern .hero h1 { font-family: var(--hf); font-weight: var(--tw, 400); font-size: clamp(2.6rem, 6vw, 5rem); line-height: 1; letter-spacing: var(--tt, -.015em);
   color: var(--fg); text-shadow: none; margin: 6px 0 8px; }
 .world.modern .hero p:not(.kicker) { font-size: 1.05rem; max-width: 62ch; color: var(--dim); }
 .world.modern .hero .why { display: none; }
@@ -930,7 +930,7 @@ body:has(#fbtab:not([hidden])) #app { padding-bottom: 72px; }
 .world.modern .card.v2 { background: var(--surface); }
 .world.modern .card.v3 { background: transparent; border: 1px solid var(--line); }
 .world.modern .card .pad { padding: 22px; }
-.world.modern .card h3 { font-family: var(--hf); font-weight: 400; font-size: 1.5rem; line-height: 1.15; letter-spacing: -.005em; margin-bottom: 10px; }
+.world.modern .card h3 { font-family: var(--hf); font-weight: var(--tw, 400); font-size: 1.5rem; line-height: 1.15; letter-spacing: -.005em; margin-bottom: 10px; }
 .world.modern .card p { font-size: 1rem; line-height: 1.6; }
 .world.modern .k-text.lead p:not(.src) { font-family: var(--hf); font-size: clamp(1.5rem, 2vw, 1.9rem); line-height: 1.22; }
 .world.modern .k-text:not(.lead) p:not(.src) { font-size: 1rem; }
@@ -951,7 +951,7 @@ body:has(#fbtab:not([hidden])) #app { padding-bottom: 72px; }
 .world.modern .k-quote, .world.modern .k-quote.v1, .world.modern .k-quote.v2, .world.modern .k-quote.v3 { background: var(--fg); color: var(--bg); border: 0; }
 .world.modern .k-quote blockquote { padding: 26px; font-family: var(--hf); font-weight: 400; font-size: clamp(1.5rem, 2.2vw, 2rem); line-height: 1.2; }
 .world.modern .k-quote cite { font: .78rem/1.45 var(--ui); opacity: .85; }
-.world.modern .k-fact .big { font-family: var(--hf); font-weight: 400; font-size: clamp(2.6rem, 4vw, 3.6rem); color: var(--fg); letter-spacing: -.01em; }
+.world.modern .k-fact .big { font-family: var(--hf); font-weight: var(--tw, 400); font-size: clamp(2.6rem, 4vw, 3.6rem); color: var(--fg); letter-spacing: -.01em; }
 
 .world.modern .k-music b, .world.modern .k-video b { font-family: var(--hf); font-weight: 400; font-size: 1.35rem; }
 .world.modern .k-music small { font: .82rem/1.4 var(--ui); color: var(--dim); opacity: 1; }

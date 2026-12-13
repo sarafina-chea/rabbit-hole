@@ -79,6 +79,9 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-13: **Modern reinterpretation, not costume** (founder: City Pop "should feel like a modern version of Japanese 80s rather than extreme copy of 80s vintage/retro stereotypes"). The rule is written down in `docs/BRAND.md`.
+  - **City Pop** is the second pilot: cool paper white, pale pool blue, a softened sunset pink and indigo ink, set in Zen Kaku Gothic New (free). The neon title, grid, sunset and shadows are gone.
+  - Themes can set `titleWeight` and `titleTracking`. The small label above the title now uses the aesthetic's accent, in a shade that passes contrast.
 - 2026-12-12: **Phase 1 pilot: one calm interface, each aesthetic shown through its content** (founder's direction: "every rabbit hole should feel different, but all feel like the same beautifully designed product").
   - **Pilot:** only 90s Butter Mom uses the new look, via `"layout": "modern"` in `themes.json`, with the founder's palette (cotton #FAF8F0, butter #F1E3A4, denim #8D9FB6, ink #293747; linen #BDB6A5 is mixed into the card colour) and Instrument Serif / Instrument Sans (free Google Fonts).
   - **What the shared look fixes:** no background patterns, sans-serif controls and captions, rectangular buttons, 10px cards and 6px pictures, compact title with Follow and the page links in one row, title and grid on the same edge.
@@ -229,6 +232,7 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-13, City Pop pilot:** desktop and iPhone 13 screenshots before and after. axe found no problems on City Pop, 90s Butter Mom and 16 aesthetics previewed with `?look=modern`. No cards overlap at 1440px or 390px. The automated test suites were not rerun: the local database was down after a machine restart, and this change is theme data and styles only.
 - **2026-12-12, Phase 1 pilot:** desktop (1440px) and iPhone 13 screenshots of 90s Butter Mom, plus Rococo, Dark Academia, Cottagecore and Y2K previewed with `?look=modern`. axe: 0 problems on 90s Butter Mom and on 40 aesthetics previewed in the new look (one contrast problem found and fixed by darkening muted text). Phone check: no card button covers text. No cards overlap in the grid at 1440px or 390px. Tests: pages 32/32, library 59/59, reactions 22/22, reports 41/41, discover 39/39, trails 29/29. Not rerun: connections and editorial (the test machine restarted mid-run).
 - **2026-12-12, phone card buttons:** an iPhone 13 check signed in as a member found 145 places on 4 pages where a card button covered text, a label or another button; after the fix, 0 on Cottagecore, 90s Butter Mom, Discover, Dark Academia, Rococo and Y2K. axe found no problems on those 6 pages on the phone. Tests: pages 32/32, library 59/59, reactions 22/22, reports 41/41. Not checked: real phones, and pictures from hosts this machine can't reach.
 - **2026-12-11, Phase 8 passes and migration 0019 (private settings):** 0019 applied, undone and reapplied locally.

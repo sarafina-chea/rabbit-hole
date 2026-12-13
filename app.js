@@ -105,7 +105,8 @@
       density: ['airy', 'balanced', 'maximalist'].includes(d.density) ? d.density : 'balanced',
       decorations: Array.isArray(d.decorations) ? d.decorations : [], imageTreatment: d.imageTreatment || 'natural',
       rationale: String(d.rationale || '').slice(0, 600),
-      layout: d.layout === 'modern' ? 'modern' : 'classic'
+      layout: d.layout === 'modern' ? 'modern' : 'classic',
+      titleWeight: clamp(d.titleWeight, 300, 800, 400), titleTracking: clamp(d.titleTracking, -.05, .1, -.015)
     };
     t.fontSpecs = Array.isArray(d.fontSpecs) ? d.fontSpecs.filter(f => /^[A-Za-z0-9+:;,@.\- ]{2,120}$/.test(f)) : [t.headingFont, t.bodyFont, t.accentFont].map(f => f.replace(/ /g, '+'));
     return t;
@@ -211,7 +212,7 @@
 
   function applyTheme(el, t) {
     if (isModern(t)) {
-      const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.headingFont}", Georgia, serif`, radius: '10px', space: 1, ...readableColours(t) };
+      const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.headingFont}", Georgia, serif`, radius: '10px', space: 1, tw: t.titleWeight || 400, tt: (t.titleTracking ?? -.015) + 'em', ...readableColours(t) };
       for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
       el.style.backgroundImage = 'none';
       el.className = 'world modern';
