@@ -62,7 +62,7 @@
     });
   }
 
-  const VIEWS = { overview, beta, review, reports, edits, connections, editorial, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
+  const VIEWS = { overview, beta, review, reports, edits, connections, editorial, pictures, switches, invites, members, recognition, archives, discoveries, pages, aesthetics, log };
 
   // ---------- Recognition (migration 0012) ----------
   // Founding contributors (once per person) and featured contributors for an aesthetic, each
@@ -275,6 +275,81 @@
       if (err) return say(out, /unique|duplicate/i.test(err.message) ? 'That connection is already published.' : err.message);
       connections(null, 'Added. It’s on both pages and the map.');
     };
+  }
+
+  // ---------- For You pictures (migration 0020) ----------
+  // Pictures a person approved for For You (docs/FORYOU-CREATIVE.md §9). Pick an aesthetic, look at
+  // what the feed finds for it, and approve only what shows how it really looks.
+  let picFeed = null;   // { title, slug, cursor, items }
+  async function pictures(arg, msg = '') {
+    const { data: approved, error } = await sb.from('discovery_aesthetics')
+      .select('aesthetic, for_you_title, for_you_at, discovery_id, discoveries!inner(id, title, media_url, source_url, source_name, license, status)')
+      .eq('for_you', true).order('for_you_at', { ascending: false }).limit(1000);
+    if (error) return show('<h1>For You pictures</h1><p class="muted">Run migration 0020 to switch this on (docs/SETUP-ACCOUNTS.md, step 26).</p>');
+    const { data: skips } = await sb.from('foryou_skips').select('media_url, aesthetic').limit(20000);
+    const per = {}; for (const r of approved) per[r.aesthetic] = (per[r.aesthetic] || 0) + 1;
+    const live = approved.filter(r => r.discoveries.status === 'published');
+    show(`<h1>For You pictures</h1>
+      <p class="muted">For You shows only pictures approved here (until there are at least 30, it also uses Wikipedia article and museum pictures). Approve a picture only if it shows what the aesthetic looks like to someone who has never heard of it. Think about the subject, not the words in its name: Glassmorphism is a style of screen design, not glass; Hollywood Regency is mostly interiors; Symbolism means its artworks. Leave out celebrity photos that don’t show the style, low-quality or tiny pictures, and anything without a clear licence.</p>
+      <p class="say ${msg ? 'ok' : ''}" id="psay" role="status" aria-live="polite">${esc(msg)}</p>
+      <div class="grid"><div class="stat"><b>${live.length}</b><span>approved pictures</span></div><div class="stat"><b>${Object.keys(per).length}</b><span>aesthetics with approved pictures</span></div><div class="stat"><b>${(skips || []).length}</b><span>turned down</span></div></div>
+      <h2>Review an aesthetic</h2>
+      <form class="row" id="pform"><label>Aesthetic <input name="t" list="plist2" required autocomplete="off" placeholder="e.g. Art Deco" value="${esc(picFeed?.title || '')}"></label><datalist id="plist2"></datalist>
+        <button type="submit">Show pictures</button><button type="button" class="quiet" id="prandom">A random aesthetic</button></form>
+      <div id="pcands"></div>
+      <h2>Approved (${live.length})</h2>
+      ${live.length ? `<div class="pgrid">${live.map(r => `<figure class="ptile" data-d="${esc(r.discovery_id)}" data-a="${esc(r.aesthetic)}"><img src="${esc(r.discoveries.media_url)}" alt="" loading="lazy"><figcaption><b>${esc(r.for_you_title || r.aesthetic)}</b><br><span class="muted">${esc(r.discoveries.title)}</span><br><button type="button" class="quiet" data-premove>Take out of For You</button></figcaption></figure>`).join('')}</div>` : '<p class="muted">None yet.</p>'}`);
+    const out = $('#psay');
+    directoryNames().then(n => { if ($('#plist2')) $('#plist2').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
+    const skipSet = new Set((skips || []).map(s => s.aesthetic + ' ' + s.media_url));
+    const approvedUrls = new Set(approved.map(r => r.aesthetic + ' ' + r.discoveries.media_url));
+    main.querySelectorAll('[data-premove]').forEach(b => b.onclick = async () => {
+      const f = b.closest('figure');
+      const { error: err } = await sb.from('discovery_aesthetics').update({ for_you: false }).eq('discovery_id', f.dataset.d).eq('aesthetic', f.dataset.a);
+      if (err) return say(out, err.message);
+      pictures(null, 'Taken out of For You. It stays on the aesthetic’s page.');
+    });
+    const cands = $('#pcands');
+    const draw = () => {
+      if (!picFeed) return;
+      const list = picFeed.items.filter(it => !skipSet.has(picFeed.slug + ' ' + it.url) && !approvedUrls.has(picFeed.slug + ' ' + it.url));
+      const how = { article: 'Wikipedia article', museum: 'Museum', category: 'Commons category', search: 'Keyword search', wiki: 'Aesthetics Wiki' };
+      cands.innerHTML = `<h3>${esc(picFeed.title)}: ${list.length} to review${per[picFeed.slug] ? ` · ${per[picFeed.slug]} approved` : ''}</h3>
+        ${list.length ? `<div class="pgrid">${list.map((it, i) => `<figure class="ptile" data-i="${picFeed.items.indexOf(it)}"><img src="${esc(it.url)}" alt="" loading="lazy">
+          <figcaption><b>${esc(String(it.title || '').slice(0, 90))}</b><br><span class="muted">${esc(how[it.pick] || it.via || '')} · ${esc(it.license || '')}${it.w && it.h ? ` · ${it.w}×${it.h}` : ''}</span> · <a href="${esc(it.source)}" target="_blank" rel="noopener noreferrer">source</a>
+          <div class="row"><button type="button" data-pok>Approve</button><button type="button" class="quiet" data-pno>Turn down</button></div></figcaption></figure>`).join('')}</div>` : '<p class="muted">Nothing new to review on this page.</p>'}
+        ${picFeed.cursor ? '<p><button type="button" class="quiet" id="pmore">Load more pictures</button></p>' : ''}`;
+      cands.querySelectorAll('[data-pok]').forEach(b => b.onclick = async () => {
+        const fig = b.closest('figure'), it = picFeed.items[fig.dataset.i];
+        b.disabled = true;
+        try { await call('curate', { op: 'foryou-approve', hole: picFeed.slug, title: picFeed.title, item: it }); }
+        catch (e) { b.disabled = false; return say(out, e.message); }
+        approvedUrls.add(picFeed.slug + ' ' + it.url); per[picFeed.slug] = (per[picFeed.slug] || 0) + 1;
+        say(out, 'Approved for For You.', true); draw();
+      });
+      cands.querySelectorAll('[data-pno]').forEach(b => b.onclick = async () => {
+        const it = picFeed.items[b.closest('figure').dataset.i];
+        const { error: err } = await sb.from('foryou_skips').insert({ media_url: it.url, aesthetic: picFeed.slug });
+        if (err && !/duplicate|unique/i.test(err.message)) return say(out, err.message);
+        skipSet.add(picFeed.slug + ' ' + it.url); say(out, 'Turned down. It won’t be offered again for this aesthetic.', true); draw();
+      });
+      const m = $('#pmore'); if (m) m.onclick = () => load(picFeed.title, picFeed.cursor);
+    };
+    const load = async (title, cursor) => {
+      cands.innerHTML = '<p class="muted">Finding pictures… (this can take up to half a minute)</p>';
+      const r = await fetch('/api/feed?topic=' + encodeURIComponent(title) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).catch(() => null);
+      const page = r?.ok ? await r.json() : null;
+      if (!page) { cands.innerHTML = '<p class="say error">Couldn’t load pictures for that aesthetic. Try again.</p>'; return; }
+      const items = (page.items || []).filter(i => i.kind === 'image' && i.url && i.source && i.license && !/unclear|unknown/i.test(i.license) && !i.wiki);
+      const slug = (page.items || []).find(i => i.hole)?.hole || slugOf(page.topic?.title || title);   // the feed's own slug, as sealed in each card
+      const display = page.topic?.display || page.topic?.title || title;
+      picFeed = cursor && picFeed?.slug === slug ? { ...picFeed, cursor: page.next || null, items: picFeed.items.concat(items.filter(i => !picFeed.items.some(x => x.url === i.url))) }
+        : { title: display, slug, cursor: page.next || null, items };
+      draw();
+    };
+    $('#pform').onsubmit = e => { e.preventDefault(); const t = e.target.t.value.trim(); if (t) load(t); };
+    $('#prandom').onclick = async () => { const n = await directoryNames(); if (n.length) { const t = n[Math.floor(Math.random() * n.length)]; $('#pform').t.value = t; load(t); } };
+    if (picFeed) draw();
   }
 
   // ---------- Editorial (migration 0016) ----------

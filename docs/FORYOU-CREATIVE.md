@@ -213,12 +213,12 @@ expression is our community. For You is where the two come together.**
 - **Publication pages** at `#p/<id>`, a "What do you have to share?" composer, creator profiles.
 
 ### Stages (each a pull request; nothing public until approved)
-1. **Done in this PR.** Encyclopedia cards out, navigation and filters simplified, interim
+1. **Done (PR #38).** Encyclopedia cards out, navigation and filters simplified, interim
    picture rule (article and museum pictures only), this document.
-2. Database: `publications` with origin, format, review and seed fields (migration 0020, with
+2. **Built (migration 0020).** Reviewed picture pool and Studio → For You pictures (stage 6 of
+   the order, moved up: without it the preview has too few good pictures, and it loads slowly).
+3. Database: `publications` with origin, format, review and seed fields (migration 0021, with
    an undo). The founder runs it.
-3. Reviewed picture pool and Studio queue (stage 6 of the order, moved up: without it the
-   preview has too few good pictures).
 4. Card designs for the five formats, publication pages, Rabbit Hole Editorial.
 5. Composer ("What do you have to share?"), drafts, editing, deleting; profile as publication.
 6. Preview content: the founder approves each Editorial piece and each external source before it
