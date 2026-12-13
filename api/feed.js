@@ -399,8 +399,9 @@ async function profileFromWikipedia(input) {
   const desc = page.description || '';
   const musician = /singer|musician|band|composer|rapper|songwriter|\bgroup\b|\bdj\b|producer|duo|pianist|guitarist/i.test(desc) && !/\b(song|single|album|EP)\b/i.test(desc);
   // "1978 single by the B-52's" / "1979 song by Siouxsie and the Banshees" / "album by The Cure"
-  const work = desc.match(/\b(song|single|album|EP)\b.*?\bby (?:the )?(.+?)(?:\s*\(.*)?$/i);
-  const byArtist = work ? work[2].trim() : '';
+  const work = desc.match(/\b(song|single|album|EP)\b.*?\bby (.+?)(?:\s*\(.*)?$/i);
+  // "by the Cure" -> "The Cure" (the article's own name for the band)
+  const byArtist = work ? work[2].trim().replace(/^the /, 'The ') : '';
   const songs = work && /song|single/i.test(work[1]) ? [{ title: page.title.replace(/\s*\(.*?\)\s*$/, ''), artist: byArtist }] : [];
   const links = await soft('links', () => wikiLinks(page.title, page.extract || ''), [], []);
   return {
@@ -894,8 +895,9 @@ async function buildPage(input, cursorText) {
   }
   if (people && p.source === 'wikipedia' && p.links?.length && people.length < 6) {
     // A song's page: its artist first, then what the article links to (album, genre, city...).
-    const have = new Set(people.map(x => norm(x.title)));
-    const pick = cycle(p.links, cur.li * 6, 8).filter(t => !have.has(norm(t))).slice(0, 6 - people.length);
+    const key = t => norm(String(t).replace(/\s*\(.*?\)\s*$/, '')).replace(/^the /, '');
+    const have = new Set([...people.map(x => key(x.title)), key(topic)]);
+    const pick = cycle(p.links, cur.li * 6, 8).filter(t => !have.has(key(t)) && have.add(key(t))).slice(0, 6 - people.length);
     const more = await soft('describe', () => describe(pick), pick.map(t => ({ title: t })), failed);
     other.push({ kind: 'links', heading: 'Fall further', links: [...people, ...more] });
   } else if (people) other.push({ kind: 'links', style: 'people', heading: p.source === 'wikipedia' ? 'Fall further' : 'People of ' + topic, links: people });

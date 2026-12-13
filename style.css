@@ -843,6 +843,8 @@ input[type="radio"], input[type="checkbox"] { accent-color: var(--action); }
 .dna dt { font-size: .74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em; margin-top: .5rem; opacity: .8; }
 .dna dd { margin: 0; line-height: 1.45; }
 .fk.ed { opacity: .7; border-style: dotted; }
+/* In the modern look, faded labels use the readable dim colour instead of transparency (which failed contrast on some palettes). */
+.world.modern .fk.int, .world.modern .fk.ed { opacity: 1; color: var(--dim); }
 .cmap { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: var(--s2); margin: var(--s3) 0 var(--s5); }
 .cmap svg { display: block; width: 100%; height: auto; max-height: 72vh; }
 .cmap .cedge { stroke: var(--control-line); stroke-width: 1; }
