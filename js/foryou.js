@@ -28,7 +28,10 @@
   'use strict';
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch {} return null; };
   const ON = (() => {
-    const q = new URLSearchParams(location.search).get('foryou');
+    // Works before or after the # ("/?foryou=v2#discover" or "/#discover?foryou=v2").
+    let q = new URLSearchParams(location.search).get('foryou');
+    const h = location.hash.match(/[?&]foryou=(v2|old)\b/);
+    if (h) { q = h[1]; history.replaceState(null, '', location.pathname + location.search + location.hash.replace(/[?&]foryou=(v2|old)\b/, '')); }
     if (q === 'v2') store('rh-foryou', 'v2');
     if (q === 'old') store('rh-foryou', null);
     return store('rh-foryou') === 'v2';
@@ -148,21 +151,25 @@
     return picks;
   }
   async function fetchMore() {
-    const picks = await nextPicks(7);
+    const picks = await nextPicks(F.fetched ? 7 : 10);
     F.picksTried += picks.length;
-    const pages = await Promise.all(picks.map(async p => {
-      try {
-        const page = await APP().liveFeed(p.title, F.cursors.get(slug(p.title)) || null);
-        F.cursors.set(slug(p.title), page.next || false);
-        if (page.topic?.sensitive) return [];       // sensitive aesthetics open only on their own page, with their note
-        return adapt(page, p);
-      } catch { F.cursors.set(slug(p.title), false); return []; }
-    }));
-    const have = new Set(F.shown.map(c => c.key).concat(F.pool.map(c => c.key)));
-    let added = 0;
-    for (const c of pages.flat()) if (!have.has(c.key)) { have.add(c.key); F.pool.push(c); added++; }
+    // Each aesthetic's cards join the pool as soon as they arrive. This returns once the first few
+    // are in (or all, if fewer), so a slow one doesn't hold up the screen; the rest keep arriving.
     F.fetched++;
-    return added;
+    let done = 0, added = 0;
+    const enough = Math.min(4, picks.length);
+    return new Promise(resolve => {
+      if (!picks.length) return resolve(0);
+      const finish = () => { if (++done === enough) resolve(added); else if (done === picks.length) resolve(added); };
+      for (const p of picks) {
+        APP().liveFeed(p.title, F.cursors.get(slug(p.title)) || null).then(page => {
+          F.cursors.set(slug(p.title), page.next || false);
+          if (page.topic?.sensitive) return;        // sensitive aesthetics open only on their own page, with their note
+          const have = new Set(F.shown.map(c => c.key).concat(F.pool.map(c => c.key)));
+          for (const c of adapt(page, p)) if (!have.has(c.key)) { have.add(c.key); F.pool.push(c); added++; }
+        }).catch(() => F.cursors.set(slug(p.title), false)).finally(finish);
+      }
+    });
   }
   let editorialLoaded = false;
   async function addEditorial() {
@@ -212,14 +219,14 @@
     }
     return null;
   }
-  async function composePage() {
+  async function composePage(want = 20) {
     const out = [];
     let tries = 0;
     await addEditorial();
-    while (out.length < 20 && tries < 9) {
+    while (out.length < want && tries < 9) {
       // Keep enough variety in the pool for the caps to work.
       const aesthetics = new Set(F.pool.map(c => slug(c.aesthetic)));
-      if (aesthetics.size < 6 && F.picksTried < 400) { await fetchMore(); tries++; continue; }
+      if (aesthetics.size < (F.shown.length ? 6 : 4) && F.picksTried < 400) { await fetchMore(); tries++; continue; }
       const slot = PLAN[(F.shown.length + out.length) % 20];
       // Fetch more before settling for a different format or a relaxed cap.
       const c = choose(slot, F.shown.concat(out), F.shown.length + out.length, tries < 4 && F.picksTried < 400)
@@ -394,9 +401,10 @@
     const more = async (asked) => {
       if (loading || my !== run || F.ended) return;
       // A natural stopping point every 40 cards: keep going only if you ask.
-      if (!asked && F.shown.length && F.shown.length % 40 === 0 && F.chapter < F.shown.length) { stopPoint(); return; }
+      if (!asked && F.shown.length - F.chapter >= 40) { stopPoint(); return; }
       loading = true; end.textContent = 'Finding more…';
-      const cards = await composePage().catch(() => []);
+      // Small groups, shown as soon as they're ready, so the first cards appear in seconds.
+      const cards = await composePage(8).catch(() => []);
       if (my !== run) return;
       loading = false;
       if (!cards.length) { F.ended = true; end.innerHTML = 'That’s everything for now. <a href="#all">Browse all rabbit holes</a> or <button type="button" class="btn quiet" id="fyagain">start a fresh mix</button>'; $('#fyagain').onclick = () => $('#fyrefresh').click(); return; }
@@ -404,6 +412,8 @@
       mount(cards);
       end.innerHTML = `<button type="button" class="btn quiet" id="fymore">Show more</button>`;
       $('#fymore').onclick = () => more(true);
+      // Still near the bottom of the screen? Keep filling (the observer only fires on changes).
+      requestAnimationFrame(() => { const r = end.getBoundingClientRect(); if (my === run && r.top < innerHeight + 900) more(); });
     };
     const stopPoint = () => {
       end.innerHTML = `<p>You’ve looked at ${F.shown.length} things. A good place to stop, or:</p><button type="button" class="btn" id="fymore">Keep exploring</button>`;
@@ -411,7 +421,7 @@
     };
     const io = new IntersectionObserver(es => { if (my !== run) return io.disconnect(); if (es.some(e => e.isIntersecting)) more(); }, { rootMargin: '900px 0px' });
     io.observe(end);
-    if (!returning) more(); else if (F.shown.length % 40 === 0) stopPoint(); else end.innerHTML = '<button type="button" class="btn quiet" id="fymore">Show more</button>', $('#fymore').onclick = () => more(true);
+    if (!returning) more(); else if (F.shown.length - F.chapter >= 40) stopPoint(); else end.innerHTML = '<button type="button" class="btn quiet" id="fymore">Show more</button>', $('#fymore').onclick = () => more(true);
   }
   // Remember where you were.
   let scrollT = 0;
