@@ -215,12 +215,16 @@ expression is our community. For You is where the two come together.**
 ### Stages (each a pull request; nothing public until approved)
 1. **Done (PR #38).** Encyclopedia cards out, navigation and filters simplified, interim
    picture rule (article and museum pictures only), this document.
-2. **Built (migration 0020).** Reviewed picture pool and Studio → For You pictures (stage 6 of
-   the order, moved up: without it the preview has too few good pictures, and it loads slowly).
-3. Database: `publications` with origin, format, review and seed fields (migration 0021, with
-   an undo). The founder runs it.
-4. Card designs for the five formats, publication pages, Rabbit Hole Editorial.
-5. Composer ("What do you have to share?"), drafts, editing, deleting; profile as publication.
-6. Preview content: the founder approves each Editorial piece and each external source before it
+2. Database: `publications` with origin, format, review and seed fields (migration 0021, with
+   an undo; 0020 was the retired picture review). The founder runs it.
+3. Card designs for the five formats, publication pages, Rabbit Hole Editorial.
+4. Composer ("What do you have to share?"), drafts, editing, deleting; profile as publication.
+5. Preview content: the founder approves each Editorial piece and each external source before it
    goes in; labelled demos for the private preview only.
-7. Seed retirement controls, end-to-end demonstration, accessibility and performance testing.
+6. Seed retirement controls, end-to-end demonstration, accessibility and performance testing.
+7. **Last step before launch: picture relevance (§9).** An AI picture check using Claude's
+   vision (a paid API: the founder has said this is the plan; confirm the price and get approval
+   before switching it on). It scores each candidate picture against what the aesthetic looks
+   like, keeps the good ones for For You and flags uncertain ones. Until then For You keeps the
+   interim rule (Wikipedia article and museum pictures). A manual Studio review queue was built
+   and removed on 2026-12-13 at the founder's request (PR #39, reverted).

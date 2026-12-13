@@ -330,16 +330,3 @@ Run `supabase/migrations/0019_profile_privacy.sql` in a **new, empty** SQL tab a
 **Undo:** `supabase/rollback/0019_profile_privacy.sql`. Only use it if the site breaks after this step: it makes the private settings readable again.
 
 **Security check:** `supabase/tests/security-audit.sql` is a read-only check you can run in the SQL editor at any time. It lists anything risky: tables without row rules, tables visitors can write to, profile columns visitors can read, and who can change roles. The comments say what each part should show.
-
-## 26. Turn on approved pictures for For You (1 minute)
-
-Run `supabase/migrations/0020_foryou_pictures.sql` in a **new, empty** SQL tab and look for **Success. No rows returned.**
-
-What it adds:
-- **Studio → For You pictures.** Type an aesthetic (or press **A random aesthetic**), and Studio shows the pictures the site finds for it, each with where it came from, its licence and size. Press **Approve** for pictures that really show what the aesthetic looks like, and **Turn down** for the rest. Turned-down pictures aren't offered again for that aesthetic. They still appear on the aesthetic's own page.
-- **For You uses what you approve.** Approved pictures load straight from the database, so they appear almost at once. Until there are **30 approved pictures**, For You also uses Wikipedia article and museum pictures. From 30 on, it uses **only** approved pictures, plus songs and editor's picks.
-- **Take out of For You:** remove an approved picture at any time from the same Studio page.
-- Only admins signed in with two-step sign-in can approve, take out or turn down pictures. Every approval is logged.
-
-**Undo:** `supabase/rollback/0020_foryou_pictures.sql`. It forgets which pictures were approved and turned down; the pictures themselves stay saved.
-

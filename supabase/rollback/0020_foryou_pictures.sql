@@ -1,3 +1,6 @@
+-- RETIRED (2026-12-13): the approved-pictures feature was removed before launch; the founder
+-- will use an AI picture check instead, as the last step before launch. Run this ONLY if you
+-- already ran migration 0020_foryou_pictures.sql; otherwise there is nothing to undo.
 -- Undo migration 0020 (pictures approved for For You). For You then has no approved pictures
 -- and falls back to its interim rule. The stored pictures themselves (discoveries), their
 -- links to aesthetics, featured and hidden marks are all kept.
