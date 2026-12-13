@@ -215,8 +215,8 @@ expression is our community. For You is where the two come together.**
 ### Stages (each a pull request; nothing public until approved)
 1. **Done (PR #38).** Encyclopedia cards out, navigation and filters simplified, interim
    picture rule (article and museum pictures only), this document.
-2. Database: `publications` with origin, format, review and seed fields (migration 0021, with
-   an undo; 0020 was the retired picture review). The founder runs it.
+2. **Built (migration 0021).** Database: `publications` with origin, format, review and seed
+   fields, with an undo (0020 was the retired picture review). The founder runs it.
 3. Card designs for the five formats, publication pages, Rabbit Hole Editorial.
 4. Composer ("What do you have to share?"), drafts, editing, deleting; profile as publication.
 5. Preview content: the founder approves each Editorial piece and each external source before it
