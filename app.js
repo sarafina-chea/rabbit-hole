@@ -92,7 +92,7 @@
 
   // Same fields the art director (api/art-director.js) already produces.
   function normalizeTheme(d, title) {
-    const base = deriveTheme(title);
+    const base = legacyTheme(title);
     if (!d) return base;
     const t = {
       background: hex(d.background, base.background), foreground: hex(d.foreground, base.foreground),
@@ -105,17 +105,25 @@
       density: ['airy', 'balanced', 'maximalist'].includes(d.density) ? d.density : 'balanced',
       decorations: Array.isArray(d.decorations) ? d.decorations : [], imageTreatment: d.imageTreatment || 'natural',
       rationale: String(d.rationale || '').slice(0, 600),
-      layout: d.layout === 'modern' ? 'modern' : 'classic',
+      layout: d.layout === 'classic' ? 'classic' : 'modern',
       titleWeight: clamp(d.titleWeight, 300, 800, 400), titleTracking: clamp(d.titleTracking, -.05, .1, -.015),
       nativeTitle: typeof d.nativeTitle === 'string' ? d.nativeTitle.slice(0, 60) : '', nativeLang: /^[a-z]{2,3}$/.test(d.nativeLang || '') ? d.nativeLang : 'ja',
-      accentActions: d.accentActions === true
+      accentActions: d.accentActions === true,
+      titleStyle: d.titleStyle === 'italic' ? 'italic' : 'normal', leadFont: d.leadFont === 'body' ? 'body' : 'heading',
+      family: typeof d.family === 'string' ? d.family : ''
     };
     t.fontSpecs = Array.isArray(d.fontSpecs) ? d.fontSpecs.filter(f => /^[A-Za-z0-9+:;,@.\- ]{2,120}$/.test(f)) : [t.headingFont, t.bodyFont, t.accentFont].map(f => f.replace(/ /g, '+'));
     return t;
   }
 
-  // A topic with no saved design still gets a stable, distinct look.
+  // A topic with no saved design gets one from the house designer (js/designer.js): a palette and
+  // typefaces that suit its name, the same every time.
   function deriveTheme(title) {
+    const d = window.RH_DESIGNER?.design(title);
+    return d ? normalizeTheme(d, title) : legacyTheme(title);
+  }
+  // The old look for a topic with no design: random but stable colours and fonts.
+  function legacyTheme(title) {
     const r = rng(hash32(title));
     const h = Math.floor(r() * 360), h2 = (h + 150 + Math.floor(r() * 60)) % 360;
     const pair = FONT_PAIRS[Math.floor(r() * FONT_PAIRS.length)];
@@ -210,11 +218,11 @@
   // pictures, title type and palette. A theme opts in with "layout": "modern" in themes.json.
   // To compare: ?look=modern shows any aesthetic in the new look, ?look=classic shows the old one.
   const LOOK = new URLSearchParams(location.search).get('look');
-  const isModern = t => LOOK === 'modern' || (LOOK !== 'classic' && t.layout === 'modern');
+  const isModern = t => LOOK === 'modern' || (LOOK !== 'classic' && t.layout !== 'classic');
 
   function applyTheme(el, t) {
     if (isModern(t)) {
-      const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.headingFont}", Georgia, serif`, radius: '10px', space: 1, tw: t.titleWeight || 400, tt: (t.titleTracking ?? -.015) + 'em', ...readableColours(t) };
+      const v = { bg: t.background, fg: t.foreground, accent: t.accent, secondary: t.secondary, surface: t.surface, hf: `"${t.headingFont}", Georgia, serif`, bf: `"${t.bodyFont}", Georgia, serif`, af: `"${t.headingFont}", Georgia, serif`, radius: '10px', space: 1, tw: t.titleWeight || 400, tt: (t.titleTracking ?? -.015) + 'em', ts: t.titleStyle || 'normal', lf: t.leadFont === 'body' ? `"${t.bodyFont}", sans-serif` : `"${t.headingFont}", Georgia, serif`, ...readableColours(t) };
       for (const [k, val] of Object.entries(v)) el.style.setProperty('--' + k, val);
       el.style.backgroundImage = 'none';
       el.className = 'world modern' + (t.accentActions ? ' accent-actions' : '');
