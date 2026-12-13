@@ -1,4 +1,4 @@
-/* Rabbit Hole: For You, version 2 (Living Culture brief v2.1, gate A1). Behind a switch.
+/* Rabbit Hole: For You, version 2 (Living Culture brief v2.1, revised by docs/FORYOU-CREATIVE.md). Behind a switch.
  *
  *   Switch on:   add ?foryou=v2 to the address once (it's remembered in this browser).
  *   Switch off:  ?foryou=old
@@ -6,17 +6,16 @@
  * While it's on, the home page and #discover open this feed instead of the old ones. Every other
  * page, and the old feed itself, is unchanged. No database changes.
  *
- * What it does differently from the old For You (js/discover.js):
- *   - Entry rules: only things that make sense to a newcomer. No standalone dates, no paragraph
- *     fragments, no file-name titles, no pictures with unclear rights (Aesthetics Wiki uploads stay
- *     on aesthetic pages but don't go into this feed), nothing without a source and a destination.
- *   - Card types built from real content only: pictures, rabbit hole invitations (name + first
- *     sentence of its description, credited), mini discoveries (one self-contained sourced passage
- *     of 25-60 words that names its subject), connections ("listed as related on the Aesthetics
- *     Wiki": never a claim of influence), songs, and editor's picks when there are any. Essays and
- *     questions don't exist yet, so their share goes to the others. Nothing is invented.
+ * Direction: docs/FORYOU-CREATIVE.md (the founder's creative-community revision). This feed is
+ * for browsing people's taste, work and opinions, not fragments of an encyclopedia. Stage 1:
+ *   - Entry rules: no standalone dates, definitions, paragraph fragments ("mini discoveries") or
+ *     "listed as related" cards. No file-name titles, no pictures with unclear rights (Aesthetics
+ *     Wiki uploads stay on aesthetic pages), nothing without a source and a destination.
+ *   - Cards from real content only: pictures, songs, editor's picks, and the odd picture-led
+ *     invitation to fall into a rabbit hole. Takes, Edits, Finds, Originals and Manifestos come
+ *     in the next stages; nothing is padded out to fill their share.
  *   - Mixing: at most 2 items per aesthetic in any 10, never two in a row when there's an
- *     alternative, at most one text card in the first four.
+ *     alternative, at most 3 songs in any 10.
  *   - A stable order for the visit (seeded, never reshuffled), "already seen" remembered for 7 days
  *     in this browser only, exact scroll position when you come back, a stopping point every 40.
  *   - "Why this?", More like this, Less like this, Hide and Report in a small menu on each card.
@@ -43,6 +42,7 @@
   const APP = () => window.RH_APP, ACC = () => window.RH_ACCOUNT, DISC = () => window.RH_DISCOVER;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const slug = s => APP().slug(s);
+  const clean = s => String(s || '').replace(/\[\d+\]|\[citation needed\]/gi, '').replace(/\s+/g, ' ').trim();
   const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const hole = (title, inner, cls = '') => `<a class="${cls}" href="#t-${slug(title)}" data-title="${esc(title)}">${inner}</a>`;
 
@@ -61,40 +61,19 @@
   // ---------- state for this visit (kept while you look at other pages, for the back button) ----------
   let F = null;
   const fresh = () => ({
-    seed: seedOf(), r: null, pool: [], shown: [], cursors: new Map(), invited: new Set(), boost: new Set(), less: new Set(),
+    seed: seedOf(), r: null, pool: [], shown: [], known: new Set(), cursors: new Map(), invited: new Set(), boost: new Set(), less: new Set(),
     fetched: 0, picksTried: 0, ended: false, scrollY: 0, filter: '', chapter: 0
   });
 
   // ---------- entry rules ----------
   const RIGHTS_UNCLEAR = /unclear|unknown/i;
-  const okImage = it => it.kind === 'image' && !it.wiki && it.url && it.source && it.license && !RIGHTS_UNCLEAR.test(it.license) && APP().safeUrl(it.url, APP().IMG_HOSTS);
-  const clean = s => String(s || '').replace(/\[\d+\]|\[citation needed\]/gi, '').replace(/\s+/g, ' ').trim();
-  // Abbreviations ("c. 1900", "e.g.", "St.") aren't the end of a sentence.
-  const ABBR = /\b(c|ca|cf|e\.g|i\.e|etc|vs|st|mr|mrs|ms|dr|jr|sr|no|vol|approx|fig|incl|esp|u\.s|u\.k)\.(?=\s|$)/gi;
-  const sentences = s => clean(s).replace(ABBR, m => m.replace(/\./g, '\u2024')).match(/[^.!?]+(?:[.!?]+["'’”)]*|$)/g)
-    ?.map(x => x.trim().replace(/\u2024/g, '.')).filter(x => x && (x.match(/\(/g) || []).length === (x.match(/\)/g) || []).length) || [];
-  const words = s => (s.match(/\S+/g) || []).length;
-  // A passage that starts mid-thought can't stand alone.
-  const DANGLING = /^(it|its|this|that|these|those|they|their|them|he|she|his|her|also|however|but|and|or|so|thus|then|here|there|such|another|other|both|which|as a result|in addition|additionally|furthermore|moreover|meanwhile|instead|still|yet)\b/i;
-  function firstSentence(text) {
-    const s = sentences(text)[0] || '';
-    return words(s) >= 6 && words(s) <= 45 && !DANGLING.test(s) ? s : '';
-  }
-  // One to three whole sentences, 25-60 words, naming the aesthetic, not starting mid-thought.
-  function miniFrom(text, name) {
-    const ss = sentences(text), key = norm(name).replace(/\s*core$/, '');
-    for (let i = 0; i < ss.length; i++) {
-      if (DANGLING.test(ss[i])) continue;
-      let out = '';
-      for (let j = i; j < Math.min(ss.length, i + 3); j++) {
-        out = out ? out + ' ' + ss[j] : ss[j];
-        const n = words(out);
-        if (n > 60) break;
-        if (n >= 25 && key.length >= 3 && norm(out).includes(key) && /[.!?]["'’”)]*$/.test(out)) return out;
-      }
-    }
-    return '';
-  }
+  // Only pictures people chose for the subject: a Wikipedia article's own pictures and museum
+  // collections. Keyword searches (Openverse, Commons search) and guessed Commons categories
+  // matched words, not looks (a football shirt for Neo-Y2K, a railway window for Glassmorphism),
+  // so they stay on aesthetic pages but not here. Stage 6 replaces this with a reviewed pool.
+  const CHOSEN = new Set(['article', 'museum']);
+  const chosen = it => it.pick ? CHOSEN.has(it.pick) : /^(Wikipedia:|The Met|Art Institute|Cleveland Museum)/.test(it.via || '');
+  const okImage = it => it.kind === 'image' && !it.wiki && chosen(it) && it.url && it.source && it.license && !RIGHTS_UNCLEAR.test(it.license) && APP().safeUrl(it.url, APP().IMG_HOSTS);
 
   // ---------- the feed item adapter: one aesthetic's feed page -> eligible cards ----------
   function adapt(page, pick) {
@@ -106,20 +85,10 @@
     const pics = items.filter(okImage);
     for (const it of pics) out.push({ ...base, fmt: 'visual', key: 'i:' + (it.url || it.id), it });
     for (const it of items) if (it.kind === 'music' && it.preview && it.title && it.artist) out.push({ ...base, fmt: 'music', key: 'm:' + it.preview, it });
-    // One invitation per aesthetic per visit. Its first sentence is its own description, credited.
-    const lead = items.find(i => i.kind === 'text' && i.lead);
-    const desc = firstSentence(t.description && words(t.description) >= 6 ? t.description : lead?.body);
-    if (desc && !F.invited.has(slug(name))) out.push({ ...base, fmt: 'invite', key: 'inv:' + slug(name), desc, decade: t.decade || '', cover: pics.find(p => (p.w || 4) >= (p.h || 3)) || pics[0] || null, ...textCredit });
-    for (const it of items) {
-      if (it.kind !== 'text' || it.lead) continue;
-      const m = miniFrom(it.body, name);
-      if (m) out.push({ ...base, fmt: 'mini', key: 'mi:' + slug(name) + ':' + norm(m).slice(0, 40), text: m, heading: it.heading || '', source: it.source || t.url, credit: it.credit || textCredit.credit });
-    }
-    const rel = items.find(i => i.kind === 'links' && i.style === 'aesthetics');
-    for (const l of (rel?.links || []).slice(0, 2)) {
-      if (!l.title || APP().flagOf(l.title) !== 'ok' || hiddenTitle(l.title)) continue;
-      out.push({ ...base, fmt: 'connect', key: 'c:' + [slug(name), slug(l.title)].sort().join('|'), other: l.title, ...textCredit, fromWiki });
-    }
+    // An invitation to fall into a rabbit hole: led by one of its pictures, never by a definition.
+    // At most one per aesthetic per visit, and only when there's a fitting landscape picture.
+    const cover = pics.find(p => (p.w || 4) >= (p.h || 3) * 1.15);
+    if (cover && !F.invited.has(slug(name))) out.push({ ...base, fmt: 'invite', key: 'inv:' + slug(name), cover });
     const r = F.r;
     for (const c of out) c.rank = r() + (F.boost.has(slug(name)) ? 0.6 : 0) + (c.lane === 'interests' ? 0.15 : 0);
     return out;
@@ -151,7 +120,7 @@
     return picks;
   }
   async function fetchMore() {
-    const picks = await nextPicks(F.fetched ? 7 : 10);
+    const picks = await nextPicks(F.fetched ? 8 : 14);
     F.picksTried += picks.length;
     // Each aesthetic's cards join the pool as soon as they arrive. This returns once the first few
     // are in (or all, if fewer), so a slow one doesn't hold up the screen; the rest keep arriving.
@@ -165,8 +134,9 @@
         APP().liveFeed(p.title, F.cursors.get(slug(p.title)) || null).then(page => {
           F.cursors.set(slug(p.title), page.next || false);
           if (page.topic?.sensitive) return;        // sensitive aesthetics open only on their own page, with their note
-          const have = new Set(F.shown.map(c => c.key).concat(F.pool.map(c => c.key)));
-          for (const c of adapt(page, p)) if (!have.has(c.key)) { have.add(c.key); F.pool.push(c); added++; }
+          // F.known holds every card ever put in the pool, including ones being placed right now,
+          // so a late answer can't bring back a card that's already on its way to the screen.
+          for (const c of adapt(page, p)) if (!F.known.has(c.key)) { F.known.add(c.key); F.pool.push(c); added++; }
         }).catch(() => F.cursors.set(slug(p.title), false)).finally(finish);
       }
     });
@@ -177,39 +147,43 @@
     const list = await DISC().editorial().catch(() => []);
     for (const d of list) {
       const it = window.RH_LIBRARY?.asCard?.(d);
-      if (!it || (it.kind === 'image' && !okImage({ ...it, wiki: false })) ) continue;
+      // A person picked it, so it counts as chosen; it still needs clear rights and a source.
+      if (!it || (it.kind === 'image' && !okImage({ ...it, wiki: false, pick: 'article' })) ) continue;
+      if (F.known.has('e:' + d.id)) continue; F.known.add('e:' + d.id);
       F.pool.push({ fmt: 'editorial', key: 'e:' + d.id, it, aesthetic: d.aesthetic_title || d.aesthetic || 'Rabbit Hole', why: 'picked by Rabbit Hole’s editors', rank: 2 + F.r() });
     }
   }
 
   // ---------- the order of one page of 20 ----------
-  // Soft targets per 20 (brief §11.2, with essays' share given to others until real essays exist):
-  // 12 pictures or songs, 4 invitations or connections, 3 mini discoveries, 1 editor's pick.
-  const PLAN = ['V', 'V', 'I', 'V', 'V', 'M', 'V', 'C', 'V', 'V', 'I', 'V', 'M', 'V', 'V', 'E', 'V', 'C', 'V', 'M'];
-  const WANT = { V: ['visual', 'music'], I: ['invite', 'connect'], C: ['connect', 'invite'], M: ['mini'], E: ['editorial'] };
-  const FALLBACK = ['visual', 'invite', 'connect', 'music', 'mini', 'editorial'];
-  const TEXTY = new Set(['mini', 'connect']);
+  // Soft targets per 20 (docs/FORYOU-CREATIVE.md §6). Until members' Takes, Edits, Finds and
+  // Manifestos exist, their share goes to pictures: 15 pictures, 2 songs, 2 editor's picks,
+  // 1 invitation. Nothing is padded out to meet a quota.
+  const PLAN = ['V', 'V', 'V', 'M', 'V', 'V', 'E', 'V', 'V', 'V', 'I', 'V', 'V', 'M', 'V', 'V', 'E', 'V', 'V', 'V'];
+  const WANT = { V: ['visual'], M: ['music'], I: ['invite'], E: ['editorial'] };
+  const FALLBACK = ['visual', 'editorial', 'music', 'invite'];
+  const TEXTY = new Set();
   function choose(slot, recent, total, strict) {
     const last = recent[recent.length - 1];
     const window10 = recent.slice(-9).map(c => slug(c.aesthetic));
     const count = a => window10.filter(x => x === a).length;
-    const firstFour = total < 4 ? recent.filter(c => TEXTY.has(c.fmt) || (c.fmt === 'invite' && !c.cover)).length : 0;
+    const firstFour = total < 4 ? recent.filter(c => TEXTY.has(c.fmt)).length : 0;
     const fits = (c, level) => {
       const a = slug(c.aesthetic);
       if (F.less.has(a) || hiddenTitle(c.aesthetic)) return false;
       if (c.fmt === 'invite' && F.invited.has(a)) return false;
-      if (total < 4 && firstFour >= 1 && (TEXTY.has(c.fmt) || (c.fmt === 'invite' && !c.cover))) return false;
-      // Relaxed one at a time, and only when nothing else fits: first the 2-in-10 cap, then
-      // "seen in the last 7 days", and last of all "never twice in a row".
-      if (level < 2 && seen[c.key]) return false;
-      if (level < 1 && count(a) >= 2) return false;
-      if (level < 1 && c.fmt === 'music' && recent.slice(-9).filter(x => x.fmt === 'music').length >= 3) return false;   // songs don't crowd out pictures
-      if (level < 3 && last && slug(last.aesthetic) === a) return false;
+      if (total < 4 && firstFour >= 1 && TEXTY.has(c.fmt)) return false;
+      // The 2-in-10 cap and "never twice in a row" always hold: when good cards run short the
+      // page is shorter. Only "seen in the last 7 days" is relaxed, when nothing else fits.
+      if (level < 1 && seen[c.key]) return false;
+      if (count(a) >= 2) return false;
+      // Songs never crowd out pictures: when pictures run short, the page is shorter, not all songs.
+      if (c.fmt === 'music' && recent.slice(-9).filter(x => x.fmt === 'music').length >= 3) return false;
+      if (last && slug(last.aesthetic) === a) return false;
       return true;
     };
     // Strict: only the slot's own formats, with every cap. Otherwise fall back and relax, in order.
     const order = strict ? WANT[slot] : [...WANT[slot], ...FALLBACK.filter(f => !WANT[slot].includes(f))];
-    for (let level = 0; level < (strict ? 1 : 4); level++) {
+    for (let level = 0; level < (strict ? 1 : 2); level++) {
       for (const fmt of order) {
         let best = -1;
         F.pool.forEach((c, i) => { if (c.fmt === fmt && fits(c, level) && (best < 0 || c.rank > F.pool[best].rank)) best = i; });
@@ -239,7 +213,7 @@
   }
 
   // ---------- cards ----------
-  const label = { invite: 'Rabbit hole', mini: 'Mini discovery', connect: 'Connection', editorial: 'Editor’s pick', music: 'Listen' };
+  const label = { invite: 'Rabbit hole', editorial: 'Editor’s pick', music: 'Listen' };
   function credit(c) {
     const u = APP().safeUrl(c.source, [...APP().IMG_HOSTS, ...APP().LINK_HOSTS]);
     return u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(c.credit || 'Source')}</a>` : esc(c.credit || '');
@@ -281,18 +255,9 @@
         break;
       }
       case 'invite':
-        html = `${c.cover ? hole(a, imgTag(c.cover, 'Explore ' + a + ': ' + (APP().cleanTitle(c.cover.title) || 'a picture from it')), 'fy-media') : ''}<div class="fy-pad"><p class="fy-label">${label.invite}${c.decade ? ' · ' + esc(c.decade) : ''}</p>
-          <h3>${esc(a)}</h3><p>${esc(c.desc)}</p><p class="fy-go">${hole(a, 'Explore ' + esc(a) + ' <span aria-hidden="true">→</span>', 'btn')}</p>
-          <p class="fy-meta">Text: ${credit(c)}${c.cover ? ` · Picture: ${esc(c.cover.license)}, <a href="${esc(APP().safeUrl(c.cover.source, [...APP().IMG_HOSTS, ...APP().LINK_HOSTS]) || '#')}" target="_blank" rel="noopener noreferrer">source</a>` : ''}</p></div>`;
-        break;
-      case 'mini':
-        html = `<div class="fy-pad"><p class="fy-label">${label.mini}${c.heading ? ' · ' + esc(c.heading) : ''}</p><p class="fy-text">${esc(c.text)}</p>
-          <p class="fy-meta">From ${hole(a, esc(a), 'fy-a')} · ${credit(c)}</p></div>`;
-        break;
-      case 'connect':
-        html = `<div class="fy-pad"><p class="fy-label">${label.connect}</p><h3>${hole(a, esc(a))} <span class="fy-and">and</span> ${hole(c.other, esc(c.other))}</h3>
-          <p>${c.fromWiki ? 'The Aesthetics Wiki lists these two as related aesthetics.' : 'Listed as related.'} Fall into either one.</p>
-          <p class="fy-meta">${credit(c)}</p></div>`;
+        html = `${hole(a, imgTag(c.cover, 'Fall into ' + a + ': ' + (APP().cleanTitle(c.cover.title) || 'a picture from it')), 'fy-media')}<div class="fy-cap"><p class="fy-label">${label.invite}</p>
+          <p class="fy-t fy-inv">${hole(a, 'Fall into ' + esc(a) + ' <span aria-hidden="true">→</span>')}</p>
+          <p class="fy-meta">Picture: ${esc(c.cover.license)}, <a href="${esc(APP().safeUrl(c.cover.source, [...APP().IMG_HOSTS, ...APP().LINK_HOSTS]) || '#')}" target="_blank" rel="noopener noreferrer">source</a></p></div>`;
         break;
     }
     el.innerHTML = html + menu(c);
@@ -307,8 +272,8 @@
   function spanOf(el, cols) {
     const c = el._fy;
     if (cols === 1) return 1;
-    if (cols === 2 && innerWidth < 520) return ['invite', 'mini', 'connect', 'music', 'editorial'].includes(c.fmt) ? 2 : 1;
-    if (c.fmt === 'invite' && c.cover && cols >= 3) return 2;
+    if (cols === 2 && innerWidth < 520) return ['invite', 'music', 'editorial'].includes(c.fmt) ? 2 : 1;
+    if (c.fmt === 'invite' && cols >= 3) return 2;
     if (c.fmt === 'visual' && cols >= 3) { const r = (c.it.w || 4) / (c.it.h || 3); return r >= 1.4 && c.featured ? 2 : 1; }
     return 1;
   }
@@ -344,15 +309,14 @@
       // A picture that won't load: drop the card (and forget it, so the back button doesn't bring it back).
       el.querySelectorAll('img').forEach(i => i.addEventListener('error', () => {
         const fig = i.closest('.fy-media');
-        if (fig && (c.fmt === 'visual' || c.fmt === 'editorial')) { el.remove(); F.shown = F.shown.filter(x => x !== c); }
-        else if (fig) { fig.remove(); c.cover = null; }
+        if (fig) { el.remove(); F.shown = F.shown.filter(x => x !== c); }
         else if (c.fmt === 'music') i.remove();
         relayout();
       }, { once: true }));
     }
     relayout();
   }
-  const FILTERS = { '': () => true, pictures: f => f === 'visual' || f === 'editorial', holes: f => f === 'invite' || f === 'connect', words: f => f === 'mini', music: f => f === 'music' };
+  const FILTERS = { '': () => true, visuals: f => f === 'visual' || f === 'editorial' || f === 'invite', music: f => f === 'music' };
   const applyFilter = el => { el.hidden = !FILTERS[F.filter](el.dataset.fmt); };
 
   // ---------- the page ----------
@@ -367,12 +331,11 @@
     F.r ||= rng(F.seed);
     const tabs = [['#discover', 'For you'], ['#discover/following', 'Following']];
     if (cfg?.enabled) tabs.push(['#discover/new', 'Newly saved'], ['#editorial', 'Editorial']);
-    tabs.push(['#all', 'All rabbit holes']);
     $('#app').innerHTML = `<section class="fy wrap" aria-labelledby="fyh">
-      <div class="fy-top"><h1 id="fyh" tabindex="-1">For you</h1>
+      <div class="fy-top"><h1 id="fyh" class="sr-only" tabindex="-1">For you</h1>
         <nav class="fy-tabs" aria-label="Discover">${tabs.map(([h, l]) => `<a href="${h}"${h === '#discover' ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
         <form class="fy-search" role="search"><label for="fyq" class="sr-only">Search aesthetics or any topic</label><input id="fyq" type="search" placeholder="Search aesthetics or any topic" autocomplete="off"><button class="btn" type="submit">Search</button></form></div>
-      <div class="fy-filter" role="group" aria-label="Show">${[['', 'Everything'], ['pictures', 'Pictures'], ['holes', 'Rabbit holes'], ['words', 'Mini discoveries'], ['music', 'Music']].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
+      <div class="fy-filter" role="group" aria-label="Show">${[['', 'Everything'], ['visuals', 'Visuals'], ['music', 'Music']].map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
         <button type="button" class="fy-refresh" id="fyrefresh">Start a fresh mix</button></div>
       <div id="fygrid" class="fy-grid"></div>
       <div class="fy-end" id="fyend" role="status" aria-live="polite"></div></section>`;
@@ -404,8 +367,13 @@
       if (!asked && F.shown.length - F.chapter >= 40) { stopPoint(); return; }
       loading = true; end.textContent = 'Finding more…';
       // Small groups, shown as soon as they're ready, so the first cards appear in seconds.
-      const cards = await composePage(8).catch(() => []);
+      // One group at a time, even if you leave and come back mid-way (F outlives the page).
+      while (F.composing) await F.composing;
       if (my !== run) return;
+      if (!asked && F.shown.length - F.chapter >= 40) { loading = false; stopPoint(); return; }
+      F.composing = composePage(F.shown.length ? 8 : 3).catch(() => []);
+      const cards = await F.composing; F.composing = null;
+      if (my !== run) { F.pool.unshift(...cards); return; }    // not shown: back in the pool, not lost
       loading = false;
       if (!cards.length) { F.ended = true; end.innerHTML = 'That’s everything for now. <a href="#all">Browse all rabbit holes</a> or <button type="button" class="btn quiet" id="fyagain">start a fresh mix</button>'; $('#fyagain').onclick = () => $('#fyrefresh').click(); return; }
       F.shown.push(...cards); (F.log ||= []).push(...cards.map(c => c.fmt + ':' + slug(c.aesthetic))); cards.forEach(c => markSeen(c.key));

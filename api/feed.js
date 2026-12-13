@@ -867,7 +867,11 @@ async function buildPage(input, cursorText) {
 
   // Pictures chosen by people who know the subject come first: the wiki's own, Wikipedia's,
   // Commons categories and museums; then keyword searches that passed the relevance check.
-  const images = [...wiki, ...wpImgs, ...category.items, ...museum.items, ...commons.items, ...openverse.items].map(clean);
+  // `pick` says how a picture was found, so For You can show only the ones people chose for the
+  // subject (an article's own pictures, a Commons category) and leave keyword searches out.
+  const tag = (a, pick) => a.map(i => ({ ...i, pick }));
+  const images = [...tag(wiki, 'wiki'), ...tag(wpImgs, 'article'), ...tag(category.items, 'category'), ...tag(museum.items, 'museum'),
+    ...tag(commons.items, 'search'), ...tag(openverse.items, 'search')].map(clean);
   const other = [];
 
   // Text from the wiki, in order. The very first paragraph is the big intro card.

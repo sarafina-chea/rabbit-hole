@@ -30,7 +30,8 @@ pull request as the work it describes.
 | Fixes before the beta | ✅ Built and tested locally (migration 0017): readable text on every aesthetic's theme colours, and reporting for shared trails, public collections and profiles. |
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
-| Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`), waiting for the founder's review. No database changes. Next: A2 after approval. |
+| Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`). Revised by the founder (below). |
+| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 of 7 built: encyclopedia cards out, simpler navigation and filters, stricter pictures. Next: stage 2, the `publications` table (migration 0020). |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -46,6 +47,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-13 (For You creative revision, stage 1):** nothing to run. Look at `?foryou=v2` after merging: fewer cards than before, on purpose (see the decision below). The plan is in `docs/FORYOU-CREATIVE.md`.
 
 **Status 2026-12-13 (For You v2, gate A1):** review the new For You by adding `?foryou=v2` to the site's address (the pull request's preview link, or the live site after merging: either way the old feed stays the default until you say so). `?foryou=old` switches back. The switch works before or after the `#` in the address (fixed 2026-12-13, after it was missed when typed after `#`). All migrations 0001–0019 are now run on the live database (founder, 2026-12-13).
 
@@ -82,6 +85,12 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-13: **For You creative-community revision adopted** (`docs/FORYOU-CREATIVE.md`, the founder's brief; it supersedes the conflicting For You parts of the Living Culture brief). Stage 1 decisions:
+  - **Removed from For You:** mini discoveries, connection cards, decade labels and definition text. Invitations to a rabbit hole are now led by one of its pictures ("Fall into …"), at most one in 20 cards.
+  - **Filters are Everything · Visuals · Music** for now. Reads and Collections are added when Takes and Edits exist, so no filter is ever empty.
+  - **Navigation:** one "For you" (the tab; the heading is for screen readers only). "All rabbit holes" is no longer repeated on the page; it's in the site header.
+  - **Interim picture rule:** For You shows only pictures a Wikipedia article chose for its own subject, museum pictures, and editor's picks. Keyword searches (Openverse, Commons search) and guessed Commons categories are left out: tested on 2026-12-13 they gave a football shirt for Neo-Y2K and a railway station for Glassmorphism. They still appear on aesthetic pages. The feed now labels how each picture was found (`pick`), so this can be checked. **Result: fewer pictures, so the preview is shorter.** Even article pictures are sometimes off (a 1920s bathing suit for Hypebeast), so the reviewed picture pool moves up to stage 3.
+  - **Songs never fill the gaps:** at most 3 in any 10 cards, even when pictures run short.
 - 2026-12-13: **Living Culture brief v2.1 adopted** (`docs/LIVING-CULTURE.md`; founder: "Do all of your recommendations… do what you think is best"). For You becomes the flagship. Four calls, made on the founder's behalf:
   - **Aesthetics Wiki uploads stay out of For You**, because their rights are unclear (brief §11.1). They stay on aesthetic pages for now (the `WIKI_IMAGES` personal-test switch). For You pictures come from Wikimedia Commons, Openverse, museums and approved contributions, all with real licenses.
   - **For You becomes the home page** once approved. Until then it shows only with the `?foryou=v2` switch.
@@ -249,6 +258,7 @@ pull request as the work it describes.
 
 ## Verified
 
+- **2026-12-13, For You creative revision stage 1:** checked locally with the working copy's feed (to test the `pick` labels), desktop 1440px and iPhone 13: **40/40 checks passed in two runs in a row** after fixing two bugs found on the way (a picture-less invitation card crashed when its picture failed; a late feed answer could add a card twice). Checked: no mini discoveries, connection cards, decade labels or definitions; one visible "For you"; no repeated All rabbit holes link; Visuals filter; no aesthetic twice in a row; at most 2 per aesthetic in any 10; no repeats; focus order; no overlaps; back button; Hide; accessibility (axe) clean; no script errors; with the switch off, home and Discover are unchanged. At 320px the page is no wider than the screen. **Speed:** the first card took about 19 seconds in the sandbox, which has no cache (the live site caches feed answers, so it should be quicker there; not measured until merged). The reviewed picture pool (stage 3) is the real fix. Not checked on the live site.
 - **2026-12-13, For You v2 quicker start:** the founder opened the live site and saw no change. Two causes: the switch was ignored when typed after `#`, and the first cards took over 25 seconds because the page waited for 20 finished cards. Now: the switch is read from either part of the address; cards appear in small groups (8) as soon as the first few aesthetics arrive, and the page keeps filling while you scroll. Checked locally with live feed data: first card after about 10 seconds (the feed itself is slow to answer), 36/36 checks passed on desktop and iPhone 13. Not checked on the live site until merged.
 - **2026-12-13, For You v2 (A1):** checked with real feed data from the live site, on desktop (1440px) and iPhone 13, three full runs in a row, 36/36 checks each:
   - no aesthetic twice in a row, and at most 2 per aesthetic in any 10;
