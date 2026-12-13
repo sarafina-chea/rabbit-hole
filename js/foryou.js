@@ -203,8 +203,11 @@
       if (aesthetics.size < (F.shown.length ? 6 : 4) && F.picksTried < 400) { await fetchMore(); tries++; continue; }
       const slot = PLAN[(F.shown.length + out.length) % 20];
       // Fetch more before settling for a different format or a relaxed cap.
-      const c = choose(slot, F.shown.concat(out), F.shown.length + out.length, tries < 4 && F.picksTried < 400)
-        || (tries >= 4 || F.picksTried >= 400 ? choose(slot, F.shown.concat(out), F.shown.length + out.length, false) : null);
+      // With plenty in the pool, don't wait: use what's here and fetch more in the background.
+      const plenty = F.pool.length >= 12;
+      if (plenty && !F.bgFetch && F.picksTried < 400) F.bgFetch = fetchMore().catch(() => 0).finally(() => { F.bgFetch = null; });
+      const c = choose(slot, F.shown.concat(out), F.shown.length + out.length, !plenty && tries < 4 && F.picksTried < 400)
+        || (plenty || tries >= 4 || F.picksTried >= 400 ? choose(slot, F.shown.concat(out), F.shown.length + out.length, false) : null);
       if (!c) { if (F.picksTried >= 400 || tries >= 8) break; await fetchMore(); tries++; continue; }
       if (c.fmt === 'invite') F.invited.add(slug(c.aesthetic));
       out.push(c);
@@ -283,9 +286,14 @@
     const h = new Array(cols).fill(0);
     for (const el of grid.children) {
       if (el.hidden) continue;
-      const s = Math.min(cols, spanOf(el, cols));
-      let best = 0, top = Infinity;
-      for (let i = 0; i + s <= cols; i++) { const t = Math.max(...h.slice(i, i + s)); if (t < top - 1) { top = t; best = i; } }
+      const place = s => { let best = 0, top = Infinity; for (let i = 0; i + s <= cols; i++) { const t = Math.max(...h.slice(i, i + s)); if (t < top - 1) { top = t; best = i; } } return [best, top]; };
+      // A wide card that would sit far below the shortest column leaves a hole that later cards fill,
+      // so the reading order jumps back up the page. Such a card stays one column wide (and keeps
+      // that for this column count, so the layout settles).
+      let s = Math.min(cols, spanOf(el, cols));
+      if (el._narrowAt === cols) s = 1;
+      let [best, top] = place(s);
+      if (s > 1 && top - Math.min(...h) > 160) { el._narrowAt = cols; s = 1; [best, top] = place(1); }
       el.style.width = (cw * s + gap * (s - 1)) + 'px';
       el.style.transform = `translate(${best * (cw + gap)}px, ${top}px)`;
       const bottom = top + el.offsetHeight + gap;

@@ -31,7 +31,7 @@ pull request as the work it describes.
 | 8 (first part): Feedback and Studio → Beta | ✅ Built and tested locally (migration 0018). The founder's checklist is `docs/BETA.md`. |
 | 8 (second part): Security, accessibility and speed passes | ✅ Done locally (migration 0019). **Phase 8's building work is complete.** What remains is the founder running the beta itself (`docs/BETA.md`). |
 | Living Culture A1: For You v2 (`docs/LIVING-CULTURE.md` §11) | 🔍 Built behind a switch (`?foryou=v2`). Revised by the founder (below). |
-| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 of 7 built: encyclopedia cards out, simpler navigation and filters, stricter pictures. Next: stage 2, the `publications` table (migration 0020). |
+| For You creative revision (`docs/FORYOU-CREATIVE.md`) | 🔨 Stage 1 merged (encyclopedia cards out, simpler navigation and filters, stricter pictures). Next: the `publications` table (migration 0021) for Takes, Edits, Finds, Originals and Manifestos. Picture relevance is the last step before launch. |
 
 ## Real database (inventory run 2026-12-11, before 0001)
 
@@ -47,6 +47,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-13 (picture review removed):** nothing to run. If you ran `supabase/migrations/0020_foryou_pictures.sql`, run `supabase/rollback/0020_foryou_pictures.sql` to undo it; if not, there's nothing to do. The migration file was removed so it isn't run by mistake.
 
 **Status 2026-12-13 (For You creative revision, stage 1):** nothing to run. Look at `?foryou=v2` after merging: fewer cards than before, on purpose (see the decision below). The plan is in `docs/FORYOU-CREATIVE.md`.
 
@@ -85,6 +87,7 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-13: **Picture review in Studio removed** (founder: picture relevance will be "out last step before launch… we're gonna use the paid one with Claude eventually"). PR #39 (Studio → For You pictures, migration 0020) is reverted. Kept from it: a layout fix (a wide card that would leave a gap stays one column wide, so reading order never jumps up) and background loading when the pool is full. For You keeps stage 1's interim picture rule until the AI check. The next migration is **0021**, so 0020 never means two different things.
 - 2026-12-13: **For You creative-community revision adopted** (`docs/FORYOU-CREATIVE.md`, the founder's brief; it supersedes the conflicting For You parts of the Living Culture brief). Stage 1 decisions:
   - **Removed from For You:** mini discoveries, connection cards, decade labels and definition text. Invitations to a rabbit hole are now led by one of its pictures ("Fall into …"), at most one in 20 cards.
   - **Filters are Everything · Visuals · Music** for now. Reads and Collections are added when Takes and Edits exist, so no filter is ever empty.
