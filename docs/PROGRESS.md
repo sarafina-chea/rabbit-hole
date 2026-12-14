@@ -53,6 +53,8 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
+**Status 2026-12-14 (picture ideas):** after merging, run `supabase/migrations/0026_picture_ideas.sql` in a new Supabase SQL tab (SETUP step 28). Until then pages work as before, minus the molecule pictures on Protein Packaging.
+
 **Status 2026-12-14 (uploads in Edits):** nothing to run. After merging, Edits accept your own photos as well as searched ones, once **Picture uploads** is on in Studio → Switches.
 
 **Status 2026-12-14 (picture fix + song ideas):** after merging, run `supabase/migrations/0025_server_access.sql` in a new Supabase SQL tab (SETUP step 28 links it on the main branch). Until then, picture recognition can't save or read its answers (the live log showed `(known.data || []).map is not a function`) and song ideas stay off. Nothing to change in Vercel.
@@ -107,6 +109,10 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-14: **Gemini suggests what pictures to search for, per aesthetic** (founder, about Protein Packaging after the first fix: "theres even more literal protein images here I want workout protein packaging... like for protein powder or food or drink"). The wiki lists "Protein Design" as another name for Protein Packaging, and that name pulled in Wikipedia's molecule article and the Commons category of molecule pictures. Migration 0026 and `pictureIdeas` in `api/_vision.js`.
+  - **Once per aesthetic, saved for everyone** (`ai_pictures`): up to 8 concrete searches ("protein powder tub", "protein bar wrapper") that go first, trusted like hand-picked ones, and the Wikipedia article about the same subject, or none. The article is used only if Wikipedia has it. Same switch, cap and alerts; about $0.0002 an aesthetic.
+  - **Without an answer** (switched off, no money): the wiki's other names no longer choose the Commons categories, can match a Wikipedia article only if it's described outright as a style, and science subjects (molecules, proteins, genes, diseases…) never count as a style.
 
 - 2026-12-14: **Wikipedia only counts as the same subject when the names match** (founder, about Protein Packaging showing protein molecules: "does this look like what I meant by protein packaging?? clearly not"). Wikipedia sends "Protein packaging" on to "Protein design", whose description ("design") passed the style check. Now the article's title and the aesthetic's name must share all their words one way or the other (Y2K → "Y2K aesthetic" still matches; "Protein design" doesn't). Its pictures and history text no longer appear on that page.
 - 2026-12-14: **City Pop and Rococo are no longer pinned first** in "Today's rabbit holes" on the home page (founder: "city pop and roccocco always show up first... fix it"). They were pinned as the first hand-designed worlds; now all twelve are picked by date. Discover itself was never pinned: it picks at random, with extra weight for aesthetics you follow.
@@ -336,6 +342,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, picture ideas (local, Gemini stand-in, real Wikipedia/Commons/Openverse): 0026 applies, undoes and re-applies. Protein Packaging: no Wikipedia article, no molecules; the wiki's own pictures plus Openverse photos of protein bars (Clif Bar wrapper, RXBAR); the answer saved, markup dropped. With the AI off, Protein Packaging also gets no article while City Pop and Vaporwave keep theirs. Gemini's article choice: a real one is used, "none" gives none, a made-up title gives none. Songs 22/22, vision 30/30, vision UI 12/12, vision Studio 4/4, For You 40/40. **Not tested:** real Gemini's searches (only the stand-in's), so how good they are shows only on the live site.
 
 - 2026-12-14, style buttons, Discover order, Wikipedia match: 11 checks for the buttons (each style, chosen words or none, a quote mid-text gets its own paragraph, heading not doubled, and the saved post shows bold, italic, heading, quote and link); uploads in Edits 7/7 and UI 34/34 still pass. The name match was checked on 10 pairs (Protein Packaging → Protein design rejected; City Pop, Y2K, Rococo, Dark Academia, Art Deco and others kept). **Not tested:** the live Protein Packaging page itself (Wikipedia was refusing this machine's requests for a while), and the home page picks only by reading the code.
 
