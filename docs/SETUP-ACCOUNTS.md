@@ -373,6 +373,7 @@ The **Create** page (the custard **+ Create** button in the top menu, https://ra
 What it does:
 - **In the picture viewer**, it names what's in a picture and makes each a rabbit hole. For example, the Sonic title screen on the 16-bit page gets **In this picture: Sonic the Hedgehog**, and pressing it falls into Sonic.
 - **In For You**, it leaves out pictures that don't show their aesthetic, and favours ones that clearly do.
+- **Songs:** for each aesthetic or topic, it suggests real songs that fit (once, saved for everyone). For You plays a suggestion only if Apple Music has that exact song by that artist. Before this, For You searched Apple Music for the aesthetic's name, so the 16-bit page played songs that just happened to be called "16 Bit".
 
 Each picture is looked at once and the answer is saved for everyone, so a picture is never paid for twice. People are never named from their faces: a person is named only if the picture's caption already names them.
 
@@ -385,6 +386,7 @@ Spending is worked out from the usage Google reports for every call, and Studio 
 1. **Run the two database changes**, one at a time, each in a **new, empty** SQL tab in Supabase, and look for **Success. No rows returned.** after each:
    - `supabase/migrations/0023_picture_recognition.sql`: https://github.com/sarafina-chea/rabbit-hole/blob/main/supabase/migrations/0023_picture_recognition.sql
    - `supabase/migrations/0024_vision_alerts.sql`: https://github.com/sarafina-chea/rabbit-hole/blob/main/supabase/migrations/0024_vision_alerts.sql
+   - `supabase/migrations/0025_server_access.sql`: https://github.com/sarafina-chea/rabbit-hole/blob/main/supabase/migrations/0025_server_access.sql. **If you already ran 0023 and 0024, run just this one.** It lets the website's server use the picture tables (without it, pictures answer "Something went wrong"), adds the saved song ideas, and also fixes the notifications the server sends (for example "your post is published"), which had been failing quietly.
    - Open them on the **main** branch (the links above). An older branch won't have them and GitHub will say "404 - page not found". On each file's page, the copy button at the top right of the file copies all of it.
 2. **Get a Gemini key.**
    - Go to Google AI Studio, https://aistudio.google.com/apikey, and sign in with your Google account.
@@ -434,4 +436,4 @@ Then redeploy. Without these, the alerts still appear under the bell.
 
 These were checked on 2026-12-14 from published price lists, because Google's own page couldn't be opened from the build machine. If Google's pricing page shows different numbers, add `GEMINI_PRICE_IN` and `GEMINI_PRICE_OUT` (dollars per million tokens) in Vercel. A model the site doesn't know is priced high on purpose, so the cap still holds.
 
-**Undo:** switch it off in Studio (nothing is sent to Google while it's off). To remove it completely, run `supabase/rollback/0024_vision_alerts.sql`, then `supabase/rollback/0023_picture_recognition.sql`; it deletes the saved answers and the spending record.
+**Undo:** switch it off in Studio (nothing is sent to Google while it's off). To remove it completely, run `supabase/rollback/0025_server_access.sql`, then `supabase/rollback/0024_vision_alerts.sql`, then `supabase/rollback/0023_picture_recognition.sql`; it deletes the saved answers, the song ideas and the spending record.

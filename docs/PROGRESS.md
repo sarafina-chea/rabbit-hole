@@ -48,6 +48,8 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
+**Status 2026-12-14 (picture fix + song ideas):** after merging, run `supabase/migrations/0025_server_access.sql` in a new Supabase SQL tab (SETUP step 28 links it on the main branch). Until then, picture recognition can't save or read its answers (the live log showed `(known.data || []).map is not a function`) and song ideas stay off. Nothing to change in Vercel.
+
 **Status 2026-12-14 (picture recognition alerts):** with 0023, also run `supabase/migrations/0024_vision_alerts.sql` (SETUP step 28, which links both on the main branch). Optional: `BREVO_API_KEY` and `ALERT_EMAIL` in Vercel for email alerts.
 
 **Status 2026-12-14 (picture recognition):** after merging, follow SETUP step 28: run `supabase/migrations/0023_picture_recognition.sql`, get a key from Google AI Studio, add it in Vercel as `GEMINI_API_KEY`, redeploy, then switch it on in Studio → Switches. Nothing is sent to Google until then.
@@ -98,6 +100,15 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-14: **Songs come from Gemini's suggestions, checked on Apple Music** (founder: "why is eveery song just a song called 16-bit and not anything else related. u have ai now. use it"). Migration 0025, `songIdeas` in `api/_vision.js`, used by `api/feed.js`.
+  - **Why it was wrong:** for aesthetics-wiki pages, the feed searched Apple Music for the aesthetic's name and kept tracks with that name in the title, so 16-bit played "16 Bit" by unrelated artists.
+  - **Now:** Gemini is asked once per topic for up to 15 real songs that fit (for a game, film or character its soundtrack counts). The list is saved for everyone in `ai_music`. A suggestion is shown only if Apple Music has a song with that title by that artist; a made-up song never appears. The wiki's own songs and artists still come first, taken in turn with the suggestions.
+  - **The old name search** is now only a last resort, when there are no suggestions, and it keeps only songs Apple Music files under a genre with that exact name.
+  - **Money and switches:** the same switch, cap, daily limit and alerts as pictures, recorded in `ai_usage` as purpose `songs`. One list costs about $0.0005. If it's off, out of money or Google fails, the feed works as before; a failed topic is tried again after a day. Two visits at once ask only once.
+  - **Speed:** the first visit to a topic waits at most 7 seconds for the list. If it isn't ready, that page is cached for 5 minutes instead of a day, so the songs arrive soon.
+
+- 2026-12-14: **The server is granted the tables it uses (migration 0025).** Production Supabase gives the server's key only what a migration grants. 0023 and 0024 didn't, so picture recognition answered "Something went wrong" on the live site. The server also couldn't write notifications, so server-sent notifications (a post published, the money alerts) had been failing quietly since they were added. The local test database now uses the same strict rules, which is how this was reproduced. If the tables can't be read, recognition now stops before paying Google and Studio → Overview says to run the migration.
 
 - 2026-12-14: **Picture recognition tells the founder when money runs low or out, and falls back by itself** (founder: "once we run out, Let me know and once we run out lets go back to the old way automatically"). Migration 0024.
   - **Alerts:** each admin gets a notification under the bell, once a month at 80% of the cap and once when it's reached. They also go by email through Brevo if `BREVO_API_KEY` and `ALERT_EMAIL` are set.
@@ -311,6 +322,12 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, picture fix + song ideas (local database with production's strict grants, stand-in for Gemini, the real Apple Music search):
+  - without 0025 the live error is reproduced and `see` now answers calmly ("database" problem, nothing paid); with it, pictures work. 0025 applies, undoes and re-applies.
+  - 22 song checks: the 16-bit and Vaporwave feeds play suggested songs that exist (Anamanaguchi, Chipzel, alongside the wiki's own songs); a made-up song isn't shown; entries with markup are dropped; one call per topic, recorded with its cost; a second server instance reuses the saved list; two visits at once ask once; a Gemini error, the switch off, no key and the cap each send nothing more and the feed still works; a failed topic is retried after a day, a stuck one after 10 minutes; the name search no longer plays songs merely titled "16 Bit".
+  - Earlier sets still pass: vision 30/30, vision UI 12/12, vision Studio 4/4, alerts 12/12, server 39/39 (its "a member is notified" check failed without 0025, confirming the notification bug), UI 34/34, hub 21/21, Studio 6/6, bell, For You 40/40.
+  - **Not tested:** the real Gemini answering a song question (only the stand-in). How good the real suggestions are can only be seen live.
 
 - 2026-12-14, recognition alerts (same local stand-ins, plus a stand-in for Brevo): 0024 applies, undoes and re-applies. 12 server checks:
   - below 80% no alert;

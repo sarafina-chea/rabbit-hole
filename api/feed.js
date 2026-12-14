@@ -20,6 +20,7 @@
 const seeds = require('./data/aesthetics.json');
 const capture = require('./_capture.js');
 const safety = require('./_safety.js');
+const vision = require('./_vision.js');
 const notAvailable = () => Object.assign(Error('This aesthetic isn’t available on Rabbit Hole.'), { status: 451 });
 
 const FANDOM = 'https://aesthetics.fandom.com/api.php';
@@ -511,10 +512,18 @@ function plan(p) {
   const museum = uniq([...(p.museumQueries || []), ...(historic ? [...p.people.slice(0, 6), topic] : [])]);
 
   const songs = p.songs.map(s => ({ type: 'song', term: s.title + ' ' + s.artist, title: s.title, artist: s.artist }));
-  const rest = [...p.artists.slice(0, 30).map(a => ({ type: 'artist', term: a, artist: a })), ...(p.source === 'aesthetics-wiki' ? [{ type: 'topic', term: topic }] : [])];
-  // Spread songs and artists so it isn't ten songs by one artist in a row.
-  const music = [];
-  while (songs.length || rest.length) { if (songs.length) music.push(songs.shift()); if (rest.length) music.push(rest.shift()); }
+  const artists = p.artists.slice(0, 30).map(a => ({ type: 'artist', term: a, artist: a }));
+  // The wiki's own songs, then Gemini's suggestions (buildPage), then its artists, taken in turn so
+  // it isn't ten songs by one artist in a row. Searching Apple Music for the aesthetic's name is
+  // only the last resort, when there are no suggestions (see music()).
+  const mix = ideas => {
+    const lists = [[...songs], (ideas || []).map(s => ({ type: 'song', term: s.title + ' ' + s.artist, title: s.title, artist: s.artist })), [...artists]];
+    if (!ideas?.length && p.source === 'aesthetics-wiki') lists.push([{ type: 'topic', term: topic }]);
+    const out = [];
+    while (lists.some(l => l.length)) for (const l of lists) if (l.length) out.push(l.shift());
+    return out;
+  };
+  const music = mix(null);
 
   const screen = [...p.films.map(f => ({ ...f, type: 'film' })), ...p.tv.map(f => ({ ...f, type: 'tv' })), ...p.anime.map(f => ({ ...f, type: 'anime' }))];
   // Never offer the page's own subject as a way further in (a band's page listed only the band).
@@ -525,7 +534,7 @@ function plan(p) {
   // Commons categories are sorted by hand, so everything in them is on topic.
   const categories = uniq([...(p.commonsCategories || []), topic, ...names]).map(n => 'incategory:"' + n.replace(/"/g, '') + '"');
   for (const q of categories) need.set(q, []);
-  return (p._plan = { images: uniq(images), museum, music, screen, people, video, need, names, categories });
+  return (p._plan = { images: uniq(images), museum, music, mix, screen, people, video, need, names, categories });
 }
 
 // ---------------------------------------------------------------- Wikipedia, for documented history
@@ -723,7 +732,9 @@ async function music(job) {
     }
     if (job.type === 'song') { const s = norm(job.title); r = r.filter(t => norm(t.trackName).includes(s)).slice(0, 1); }
     else if (job.type === 'artist') r = r.slice(0, 2);
-    else { const k = norm(job.term); r = r.filter(t => norm(t.collectionName + ' ' + t.trackName + ' ' + t.primaryGenreName).includes(k)).slice(0, 4); }
+    // The aesthetic's name: only songs Apple Music files under a genre of that name. (A song merely
+    // called "16 Bit" isn't 16-bit music.)
+    else { const k = norm(job.term); r = r.filter(t => norm(t.primaryGenreName) === k).slice(0, 4); }
     return r.map(t => ({
       kind: 'music', title: t.trackName, artist: t.artistName, album: t.collectionName || '', year: (t.releaseDate || '').slice(0, 4),
       art: String(t.artworkUrl100 || '').replace(/100x100bb/, '600x600bb'), preview: t.previewUrl, link: t.trackViewUrl, via: 'Apple Music'
@@ -845,8 +856,18 @@ async function buildPage(input, cursorText) {
   const seen = new Set();
   const r = rng(hash(p.title) + cur.p * 7919);
 
+  // Songs Gemini suggested for this topic (api/_vision.js). The first visit waits for them a few
+  // seconds at most; if they aren't ready, this page is cached only briefly so they arrive soon.
+  let waitingForSongs = false;
+  const ideas = await soft('song ideas', () => Promise.race([
+    vision.songIdeas(topic, p.description || p.text[0]?.body || ''),
+    new Promise(ok => setTimeout(ok, 7000, { pending: true }).unref?.())
+  ]), null, failed);
+  if (ideas?.pending) waitingForSongs = true;
+  const musicList = ideas?.songs?.length ? P.mix(ideas.songs) : P.music;
+
   // Fetch everything for this page at once.
-  const musicJobs = cycle(P.music, cur.mu, 3); // iTunes allows about 20 searches a minute
+  const musicJobs = cycle(musicList, cur.mu, 3); // iTunes allows about 20 searches a minute
   const peoplePick = cur.p % 2 === 0 ? cycle(P.people, cur.pe, 4) : [];
   const screenPick = cur.p % 3 === 1 ? cycle(P.screen, cur.sc, 5) : [];
   const wikiPick = WIKI_IMAGES && p.files ? p.files.slice(cur.wi, cur.wi + PER_PAGE.wiki + 2) : [];
@@ -951,7 +972,7 @@ async function buildPage(input, cursorText) {
     // Savable cards carry a seal (api/_capture.js) so they can be stored exactly as shown.
     items: items.filter(Boolean).map((it, i) => ({ id: `${slug(p.title)}-${cur.p}-${i}`, ...capture.sign(it, slug(p.title)) })),
     next,
-    partial: failed.length > 0 // some sources failed: cache briefly so the full page arrives soon
+    partial: failed.length > 0 || waitingForSongs // some sources failed or song ideas are on the way: cache briefly so the full page arrives soon
   };
 }
 
