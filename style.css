@@ -610,8 +610,9 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 
 /* Contribute (js/contribute.js) */
 .navlink.contrib-link { margin-left: auto; }
+.navlink.contrib-link .plus { margin-right: .3em; font-weight: 700; }
 .navlink.contrib-link:not([hidden]) + .library-link { margin-left: 0; }
-/* Keep Contribute, Library and the account link together on the right, signed in or out. */
+/* Keep Create, Library and the account link together on the right, signed in or out. */
 .navlink.contrib-link:not([hidden]) ~ .account-link { margin-left: 0; }
 .cform { display: grid; gap: 1rem; max-width: 46rem; }
 .cform fieldset { border: 1px solid var(--rule); background: var(--surface); border-radius: var(--r); padding: .8rem 1rem; display: grid; gap: .45rem; }
@@ -1126,7 +1127,6 @@ body.accounts-on .fy-card > .save { opacity: 1; }
 .pub-votes { font: 600 .9rem var(--ui); color: inherit; }
 .pub-red .pub-vote:not([aria-pressed="true"]) { border-color: var(--white); }
 .pub-actions .pub-vote { margin-right: 8px; min-height: 44px; }
-.fy-share { margin: 0; display: flex; gap: 14px; align-items: center; font: 600 .95rem var(--ui); }
 .pub-tiles { columns: 3 280px; column-gap: 16px; margin-top: 12px; }
 .pub-tile.fy-card { position: relative; display: inline-block; width: 100%; margin: 0 0 16px; break-inside: avoid; }
 .pposts { margin: 8px 0 24px; }

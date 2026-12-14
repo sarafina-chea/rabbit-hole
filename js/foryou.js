@@ -382,7 +382,6 @@
     $('#app').innerHTML = `<section class="fy wrap" aria-labelledby="fyh">
       <div class="fy-top"><h1 id="fyh" class="sr-only" tabindex="-1">For you</h1>
         <nav class="fy-tabs" aria-label="Discover">${tabs.map(([h, l]) => `<a href="${h}"${h === '#discover' ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-        <p class="fy-share"><a class="btn" href="#contribute">Share something</a> <a href="#posts">All posts</a></p>
         <form class="fy-search" role="search"><label for="fyq" class="sr-only">Search aesthetics or any topic</label><input id="fyq" type="search" placeholder="Search aesthetics or any topic" autocomplete="off"><button class="btn" type="submit">Search</button></form></div>
       <div class="fy-filter" role="group" aria-label="Show">${filterTabs(pubKinds).map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
         <button type="button" class="fy-refresh" id="fyrefresh">Start a fresh mix</button></div>
