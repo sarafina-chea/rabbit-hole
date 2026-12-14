@@ -558,10 +558,19 @@ async function wikipediaTwin(p) {
       if (!pg || pg.missing || pg.invalid || pg.pageprops?.disambiguation !== undefined) continue;
       const desc = pg.description || '';
       if (!/\(.+\)$/.test(c) && (!STYLEISH.test(desc) || NOT_STYLE.test(desc))) continue;
+      // Wikipedia sends some names on to a different subject ("Protein packaging" goes to "Protein
+      // design", about molecules). Keep it only if one name contains all the words of the other.
+      if (!sameSubject(c, pg.title)) continue;
       return { title: pg.title, description: pg.description || '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(pg.title.replace(/ /g, '_')) };
     }
     return null;
   });
+}
+function sameSubject(asked, found) {
+  const words = t => new Set(norm(String(t).replace(/\s*\(.*?\)\s*/g, ' ')).split(' ').filter(w => w && !['the', 'a', 'an', 'of', 'and', 'aesthetic', 'style'].includes(w)));
+  const a = words(asked), f = words(found);
+  if (!a.size || !f.size) return false;
+  return [...a].every(w => f.has(w)) || [...f].every(w => a.has(w));
 }
 // A few paragraphs of documented history from that article.
 async function wikipediaText(twin) {
@@ -994,4 +1003,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.lib = { profileFromWiki, wikiFileNames, plain, api, remember, uniq, slug, FANDOM, WIKI_IMAGES };
-module.exports._test = { wikipediaTwin, wikipediaText, wikipediaImages, mentions, wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };
+module.exports._test = { sameSubject, wikipediaTwin, wikipediaText, wikipediaImages, mentions, wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };

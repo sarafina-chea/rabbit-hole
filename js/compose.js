@@ -125,8 +125,15 @@
         <label class="field"><span>Title${K.titleNeed ? '' : ' (optional)'}</span><input name="title" maxlength="200" ${K.titleNeed ? 'required' : ''} value="${esc(v.title || '')}"><small>${esc(K.titleHint)}</small></label>
         ${K.link ? `<label class="field"><span>Link to what you found</span><input name="link" type="url" required maxlength="1000" placeholder="https://…" value="${esc(link.url || '')}"></label>
           <label class="field"><span>What the link is called (optional)</span><input name="linklabel" maxlength="200" value="${esc(link.label || '')}"></label>` : ''}
-        <label class="field"><span>${esc(K.body)}</span><textarea name="body" rows="${K.bodyNeed ? 10 : 5}" maxlength="40000" ${K.bodyNeed ? 'required' : ''}>${esc(v.body || '')}</textarea>
-          <small>A blank line starts a new paragraph. Start a line with <code>## </code> for a subheading or <code>&gt; </code> for a quotation. <code>**bold**</code>, <code>*italic*</code>, <code>[words](https://address)</code>.</small></label>
+        <div class="field"><label for="pbody"><span>${esc(K.body)}</span></label>
+          <div class="fmtbar" role="toolbar" aria-label="Text style" aria-controls="pbody">
+            <button type="button" class="btn quiet" data-fmt="bold" aria-label="Bold"><b>B</b></button>
+            <button type="button" class="btn quiet" data-fmt="italic" aria-label="Italic"><i>I</i></button>
+            <button type="button" class="btn quiet" data-fmt="heading">Heading</button>
+            <button type="button" class="btn quiet" data-fmt="quote">Quote</button>
+            <button type="button" class="btn quiet" data-fmt="link">Link</button>
+          </div>
+          <textarea id="pbody" name="body" rows="${K.bodyNeed ? 10 : 5}" maxlength="40000" ${K.bodyNeed ? 'required' : ''}>${esc(v.body || '')}</textarea></div>
 
         ${K.pics ? `<fieldset class="ppics"><legend>${K.pics === 'own' ? 'Pictures of what you made' : 'Pictures'}${K.min ? ` (at least ${K.min})` : ' (optional)'}</legend>
           <ol class="ppicked" id="picked" aria-live="polite"></ol>
@@ -161,6 +168,33 @@
     const f = $('#pf'), box = $('#app .acct');
     const say = (m, kind = 'error') => acc.say(box, m, kind);
     let id = post?.id || null, status = post?.status || 'draft';
+
+    // ----- text style buttons: they add the marks the post page understands -----
+    $('.fmtbar').onclick = e => {
+      const b = e.target.closest('[data-fmt]'); if (!b) return;
+      const ta = f.body, { selectionStart: a, selectionEnd: z, value: v } = ta, sel = v.slice(a, z), kind = b.dataset.fmt;
+      let text, pickFrom, pickTo;
+      if (kind === 'bold' || kind === 'italic') {
+        const m = kind === 'bold' ? '**' : '*', words = sel || (kind === 'bold' ? 'bold words' : 'italic words');
+        text = m + words + m; pickFrom = a + m.length; pickTo = pickFrom + words.length;
+      } else if (kind === 'link') {
+        const words = sel || 'words'; text = '[' + words + '](https://)';
+        pickFrom = a + words.length + 3; pickTo = pickFrom + 8;                // "https://" selected, ready to paste over
+      } else {
+        // A heading or quotation is a whole line: start the line where the cursor is.
+        const start = v.lastIndexOf('\n', a - 1) + 1, end = z > a && v[z - 1] === '\n' ? z - 1 : Math.max(z, (v.indexOf('\n', z) + 1 || v.length + 1) - 1);
+        const lines = v.slice(start, end).split('\n').map(l => l.replace(/^(## |> )/, ''));
+        const out = (kind === 'heading' ? lines.slice(0, 1).map(l => '## ' + (l || 'Heading')).concat(lines.slice(1)) : lines.map(l => '> ' + l)).join('\n');
+        // It needs a blank line before and after it, or it stays part of the paragraph.
+        const before = v.slice(0, start), after = v.slice(end);
+        const pre = before && !before.endsWith('\n\n') ? '\n' : '', post = after && !after.startsWith('\n\n') ? (after.startsWith('\n') ? '\n' : '\n\n') : '';
+        ta.setRangeText(pre + out + post, start, end, 'end');
+        const caret = start + pre.length + out.length; ta.focus(); ta.setSelectionRange(caret, caret);
+        ta.dispatchEvent(new Event('input', { bubbles: true })); return;
+      }
+      ta.setRangeText(text, a, z, 'end'); ta.focus(); ta.setSelectionRange(pickFrom, pickTo);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+    };
 
     // ----- aesthetics -----
     const drawChips = () => { $('#chosen').innerHTML = chosen.map((t, i) => `<li>${esc(t)} <button type="button" class="x" data-i="${i}" aria-label="Remove ${esc(t)}">×</button></li>`).join(''); };

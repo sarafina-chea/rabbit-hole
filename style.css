@@ -404,7 +404,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .aform { display: grid; gap: 14px; margin-block: 10px 18px; max-width: 520px; }
 .aform p { margin: 0; }
 .field { display: grid; gap: 6px; }
-.field > span { font-weight: 600; font-size: .95rem; }
+.field > span, .field > label > span { font-weight: 600; font-size: .95rem; }
 .field small, .aform .alt { color: var(--lobby-dim); font-size: .9rem; }
 .field input, .field textarea {
   font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--control-line);
@@ -1141,6 +1141,8 @@ body.accounts-on .fy-card > .save { opacity: 1; }
 .pk-take { background: var(--custard); } .pk-manifesto { background: var(--deep-red); color: var(--white); border-color: var(--deep-red); }
 .pk-manifesto:hover { background: var(--deep-red); text-decoration: underline; }
 .ppics { display: grid; gap: 10px; }
+.fmtbar { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 8px; }
+.fmtbar .btn.quiet { padding: 6px 12px; min-height: 40px; min-width: 44px; font-size: .9rem; }
 .ppicked { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .ppicked li { display: grid; grid-template-columns: 120px 1fr; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--rule); border-radius: 8px; background: var(--white); }
 .ppicked img, .pnopic { width: 120px; height: 120px; object-fit: cover; border-radius: 6px; background: var(--paper); display: grid; place-items: center; font: .8rem var(--ui); text-align: center; }
