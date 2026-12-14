@@ -367,3 +367,50 @@ What it turns on:
 The **Create** page (the custard **+ Create** button in the top menu, https://rabbit-hole-kappa-three.vercel.app/#contribute) sorts everything by the kind of media: **Make a post** (Take = writing, Edit = 2+ pictures, Find = a link, Original = your own picture, Manifesto = a longer essay) or **Add to an aesthetic's page** (a picture, a link, some knowledge), plus Open Archives and fixing a page.
 
 **Undo:** `supabase/rollback/0022_member_posts.sql`. It deletes every upvote, every report about a post, and pictures still waiting for review. It can't bring the demo posts back.
+
+## 28. Turn on picture recognition with Google Gemini, capped at $15 a month (10 minutes)
+
+What it does:
+- **In the picture viewer**, it names what's in a picture and makes each a rabbit hole. For example, the Sonic title screen on the 16-bit page gets **In this picture: Sonic the Hedgehog**, and pressing it falls into Sonic.
+- **In For You**, it leaves out pictures that don't show their aesthetic, and favours ones that clearly do.
+
+Each picture is looked at once and the answer is saved for everyone, so a picture is never paid for twice. People are never named from their faces: a person is named only if the picture's caption already names them.
+
+**What it costs.** About $0.0002–$0.0006 a picture, so $15 covers roughly 25,000 or more pictures. The site stops by itself:
+- at your monthly cap ($15 to start);
+- at a tenth of the cap in any one day ($1.50), so a busy day can't use up the month.
+
+Spending is worked out from the usage Google reports for every call, and Studio → Overview shows it.
+
+1. **Run the database change.** Open `supabase/migrations/0023_picture_recognition.sql`, paste it into a **new, empty** SQL tab in Supabase, and run it. Look for **Success. No rows returned.**
+2. **Get a Gemini key.**
+   - Go to Google AI Studio, https://aistudio.google.com/apikey, and sign in with your Google account.
+   - Click **Create API key**, choose or create a project, and copy the key.
+   - **Keep the key private:** paste it only into Vercel, never into a chat, an email or the repository.
+3. **Set up billing in Google.**
+   - Free use has low daily limits, and Google may use what's sent on the free tier to improve its products. The pictures sent are public pictures, but you may prefer the paid tier.
+   - To pay as you go, click **Set up billing** next to the key in AI Studio.
+   - **Backstop (recommended):** in Google Cloud's **Billing → Budgets & alerts**, make a budget of $15 a month with email alerts. Google's budgets warn you; they don't stop spending. The site's own cap is what stops it.
+4. **Put the key in Vercel.**
+   - Go to your project, then **Settings**, then **Environment Variables**, and add:
+     - **Name:** `GEMINI_API_KEY`
+     - **Value:** the key
+     - **Environments:** Production (and Preview if you like)
+   - Then go to **Deployments**, open the "…" menu on the latest deployment, and click **Redeploy**.
+5. **Switch it on.**
+   - Open https://rabbit-hole-kappa-three.vercel.app/studio.html#switches.
+   - Tick **Picture recognition (Google Gemini)** and press **Save**.
+   - The cap is just below it, **Picture recognition: monthly cap (US $)**. Change it any time; setting it to 0 stops all spending.
+6. **Check it.**
+   - Open a few aesthetic pages and click pictures.
+   - After a minute, **Studio → Overview** shows **Picture recognition: On**, what's been spent and which model answered.
+   - If it says "Last problem", the message there says what Google answered (for example, an invalid key).
+
+**Which model.** It uses Google's cheapest picture-reading model, Gemini Flash-Lite. If Google has retired one version, it moves to the next by itself. Prices used for the cap:
+- 2.5 Flash-Lite: $0.10 per million tokens in, $0.40 out;
+- 3.1 Flash-Lite: $0.25 in, $1.50 out;
+- 3.5 Flash-Lite: $0.30 in, $2.50 out.
+
+These were checked on 2026-12-14 from published price lists, because Google's own page couldn't be opened from the build machine. If Google's pricing page shows different numbers, add `GEMINI_PRICE_IN` and `GEMINI_PRICE_OUT` (dollars per million tokens) in Vercel. A model the site doesn't know is priced high on purpose, so the cap still holds.
+
+**Undo:** switch it off in Studio (nothing is sent to Google while it's off). To remove it completely, run `supabase/rollback/0023_picture_recognition.sql`; it deletes the saved answers and the spending record.

@@ -48,6 +48,8 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
+**Status 2026-12-14 (picture recognition):** after merging, follow SETUP step 28: run `supabase/migrations/0023_picture_recognition.sql`, get a key from Google AI Studio, add it in Vercel as `GEMINI_API_KEY`, redeploy, then switch it on in Studio → Switches. Nothing is sent to Google until then.
+
 **Status 2026-12-14 (+ Create):** nothing to run. After merging, the top menu says **+ Create**.
 
 **Status 2026-12-14 (everything live, Contribute hub):** after merging, the new For You is everyone's For You, Posts is in the top menu, and Contribute is one page sorted by media type. If you haven't yet, run `supabase/migrations/0022_member_posts.sql` (SETUP step 27). Then in Studio → Switches turn on **Contributions** and **Picture uploads**; until then the Contribute page says sharing is closed. Still to come before launch: the AI picture check (Gemini, $15 monthly cap; price to confirm).
@@ -94,6 +96,13 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-14: **Picture recognition with Google Gemini** (founder: "let's set up gemini image recognition now"; earlier: "cap it at $15.00"). Migration 0023 and `api/_vision.js`.
+  - **One call per picture, saved for everyone** (`picture_insights`), so nothing is paid twice. It records what's in the picture and how well it fits its aesthetic.
+  - **Money:** every call's tokens, as Google reports them, are priced and recorded (`ai_usage`). The server checks the month and the day before each call and stops at the cap ($15, set in Studio → Switches) and at a tenth of it in a day. Unknown models are priced high so the cap holds. The prices came from published lists (Google's page couldn't be opened from the build machine); `GEMINI_PRICE_IN/OUT` override them.
+  - **Models:** Flash-Lite, cheapest first (2.5, then 3.1, then 3.5); a retired one is skipped automatically. `GEMINI_MODEL` overrides.
+  - **Safety:** only sealed feed pictures are sent, so nobody can make the server fetch an address of their choosing. People aren't named from faces (only if the caption names them). Names with markup or addresses are dropped, and blocked topics are filtered. Unsafe pictures get no links.
+  - **Where it shows:** the picture viewer ("In this picture: …", as rabbit holes) and For You (off-topic and unsafe pictures left out, clear fits favoured). Aesthetic pages themselves are unchanged (§9: eligibility is separate from the archive).
 
 - 2026-12-14: **One Create button** (founder: simplify the navigation and consolidate duplicate publishing actions). The top menu's Contribute became **+ Create** (still custard, still the signature action) and opens the same Create page (`#contribute`) and the same publishing steps; no second workflow. Removed the duplicates: For You's "Share something" and "All posts" (Posts is in the top menu), and the "Share something" buttons on the Posts page, Your posts and your profile. **"Newly saved" was kept:** it's everyone's newest saves across the site, not your own saved things (those are in Library), so renaming it "Saved" would mislead.
 
@@ -296,6 +305,12 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, picture recognition (local copy with a stand-in for Supabase and a stand-in for Gemini; no real Gemini key was used):
+  - Database: 0023 applies, undoes and re-applies.
+  - Server: 30 checks. Nothing is sent while it's off. A visitor's request gets an answer, and the picture itself goes with the key in a header. A retired model is skipped for the next. Cost is worked from token counts. A saved answer is reused, with nothing paid twice. At most 3 new pictures go per request. Tampered and unsealed pictures are refused. Unsafe pictures get no links. People aren't named from faces, and markup is dropped. It stops at the monthly cap and at the daily tenth, and carries on the next day. Only admins see spending, never the key. Visitors can't read spending or ask for totals; members get nothing. Nobody but the server writes answers, and members can't change the cap.
+  - Browser: 12 checks plus 4 in Studio. The 16-bit page's Sonic title screen offers "Sonic the Hedgehog", and pressing it falls into Sonic with the path 16-bit › Sonic. It works on phone with no sideways scroll, and the accessibility scan passes. Nothing shows while it's switched off. For You asks in the background and never showed a picture marked off-topic. Overview shows spending against $15 and $1.50, and Switches has both settings. **Note:** the "falls into Sonic" step passed, then failed on a later run because Wikipedia temporarily refused the test machine (too many requests); not a code problem.
+  - **Not tested:** real Gemini (no key here; the request format follows Google's documented `generateContent` API but hasn't been sent to Google), real Supabase and Vercel, real phones.
 
 - 2026-12-14, + Create (same local stand-in): 21 Create-page checks (+ Create in the top menu and on screen on desktop and phone, custard, opens the Create page; no Share something or All posts left on For You or Posts; accessibility scan clean), posts in the browser 34, server 39, Studio 6, post pages 20, For You 40. **Not tested:** the real Supabase and Vercel; real phones.
 

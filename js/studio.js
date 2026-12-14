@@ -537,17 +537,28 @@
         ${s.submissions_pending != null ? stat(s.submissions_pending, 'contributions waiting for review') + stat(s.submissions_published, 'contributions published') : ''}
       </div>
       ${s.saves != null ? `<h2>Library</h2><div class="grid">${stat(s.saves, 'saves')}${stat(s.collections, 'collections')}${stat(s.collections_public, 'public collections')}${s.follows != null ? stat(s.follows, 'aesthetics followed') + stat(s.onboarded, 'finished or skipped the welcome step') : ''}</div>` : ''}
+      <div id="ovvision"></div>
       <h2>Infrastructure</h2><div class="grid">
         ${stat(fmtBytes(s.database_bytes), 'database size')}${stat(fmtBytes(s.storage_bytes), 'file storage used')}
       </div>
-      <p class="muted">Submissions, reports and copyright requests appear here once those features exist. For bandwidth and billing, see the Vercel and Supabase dashboards: Studio can’t read them.</p>`);
+      <p class="muted">Submissions, reports and copyright requests appear here once those features exist. For bandwidth and billing, see the Vercel and Supabase dashboards: Studio can’t read them.</p>`);    // Picture recognition (migration 0023, api/_vision.js): spending against the cap.
+    call('vision-status', {}).then(v => {
+      const box = $('#ovvision'); if (!box) return;
+      const usd = n => '$' + Number(n || 0).toFixed(2);
+      const state = !v.hasKey ? 'Waiting for the Gemini key in Vercel (GEMINI_API_KEY).' : !v.enabled ? 'Off. Turn it on in Switches.' : v.month.cost >= v.cap ? 'Paused: this month’s cap is reached. It starts again on the 1st.' : v.day.cost >= v.dayCap ? 'Paused for today (a tenth of the monthly cap). It starts again tomorrow.' : 'On.';
+      box.innerHTML = `<h2>Picture recognition (Google Gemini)</h2><p>${esc(state)}</p><div class="grid">
+        ${stat(usd(v.month.cost) + ' of ' + usd(v.cap), 'spent this month')}${stat(usd(v.day.cost) + ' of ' + usd(v.dayCap), 'spent today')}
+        ${stat(v.month.calls, 'pictures looked at this month')}${v.pictures != null ? stat(v.pictures, 'pictures known so far') : ''}${stat(v.month.failed, 'calls that failed this month')}</div>
+        <p class="muted">Model: ${esc(v.lastModel || v.models.join(', then '))}. Costs are worked out from the tokens Google reports for each call. ${v.lastProblem ? 'Last problem (' + esc(when(v.lastProblem.at)) + '): ' + esc(v.lastProblem.error || '') : ''}</p>`;
+    }).catch(() => {});
   }
 
   const LABELS = {
     invite_only: 'Invite-only sign-ups', registrations_paused: 'Pause all new sign-ups', uploads_paused: 'Pause image uploads',
     submissions_paused: 'Pause all contributions', auto_publish_paused: 'Pause automatic publishing', admin_requires_mfa: 'Studio requires two-step sign-in',
     daily_submissions_new: 'Daily submissions for new members', max_upload_mb: 'Largest upload (MB)', feed_weights: 'Discover feed balance (%)',
-    contribution_weights: 'Contribution ranking (%)'
+    contribution_weights: 'Contribution ranking (%)',
+    vision_enabled: 'Picture recognition (Google Gemini)', vision_monthly_cap_usd: 'Picture recognition: monthly cap (US $)'
   };
   async function switches() {
     const rows = must(await sb.from('site_settings').select('*').order('key'));

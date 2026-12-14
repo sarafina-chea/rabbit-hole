@@ -15,6 +15,7 @@
 //   POST ?action=report|copyright|dispute|resolve   reports and copyright takedowns (api/_reports.js)
 //   POST ?action=suggest|suggest-withdraw|suggest-review   suggested edits to aesthetic pages (api/_suggest.js)
 //   POST ?action=pub-images|pub-upload|pub-media|pub-delete|pub-review   members' posts (api/_publish.js)
+//   POST ?action=see|vision-status   picture recognition with Gemini, with a monthly cap (api/_vision.js)
 //
 // Everything else (profiles, settings, Studio) talks to Supabase directly from the browser
 // and is protected by the database's own rules. This function exists only for things that
@@ -32,6 +33,7 @@ const contribute = require('./_contribute.js');
 const reports = require('./_reports.js');
 const suggest = require('./_suggest.js');
 const publish = require('./_publish.js');
+const vision = require('./_vision.js');
 
 const base = () => String(process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const publicKey = () => process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY || '';
@@ -170,6 +172,9 @@ module.exports = async (req, res) => {
     }
 
     // ---------- contributions ----------
+    if (['see', 'vision-status'].includes(action)) {
+      return await vision.handle(action, req, res, { supa, isAdmin, base });
+    }
     if (['pub-images', 'pub-upload', 'pub-media', 'pub-delete', 'pub-review'].includes(action)) {
       return await publish.handle(action, req, res, { supa, currentUser, isAdmin, base, publicKey });
     }

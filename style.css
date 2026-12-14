@@ -284,6 +284,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #viewer .info b { font-size: 1.1rem; }
 #viewer a { color: #fff; }
 #viewer .fall { display: inline-block; margin-top: 6px; padding: 6px 14px; border: 1px solid #fff; border-radius: 6px; text-decoration: none; }
+#viewer .seen { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; margin-top: 4px; }
+#viewer .seen .fall { margin-top: 0; }
 #viewer .x { position: fixed; top: 14px; right: 18px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.15); color: #fff; font-size: 1.6rem; }
 
 .deco-frames .card { outline: 1px solid color-mix(in srgb, var(--accent) 70%, transparent); outline-offset: -7px; border-color: var(--accent); }
