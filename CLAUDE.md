@@ -15,6 +15,6 @@ For anything visual, also read `docs/BRAND.md`: the brand colours, logo files an
 - **The founder:** a solo founder who is not a programmer. Explain in plain words and small steps, and say plainly what was and wasn't tested.
 - **Workflow:** work on a branch and open a pull request. `main` auto-deploys to https://rabbit-hole-kappa-three.vercel.app.
 - **Spending:** no paid services, subscriptions or upgrades without approval.
-- **Production data:** don't touch it without approval and a backup. Database changes are numbered files in `supabase/migrations/`, each with an undo in `supabase/rollback/`.
+- **Production data:** don't touch it without approval and a backup. Database changes are numbered files in `supabase/migrations/`, each with an undo in `supabase/rollback/`. Production grants the server's key (`service_role`) nothing by default: every new table the server uses needs its own `grant ... to service_role`.
 - **Secrets:** never commit keys (this repository is public), and never put the founder's personal details in code or outside requests.
 - **Honesty:** don't invent users, contributions, statistics or facts, and don't build features that only look like they work.

@@ -234,7 +234,9 @@ expression is our community. For You is where the two come together.**
    (what's in it, and how well it shows its aesthetic: good / unsure / off / unsafe); For You leaves
    out off and unsafe ones and favours good ones; the picture viewer offers the things in it as
    rabbit holes ("In this picture: Sonic the Hedgehog"). Off until the founder adds the key and
-   switches it on (SETUP step 28). Originally planned: It scores each candidate picture against what the aesthetic looks
+   switches it on (SETUP step 28). **Also 2026-12-14 (migration 0025):** music in the feed comes
+   from Gemini's song suggestions for each topic, each one checked on Apple Music, instead of a
+   search for the aesthetic's name; same switch and cap. Originally planned: It scores each candidate picture against what the aesthetic looks
    like, keeps the good ones for For You and flags uncertain ones. Until then For You keeps the
    interim rule (Wikipedia article and museum pictures). A manual Studio review queue was built
    and removed on 2026-12-13 at the founder's request (PR #39, reverted).
