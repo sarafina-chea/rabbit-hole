@@ -48,6 +48,8 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
+**Status 2026-12-14 (picture recognition alerts):** with 0023, also run `supabase/migrations/0024_vision_alerts.sql` (SETUP step 28, which links both on the main branch). Optional: `BREVO_API_KEY` and `ALERT_EMAIL` in Vercel for email alerts.
+
 **Status 2026-12-14 (picture recognition):** after merging, follow SETUP step 28: run `supabase/migrations/0023_picture_recognition.sql`, get a key from Google AI Studio, add it in Vercel as `GEMINI_API_KEY`, redeploy, then switch it on in Studio → Switches. Nothing is sent to Google until then.
 
 **Status 2026-12-14 (+ Create):** nothing to run. After merging, the top menu says **+ Create**.
@@ -96,6 +98,10 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-14: **Picture recognition tells the founder when money runs low or out, and falls back by itself** (founder: "once we run out, Let me know and once we run out lets go back to the old way automatically"). Migration 0024.
+  - **Alerts:** each admin gets a notification under the bell, once a month at 80% of the cap and once when it's reached. They also go by email through Brevo if `BREVO_API_KEY` and `ALERT_EMAIL` are set.
+  - **At the cap:** nothing more is sent to Google, and new pictures are shown the old way, without a check. Browsers stop asking for the rest of the visit. Saved answers are still used (free). It starts again by itself on the 1st.
 
 - 2026-12-14: **Picture recognition with Google Gemini** (founder: "let's set up gemini image recognition now"; earlier: "cap it at $15.00"). Migration 0023 and `api/_vision.js`.
   - **One call per picture, saved for everyone** (`picture_insights`), so nothing is paid twice. It records what's in the picture and how well it fits its aesthetic.
@@ -305,6 +311,17 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, recognition alerts (same local stand-ins, plus a stand-in for Brevo): 0024 applies, undoes and re-applies. 12 server checks:
+  - below 80% no alert;
+  - at 80% the admin is told once and it carries on;
+  - at the cap nothing more is sent, and the admin is told once what happens now and how to restart;
+  - members get nothing;
+  - both alerts are emailed through Brevo with a Studio link;
+  - saved answers are still used;
+  - next month it starts again.
+
+  The bell page shows both alerts. The earlier recognition checks still pass (30 server, 12 browser). **Not tested:** real Brevo or Gemini.
 
 - 2026-12-14, picture recognition (local copy with a stand-in for Supabase and a stand-in for Gemini; no real Gemini key was used):
   - Database: 0023 applies, undoes and re-applies.

@@ -56,6 +56,9 @@
         for (const r of j.insights || []) mem.set(r.fp + '|' + r.hole, r);
         // Only a real "nothing to say" is remembered; a paused or switched-off answer may change later.
         if (!j.off && !j.paused) for (const it of list) if (!mem.has(keyOf(it))) mem.set(keyOf(it), null);
+        // Switched off, or this month's money is used up: stop asking for the rest of this visit.
+        // New pictures are then shown the old way, without a check.
+        if (j.off || j.paused === 'month') asked = MAX_ASKS;
         return mem;
       }).catch(() => mem);
     return wait ? run : mem;

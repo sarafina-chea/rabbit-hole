@@ -382,7 +382,10 @@ Each picture is looked at once and the answer is saved for everyone, so a pictur
 
 Spending is worked out from the usage Google reports for every call, and Studio → Overview shows it.
 
-1. **Run the database change.** Open `supabase/migrations/0023_picture_recognition.sql`, paste it into a **new, empty** SQL tab in Supabase, and run it. Look for **Success. No rows returned.**
+1. **Run the two database changes**, one at a time, each in a **new, empty** SQL tab in Supabase, and look for **Success. No rows returned.** after each:
+   - `supabase/migrations/0023_picture_recognition.sql`: https://github.com/sarafina-chea/rabbit-hole/blob/main/supabase/migrations/0023_picture_recognition.sql
+   - `supabase/migrations/0024_vision_alerts.sql`: https://github.com/sarafina-chea/rabbit-hole/blob/main/supabase/migrations/0024_vision_alerts.sql
+   - Open them on the **main** branch (the links above). An older branch won't have them and GitHub will say "404 - page not found". On each file's page, the copy button at the top right of the file copies all of it.
 2. **Get a Gemini key.**
    - Go to Google AI Studio, https://aistudio.google.com/apikey, and sign in with your Google account.
    - Click **Create API key**, choose or create a project, and copy the key.
@@ -406,6 +409,24 @@ Spending is worked out from the usage Google reports for every call, and Studio 
    - After a minute, **Studio → Overview** shows **Picture recognition: On**, what's been spent and which model answered.
    - If it says "Last problem", the message there says what Google answered (for example, an invalid key).
 
+**When the money runs out.** You're told twice a month at most, under the bell (and by email if you set it up below):
+- **at 80%** ("Picture recognition has used 80% of this month's $15.00"), while it carries on;
+- **when the cap is reached** ("...reached this month's $15.00 cap and has stopped").
+
+Then it goes back to the old way by itself:
+- nothing more is sent to Google;
+- new pictures are shown without a check, as before;
+- pictures already checked keep their saved answer, which costs nothing.
+
+On the 1st of the next month it starts again by itself. To restart it sooner, raise the cap in Studio → Switches.
+
+**Optional: get the alerts by email too**, through Brevo, which you already use for sign-in emails. In Vercel's Environment Variables, add:
+- `BREVO_API_KEY`: a Brevo API key (in Brevo: your name, top right, then **SMTP & API**, then **API Keys**, then **Generate a new API key**);
+- `ALERT_EMAIL`: the address to send alerts to;
+- `ALERT_FROM` (only if different from `ALERT_EMAIL`): a sender address that's verified in Brevo.
+
+Then redeploy. Without these, the alerts still appear under the bell.
+
 **Which model.** It uses Google's cheapest picture-reading model, Gemini Flash-Lite. If Google has retired one version, it moves to the next by itself. Prices used for the cap:
 - 2.5 Flash-Lite: $0.10 per million tokens in, $0.40 out;
 - 3.1 Flash-Lite: $0.25 in, $1.50 out;
@@ -413,4 +434,4 @@ Spending is worked out from the usage Google reports for every call, and Studio 
 
 These were checked on 2026-12-14 from published price lists, because Google's own page couldn't be opened from the build machine. If Google's pricing page shows different numbers, add `GEMINI_PRICE_IN` and `GEMINI_PRICE_OUT` (dollars per million tokens) in Vercel. A model the site doesn't know is priced high on purpose, so the cap still holds.
 
-**Undo:** switch it off in Studio (nothing is sent to Google while it's off). To remove it completely, run `supabase/rollback/0023_picture_recognition.sql`; it deletes the saved answers and the spending record.
+**Undo:** switch it off in Studio (nothing is sent to Google while it's off). To remove it completely, run `supabase/rollback/0024_vision_alerts.sql`, then `supabase/rollback/0023_picture_recognition.sql`; it deletes the saved answers and the spending record.
