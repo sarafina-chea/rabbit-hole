@@ -546,9 +546,9 @@
       const box = $('#ovvision'); if (!box) return;
       const usd = n => '$' + Number(n || 0).toFixed(2);
       const state = v.dbProblem ? 'Stopped: the server can’t use its database tables (' + v.dbProblem + '). Run the latest migration (SETUP step 28).' : !v.hasKey ? 'Waiting for the Gemini key in Vercel (GEMINI_API_KEY).' : !v.enabled ? 'Off. Turn it on in Switches.' : v.month.cost >= v.cap ? 'Paused: this month’s cap is reached. It starts again on the 1st.' : v.day.cost >= v.dayCap ? 'Paused for today (a tenth of the monthly cap). It starts again tomorrow.' : 'On.';
-      box.innerHTML = `<h2>Picture recognition and song ideas (Google Gemini)</h2><p>${esc(state)}</p><div class="grid">
+      box.innerHTML = `<h2>Picture recognition, song and picture ideas (Google Gemini)</h2><p>${esc(state)}</p><div class="grid">
         ${stat(usd(v.month.cost) + ' of ' + usd(v.cap), 'spent this month')}${stat(usd(v.day.cost) + ' of ' + usd(v.dayCap), 'spent today')}
-        ${stat(v.month.calls, 'Gemini calls this month')}${v.pictures != null ? stat(v.pictures, 'pictures known so far') : ''}${v.songLists != null ? stat(v.songLists, 'aesthetics with song ideas') : ''}${stat(v.month.failed, 'calls that failed this month')}</div>
+        ${stat(v.month.calls, 'Gemini calls this month')}${v.pictures != null ? stat(v.pictures, 'pictures known so far') : ''}${v.songLists != null ? stat(v.songLists, 'aesthetics with song ideas') : ''}${v.pictureIdeas != null ? stat(v.pictureIdeas, 'aesthetics with picture ideas') : ''}${stat(v.month.failed, 'calls that failed this month')}</div>
         <p class="muted">Model: ${esc(v.lastModel || v.models.join(', then '))}. Costs are worked out from the tokens Google reports for each call. ${v.lastProblem ? 'Last problem (' + esc(when(v.lastProblem.at)) + '): ' + esc(v.lastProblem.error || '') : ''}</p>`;
     }).catch(() => {});
   }

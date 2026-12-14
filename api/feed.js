@@ -532,9 +532,13 @@ function plan(p) {
   const video = [...(p.videoQueries || []), ...p.songs.map(s => s.title + ' ' + s.artist), ...p.artists.slice(0, 10).map(a => a + ' live')];
   for (const q of museum) if (!need.has(q)) need.set(q, (p.museumQueries || []).includes(q) ? [] : [q]);
   // Commons categories are sorted by hand, so everything in them is on topic.
-  const categories = uniq([...(p.commonsCategories || []), topic, ...names]).map(n => 'incategory:"' + n.replace(/"/g, '') + '"');
+  // Only the aesthetic's own name: the wiki's other names can be other subjects on Commons.
+  const categories = uniq([...(p.commonsCategories || []), topic, p.title]).map(n => 'incategory:"' + n.replace(/"/g, '') + '"');
   for (const q of categories) need.set(q, []);
-  return (p._plan = { images: uniq(images), museum, music, mix, screen, people, video, need, names, categories });
+  // Gemini's searches for what the aesthetic looks like (buildPage) come first. They're trusted like
+  // hand-picked ones: a photo of a protein tub won't mention "Protein Packaging".
+  const withIdeas = searches => { for (const q of searches) if (!need.has(q)) need.set(q, []); return uniq([...searches, ...images]); };
+  return (p._plan = { images: uniq(images), withIdeas, museum, music, mix, screen, people, video, need, names, categories });
 }
 
 // ---------------------------------------------------------------- Wikipedia, for documented history
@@ -544,12 +548,23 @@ function plan(p) {
 // the wiki) never pulls in the aircraft company.
 const STYLEISH = /\b(aesthetic|style|movement|subculture|genre|fashion|art|architect\w*|design|music|trend|culture|period|era|school of|scene|youth|tradition|craft|decor\w*|interior|photograph\w*|literary|literature)\b/i;
 // Pages about one thing, not a style: a band, a film, a company, a person.
-const NOT_STYLE = /\b(band|group|duo|album|song|single|film|novel|book|video game|company|brand|manufacturer|team|club|rapper|singer|musician|actor|actress|artist|designer|politician|footballer|born|television|tv series|episode|magazine|newspaper|website|software|city|town|village|river|mountain|species|genus)\b/i;
-async function wikipediaTwin(p) {
+const STRICT_STYLE = /\b(aesthetic|style|movement|subculture|genre|fashion|trend|art movement)\b/i;
+const NOT_STYLE = /\b(molecul\w*|protein|chemical|chemistry|biolog\w*|gene|genetic\w*|enzyme|cell|disease|medical|medicine|mathematic\w*|physics|band|group|duo|album|song|single|film|novel|book|video game|company|brand|manufacturer|team|club|rapper|singer|musician|actor|actress|artist|designer|politician|footballer|born|television|tv series|episode|magazine|newspaper|website|software|city|town|village|river|mountain|species|genus)\b/i;
+// `choice` is Gemini's answer (api/_vision.js pictureIdeas): an article title, '' for none, or
+// undefined when there's no answer, and then the rules below decide.
+async function wikipediaTwin(p, choice) {
   if (p.source !== 'aesthetics-wiki') return null;
   const base = p.display || p.title;
+  if (choice === '') return null;
+  if (choice) return remember('twinai:' + choice.toLowerCase(), 24 * 60 * 60 * 1000, async () => {
+    const d = await api(WIKI, { action: 'query', titles: choice, redirects: '1', prop: 'description|pageprops', ppprop: 'disambiguation' });
+    const pg = d.query?.pages?.[0];
+    if (!pg || pg.missing || pg.invalid || pg.pageprops?.disambiguation !== undefined) return null;
+    return { title: pg.title, description: pg.description || '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(pg.title.replace(/ /g, '_')) };
+  });
   return remember('twin:' + base.toLowerCase(), 24 * 60 * 60 * 1000, async () => {
-    const cands = uniq([base, ...(p.otherNames || []).slice(0, 3), ...['aesthetic', 'art movement', 'style', 'subculture', 'fashion', 'music genre', 'architecture'].map(q => base + ' (' + q + ')')]).slice(0, 12);
+    const others = (p.otherNames || []).slice(0, 3);
+    const cands = uniq([base, ...others, ...['aesthetic', 'art movement', 'style', 'subculture', 'fashion', 'music genre', 'architecture'].map(q => base + ' (' + q + ')')]).slice(0, 12);
     const d = await api(WIKI, { action: 'query', titles: cands.join('|'), redirects: '1', prop: 'description|pageprops', ppprop: 'disambiguation' });
     const byTitle = new Map((d.query?.pages || []).map(pg => [pg.title, pg]));
     const follow = t => { for (const r of [...(d.query?.normalized || []), ...(d.query?.redirects || [])]) if (r.from === t) t = r.to; return t; };
@@ -558,6 +573,9 @@ async function wikipediaTwin(p) {
       if (!pg || pg.missing || pg.invalid || pg.pageprops?.disambiguation !== undefined) continue;
       const desc = pg.description || '';
       if (!/\(.+\)$/.test(c) && (!STYLEISH.test(desc) || NOT_STYLE.test(desc))) continue;
+      // Another name from the wiki has to be described as a style outright ("Protein Design", the
+      // wiki's other name for Protein Packaging, is a Wikipedia article about molecules).
+      if (others.includes(c) && c !== base && !STRICT_STYLE.test(desc)) continue;
       // Wikipedia sends some names on to a different subject ("Protein packaging" goes to "Protein
       // design", about molecules). Keep it only if one name contains all the words of the other.
       if (!sameSubject(c, pg.title)) continue;
@@ -867,24 +885,28 @@ async function buildPage(input, cursorText) {
 
   // Songs Gemini suggested for this topic (api/_vision.js). The first visit waits for them a few
   // seconds at most; if they aren't ready, this page is cached only briefly so they arrive soon.
+  // Picture ideas too: what to search for, and which Wikipedia article is the same subject.
   let waitingForSongs = false;
-  const ideas = await soft('song ideas', () => Promise.race([
-    vision.songIdeas(topic, p.description || p.text[0]?.body || ''),
-    new Promise(ok => setTimeout(ok, 7000, { pending: true }).unref?.())
-  ]), null, failed);
-  if (ideas?.pending) waitingForSongs = true;
+  const about = p.description || p.text[0]?.body || '';
+  const wait = work => Promise.race([work, new Promise(ok => setTimeout(ok, 7000, { pending: true }).unref?.())]);
+  const [ideas, looks] = await Promise.all([
+    soft('song ideas', () => wait(vision.songIdeas(topic, about)), null, failed),
+    soft('picture ideas', () => wait(vision.pictureIdeas(topic, about)), null, failed)
+  ]);
+  if (ideas?.pending || looks?.pending) waitingForSongs = true;
   const musicList = ideas?.songs?.length ? P.mix(ideas.songs) : P.music;
+  const imageList = looks?.ideas?.searches?.length ? P.withIdeas(looks.ideas.searches) : P.images;
 
   // Fetch everything for this page at once.
   const musicJobs = cycle(musicList, cur.mu, 3); // iTunes allows about 20 searches a minute
   const peoplePick = cur.p % 2 === 0 ? cycle(P.people, cur.pe, 4) : [];
   const screenPick = cur.p % 3 === 1 ? cycle(P.screen, cur.sc, 5) : [];
   const wikiPick = WIKI_IMAGES && p.files ? p.files.slice(cur.wi, cur.wi + PER_PAGE.wiki + 2) : [];
-  const twin = await soft('wikipedia', () => wikipediaTwin(p), null, failed);
+  const twin = await soft('wikipedia', () => wikipediaTwin(p, looks?.ideas ? looks.ideas.wikipedia : undefined), null, failed);
   const [wiki, commons, openverse, museum, tracks, people, videos, screen, wpText, wpImgs, category] = await Promise.all([
     wikiPick.length ? soft('wiki images', () => wikiImages(wikiPick, topic), [], failed).then(a => a.slice(0, PER_PAGE.wiki)) : [],
-    walk(P.images, cur.cv, PER_PAGE.commons, 3, commonsImages, seen, 'commons', failed, 3, P.need),
-    walk(P.images, cur.ov + 1, PER_PAGE.openverse, 2, openverseImages, seen, 'openverse', failed, 3, P.need), // one query ahead, so the sources differ
+    walk(imageList, cur.cv, PER_PAGE.commons, 3, commonsImages, seen, 'commons', failed, 3, P.need),
+    walk(imageList, cur.ov + 1, PER_PAGE.openverse, 2, openverseImages, seen, 'openverse', failed, 3, P.need), // one query ahead, so the sources differ
     P.museum.length ? walk(P.museum, cur.mv, PER_PAGE.museum, 2, museumImages, seen, 'museums', failed, 2, P.need) : { items: [], v: 0 },
     Promise.all(musicJobs.map(j => soft('music', () => music(j), [], failed))).then(a => uniq(a.flat(), t => t.preview).slice(0, PER_PAGE.music)),
     peoplePick.length ? soft('people', () => describe(peoplePick), peoplePick.map(t => ({ title: t })), failed) : null,
