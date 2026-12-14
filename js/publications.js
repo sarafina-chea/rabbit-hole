@@ -296,7 +296,7 @@
     sec.hidden = false;
     sec.innerHTML = `<h2 id="h-pposts">${mine ? 'Your posts' : 'Posts'}</h2>
       ${rows.length ? `<p class="muted">${rows.length} ${rows.length === 1 ? 'post' : 'posts'} · ${total} ${total === 1 ? 'upvote' : 'upvotes'}</p>` : ''}
-      ${mine ? `<p><a class="btn" href="#contribute">Share something</a> <a class="btn quiet" href="#my-posts">Drafts and posts waiting for review</a></p>` : ''}
+      ${mine ? `<p><a class="btn quiet" href="#my-posts">Drafts and posts waiting for review</a></p>` : ''}
       ${tiles(rows) || (mine ? '<p class="muted">Nothing published yet. Takes, Edits, Finds, Originals and Manifestos you share appear here once the editors publish them.</p>' : '')}`;
     dropBroken(sec);
   }
@@ -312,11 +312,10 @@
     app.innerHTML = `<section class="wrap pubposts" aria-labelledby="ppsh">
       <h1 id="ppsh" tabindex="-1">Posts</h1>
       <p class="lede">Takes, Edits, Finds, Originals and Manifestos from members and Rabbit Hole Editorial.</p>
-      <p class="row"><a class="btn" href="#contribute">Share something</a></p>
       <nav class="dtabs" aria-label="Order"><a href="#posts"${sort === 'popular' ? ' aria-current="page"' : ''}>Popular</a><a href="#posts/new"${sort === 'new' ? ' aria-current="page"' : ''}>New</a></nav>
       ${sort === 'popular' ? '<p class="muted">Popular mixes upvotes with how new a post is, so new posts get a fair chance.</p>' : ''}
       <h2 class="sr-only">${sort === 'new' ? 'Newest posts' : 'Popular posts'}</h2>
-      ${tiles(shown) || '<p class="muted">No posts yet. Be the first: <a href="#contribute">share something</a>.</p>'}</section>`;
+      ${tiles(shown) || '<p class="muted">No posts yet. Be the first: <a href="#contribute">create one</a>.</p>'}</section>`;
     dropBroken(app);
     document.title = 'Posts · Rabbit Hole';
     $('#ppsh').focus({ preventScroll: true }); scrollTo(0, 0);

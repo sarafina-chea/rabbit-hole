@@ -55,8 +55,8 @@
   async function ready() {
     const acc = ACC(); const sb = await acc?.needSignIn?.(); if (!sb) return null;
     if (!acc.me || !acc.role) await acc.refreshMe?.();
-    if (!acc.me?.username) { acc.page('Share something', '<p class="lede">Choose a username first, so your posts can be credited to you.</p><p><a class="btn" href="#settings">Go to Settings</a></p>'); return null; }
-    if (acc.role?.restricted || acc.role?.suspended) { acc.page('Share something', '<p class="lede">This account can’t post right now. Write to us if you think that’s a mistake.</p>'); return null; }
+    if (!acc.me?.username) { acc.page('Create', '<p class="lede">Choose a username first, so your posts can be credited to you.</p><p><a class="btn" href="#settings">Go to Settings</a></p>'); return null; }
+    if (acc.role?.restricted || acc.role?.suspended) { acc.page('Create', '<p class="lede">This account can’t post right now. Write to us if you think that’s a mistake.</p>'); return null; }
     return sb;
   }
 
@@ -79,7 +79,6 @@
     await PUB().withVotes(data);
     const name = p => p.title || p.concept || PUB().excerpt(p.body, 60) || 'Untitled ' + KINDS[p.format].label;
     ACC().page('Your posts', `${window.RH_CONTRIBUTE?.tabs?.('posts') || ''}${msg ? `<p class="say ok" role="status">${esc(msg)}</p>` : '<p class="say" role="status" aria-live="polite"></p>'}
-      <p><a class="btn" href="#contribute">Share something</a></p>
       ${data.length ? `<ul class="mylist">${data.map(p => { const [st, kind] = STATUS[p.status] || [p.status, 'muted']; return `<li data-id="${esc(p.id)}">
         <p><span class="pill">${KINDS[p.format].label}</span> <span class="pill ${kind}">${st}</span>${p.status === 'published' ? ` <span class="muted">${p._votes} ${p._votes === 1 ? 'upvote' : 'upvotes'}</span>` : ''}</p>
         <h2><a href="#p-${esc(p.id)}">${esc(name(p))}</a></h2>

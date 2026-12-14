@@ -58,7 +58,7 @@
     return `<p class="level"><span class="pill">${name}</span> ${limit}. ${role === 'admin' ? '' : role === 'trusted' || role === 'curator' ? 'Thank you for all you’ve shared.' : 'As more of your posts are published, you can send more.'}</p>`;
   };
 
-  const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute">${[['#contribute', 'Contribute', ['hub', 'new']], ['#archives', 'Open Archives', ['archives']], ['#my-posts', 'Your posts', ['posts']], ['#contribute/mine', 'Your contributions' + (n ? ` (${n})` : ''), ['mine']]]
+  const tabs = (mode, n) => `<nav class="dtabs" aria-label="Create">${[['#contribute', 'Create', ['hub', 'new']], ['#archives', 'Open Archives', ['archives']], ['#my-posts', 'Your posts', ['posts']], ['#contribute/mine', 'Your contributions' + (n ? ` (${n})` : ''), ['mine']]]
     .map(([h, l, m]) => `<a href="${h}" ${m.includes(mode) ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
 
   // ---------- #contribute: every way to add something, by what you have ----------
@@ -79,15 +79,15 @@
     let sw = { closed: true, uploadsClosed: true }, isAdmin = false, signedIn = false;
     try { const sb = await acc?.client(); if (sb) { sw = await switches(sb); signedIn = !!acc.session; if (signedIn && !acc.role) await acc.refreshMe?.(); isAdmin = acc.role?.role === 'admin'; } } catch {}
     const pagesClosed = sw.closed && !isAdmin, uploadsClosed = sw.uploadsClosed && !isAdmin;
-    acc.page('Contribute', `${tabs('hub')}
-      <p class="lede">Two ways to add to Rabbit Hole. Pick by what you have. Everything is read by an editor before it’s public, and credited to you.</p>
-      ${signedIn ? '' : '<p class="say info">You’ll need to <a href="#signin">sign in</a> to share. Rabbit Hole is in an invite-only beta.</p>'}
-      <section class="chub" aria-labelledby="h-post"><h2 id="h-post">Post it</h2>
-        <p>Your own voice. Posts appear in For You, on the <a href="#posts">Posts page</a> and on your profile, under your name, and members can upvote them.</p>
+    acc.page('Create', `${tabs('hub')}
+      <p class="lede">What are you making today? Start with what you have: a thought, a few pictures, a link, something you made. An editor reads everything before it’s public, and it’s always credited to you.</p>
+      ${signedIn ? '' : '<p class="say info">You’ll need to <a href="#signin">sign in</a> to create. Rabbit Hole is in an invite-only beta.</p>'}
+      <section class="chub" aria-labelledby="h-post"><h2 id="h-post">Make a post</h2>
+        <p>Your taste, your words, your work. Posts appear in For You, on the <a href="#posts">Posts page</a> and on your profile, under your name, and members can upvote them.</p>
         <ul class="pub-kinds">${POSTS.map(([k, l, media, line, eg]) => `<li><a class="pub-kindpick pk-${k}" href="#share/${k}"><small class="pk-media">${media}</small><b>${l}</b><span>${line}</span><span class="pk-eg">e.g. “${eg}”</span>${k === 'original' && uploadsClosed ? '<span class="pk-note">Opens when picture uploads are switched on.</span>' : ''}</a></li>`).join('')}</ul>
       </section>
-      <section class="chub" aria-labelledby="h-page"><h2 id="h-page">Add it to an aesthetic’s page</h2>
-        <p>Build the archive. It’s filed under an aesthetic, shown on that aesthetic’s page with its source, and credited to you.</p>
+      <section class="chub" aria-labelledby="h-page"><h2 id="h-page">Add to an aesthetic’s page</h2>
+        <p>Help build the rabbit holes. It’s filed under an aesthetic, shown on that aesthetic’s page with its source, and credited to you.</p>
         ${pagesClosed ? '<p class="say info">Adding to pages isn’t open yet. The editors will open it soon.</p>' : ''}
         <ul class="pub-kinds">${PAGE.map(([k, l, line]) => `<li><a class="pub-kindpick pk-page" href="#contribute/add/${k}"><small class="pk-media">On a page</small><b>${l}</b><span>${line}</span>${k === 'upload' && uploadsClosed && !pagesClosed ? '<span class="pk-note">Picture uploads aren’t open yet: share a link instead.</span>' : ''}</a></li>`).join('')}
           <li><a class="pub-kindpick pk-page" href="#archives"><small class="pk-media">Requests</small><b>Open Archives</b><span>Answer a request for something an aesthetic’s page is missing.</span></a></li>
@@ -95,7 +95,7 @@
       </section>
       <section class="chub" aria-labelledby="h-which"><h2 id="h-which">Not sure which?</h2>
         <ul class="plainlist">
-          <li><b>Your opinion, your collection or something you made:</b> post it (Take, Edit or Original).</li>
+          <li><b>Your opinion, your collection or something you made:</b> make a post (Take, Edit or Original).</li>
           <li><b>One picture or link that shows what an aesthetic is:</b> add it to that aesthetic’s page.</li>
           <li><b>A picture you made</b> is an Original. <b>Pictures you found</b> make an Edit (several, your selection) or go on an aesthetic’s page (one at a time).</li>
           <li><b>A link</b> you want people to see, with your reason, is a Find. A link that documents an aesthetic goes on its page.</li>
@@ -108,7 +108,7 @@
     // Answering an Open Archives request (migration 0013): its aesthetic and kind are filled in.
     const req = archiveId ? await window.RH_ARCHIVES?.request(archiveId) : null;
     if (archiveId && req?.status !== 'open') {
-      return acc.page('Contribute', `${tabs('archives')}<p class="lede">${req ? 'That request has already been filled. Thank you for looking!' : 'That request wasn’t found. It may have been closed.'}</p><p><a class="btn" href="#archives">See open requests</a></p>`);
+      return acc.page('Create', `${tabs('archives')}<p class="lede">${req ? 'That request has already been filled. Thank you for looking!' : 'That request wasn’t found. It may have been closed.'}</p><p><a class="btn" href="#archives">See open requests</a></p>`);
     }
     if (!acc.me || !acc.role) await acc.refreshMe?.();
     const isAdmin = acc.role?.role === 'admin';
@@ -116,10 +116,10 @@
     const names = await APP().getDirectory();
     const pre = prefill ? names.find(n => slug(n) === prefill) : null;
     if (!acc.me?.username) {
-      return acc.page('Contribute', `<p class="lede">Choose a username first, so your contributions can be credited to you.</p><p><a class="btn" href="#settings">Go to Settings</a></p>`);
+      return acc.page('Create', `<p class="lede">Choose a username first, so your contributions can be credited to you.</p><p><a class="btn" href="#settings">Go to Settings</a></p>`);
     }
     if (sw.closed && !isAdmin) {
-      return acc.page('Contribute', `${tabs('new')}<p class="lede">Adding to aesthetic pages isn’t open yet. You can still <a href="#contribute">post</a> a Take, Edit, Find or Manifesto. Soon you’ll be able to add pictures, links and knowledge to pages here, and see them credited to you once they’re reviewed.</p>`);
+      return acc.page('Create', `${tabs('new')}<p class="lede">Adding to aesthetic pages isn’t open yet. You can still <a href="#contribute">post</a> a Take, Edit, Find or Manifesto. Soon you’ll be able to add pictures, links and knowledge to pages here, and see them credited to you once they’re reviewed.</p>`);
     }
     const v = edit || {};
     const kind = v.kind || (req && req.wants !== 'any' ? req.wants : kindPick || 'upload');
@@ -245,7 +245,7 @@
           ${s.archive_id ? '<p class="muted small">Answers an <a href="#archives">Open Archives</a> request.</p>' : ''}
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
           <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
-      }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Contribute something</a>.</li>'}</ul>
+      }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Create something</a>.</li>'}</ul>
       ${await (window.RH_SUGGEST?.mineList(sb, acc.session.user.id) || '')}
       ${await (window.RH_CONNECTIONS?.mineList(sb, acc.session.user.id) || '')}`, true);
     window.RH_SUGGEST?.wire(mine);

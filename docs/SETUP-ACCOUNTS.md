@@ -364,6 +364,6 @@ What it turns on:
 - **Contributions** (so members can send posts and page contributions), and
 - **Picture uploads** (so members can post Originals and add their own pictures to aesthetic pages).
 
-The **Contribute** page (https://rabbit-hole-kappa-three.vercel.app/#contribute) now sorts everything by the kind of media: **Post it** (Take = writing, Edit = 2+ pictures, Find = a link, Original = your own picture, Manifesto = a longer essay) or **Add it to an aesthetic's page** (a picture, a link, some knowledge), plus Open Archives and fixing a page.
+The **Create** page (the custard **+ Create** button in the top menu, https://rabbit-hole-kappa-three.vercel.app/#contribute) sorts everything by the kind of media: **Make a post** (Take = writing, Edit = 2+ pictures, Find = a link, Original = your own picture, Manifesto = a longer essay) or **Add to an aesthetic's page** (a picture, a link, some knowledge), plus Open Archives and fixing a page.
 
 **Undo:** `supabase/rollback/0022_member_posts.sql`. It deletes every upvote, every report about a post, and pictures still waiting for review. It can't bring the demo posts back.
