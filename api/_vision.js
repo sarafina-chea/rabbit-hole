@@ -21,6 +21,14 @@
 //                    retired one, the next is tried. Default below.
 //   GEMINI_PRICE_IN, GEMINI_PRICE_OUT   optional: US dollars per million tokens, if Google's
 //                    prices change. Unknown models are priced high on purpose, so the cap holds.
+//   BREVO_API_KEY, ALERT_EMAIL, ALERT_FROM   optional: also email the alerts below (Brevo's free
+//                    sending; ALERT_FROM must be a sender verified in Brevo, default ALERT_EMAIL).
+//
+// Alerts (migration 0024): at 80% of the monthly cap, and when it's reached, every admin gets a
+// notification under the bell (and an email, if set up), once a month each. When the cap is
+// reached nothing more is sent to Google: new pictures are shown the old way, without a check,
+// until the 1st of next month, when it starts again by itself. Pictures already checked keep
+// their saved answer (it costs nothing).
 const capture = require('./_capture.js');
 const safety = require('./_safety.js');
 
@@ -137,6 +145,14 @@ async function ask(img, aesthetic, title) {
 }
 
 const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
+const usd = n => '$' + Number(n || 0).toFixed(2);
+const nextMonth = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' }); };
+const ALERTS = {
+  80: (spent, cap) => ({ title: `Picture recognition has used 80% of this month’s ${usd(cap)}`,
+    body: `${usd(spent)} of ${usd(cap)} spent this month. It stops by itself at ${usd(cap)}: then new pictures are shown the old way, without a check, until ${nextMonth()}. To allow more, raise the cap in Studio → Switches.` }),
+  100: (spent, cap) => ({ title: `Picture recognition reached this month’s ${usd(cap)} cap and has stopped`,
+    body: `${usd(spent)} spent. Nothing more is sent to Google, so it costs nothing more. New pictures are shown the old way, without a check, and it starts again by itself on ${nextMonth()}. To restart it sooner, raise the cap in Studio → Switches.` })
+};
 const dayStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())).toISOString(); };
 
 async function handle(action, req, res, h) {
@@ -158,6 +174,23 @@ async function handle(action, req, res, h) {
   };
   const record = (model, inT, outT, ok, error) => db('/rest/v1/ai_usage', { method: 'POST', prefer: 'return=minimal',
     body: { model, input_tokens: inT, output_tokens: outT, cost_usd: Number(costOf(model, inT, outT).toFixed(6)), ok, error: error ? String(error).slice(0, 280) : null } });
+
+  // Tell the admins once a month at 80% and at 100% of the cap.
+  const alertOnce = async (level, spent, cap) => {
+    if (!(cap > 0)) return;
+    const once = await db('/rest/v1/ai_alerts?on_conflict=month,level', { method: 'POST', body: { month: monthStart().slice(0, 10), level }, prefer: 'resolution=ignore-duplicates,return=representation' });
+    if (!once.ok || !once.data?.length) return;                          // already sent this month (or the table isn't there yet)
+    const msg = ALERTS[level](spent, cap);
+    const admins = await db('/rest/v1/user_roles?select=user_id&role=eq.admin');
+    const rows = (admins.data || []).map(a => ({ user_id: a.user_id, kind: 'site', title: msg.title, body: msg.body }));
+    if (rows.length) { const n = await db('/rest/v1/notifications', { method: 'POST', body: rows, prefer: 'return=minimal' }); if (!n.ok) console.error('vision alert', n.status, n.data?.message); }
+    const to = process.env.ALERT_EMAIL, key = process.env.BREVO_API_KEY;
+    if (to && key) {
+      await fetch(process.env.BREVO_API_URL || 'https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': key, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ sender: { name: 'Rabbit Hole', email: process.env.ALERT_FROM || to }, to: [{ email: to }], subject: msg.title, textContent: msg.body + '\n\nStudio: https://rabbit-hole-kappa-three.vercel.app/studio.html#overview' }),
+        signal: AbortSignal.timeout(8000) }).then(r => { if (!r.ok) console.error('vision alert email', r.status); }).catch(e => console.error('vision alert email', e.message));
+    }
+  };
 
   if (action === 'vision-status') {
     if (!(await isAdmin(req))) return res.status(403).json({ error: 'Admins only' });
@@ -191,6 +224,8 @@ async function handle(action, req, res, h) {
   if (!s.enabled || !process.env.GEMINI_API_KEY) return res.json({ insights, off: true });
   const [month, day] = await Promise.all([spend(monthStart()), spend(dayStart())]);
   const one = Math.max(...models().map(m => costOf(m, ...RESERVE_TOKENS)));
+  if (month.cost + one > s.cap) await alertOnce(100, month.cost, s.cap).catch(e => console.error('vision alert', e.message));
+  else if (month.cost >= s.cap * 0.8) await alertOnce(80, month.cost, s.cap).catch(e => console.error('vision alert', e.message));
   let room = Math.min(Math.floor((s.cap - month.cost) / one), Math.floor((s.cap / 10 - day.cost) / one), NEW_PER_REQUEST);
   if (room <= 0) return res.json({ insights, paused: month.cost + one > s.cap ? 'month' : 'day' });
 
