@@ -228,9 +228,13 @@ expression is our community. For You is where the two come together.**
 5. Preview content: the founder approves each Editorial piece and each external source before it
    goes in; labelled demos for the private preview only.
 6. Seed retirement controls, end-to-end demonstration, accessibility and performance testing.
-7. **Last step before launch: picture relevance (§9).** An AI picture check using Claude's
-   vision (a paid API: the founder has said this is the plan; confirm the price and get approval
-   before switching it on). It scores each candidate picture against what the aesthetic looks
+7. **Built 2026-12-14 (migration 0023): picture relevance (§9) with Google Gemini Flash-Lite**,
+   the founder's choice (instead of Claude's vision), with a hard $15 monthly cap and a $1.50 daily
+   limit in code; this replaces §9's "no paid classification APIs". Each picture is asked about once
+   (what's in it, and how well it shows its aesthetic: good / unsure / off / unsafe); For You leaves
+   out off and unsafe ones and favours good ones; the picture viewer offers the things in it as
+   rabbit holes ("In this picture: Sonic the Hedgehog"). Off until the founder adds the key and
+   switches it on (SETUP step 28). Originally planned: It scores each candidate picture against what the aesthetic looks
    like, keeps the good ones for For You and flags uncertain ones. Until then For You keeps the
    interim rule (Wikipedia article and museum pictures). A manual Studio review queue was built
    and removed on 2026-12-13 at the founder's request (PR #39, reverted).

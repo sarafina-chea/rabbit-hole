@@ -558,9 +558,17 @@
       d.addEventListener('click', e => { if (e.target === d || e.target.closest('.x')) d.close(); });
       document.body.appendChild(d);
     }
+    d._item = it;
     const u = safeUrl(it.url, IMG_HOSTS);
     d.innerHTML = `<button class="x" type="button" aria-label="Close">×</button><img src="${esc(u)}" alt="${esc(shownTitle(it) || 'Untitled picture')}" referrerpolicy="no-referrer"><div class="info">${shownTitle(it) ? `<b>${esc(shownTitle(it))}</b>` : ''}<span>${it.artist ? esc(it.artist) + ' · ' : ''}${esc(it.license)}${it.via ? ' · ' + esc(it.via) : ''} · ${ext(it.source, 'Source and full credit', [...IMG_HOSTS, ...LINK_HOSTS])}</span>${it.about && S.mode === 'live' ? `<span>${hole(it.about, 'Fall into “' + esc(it.about) + '” ↓', 'fall')}</span>` : ''}</div>`;
     d.showModal();
+    // Picture recognition (js/vision.js): what's in the picture, as rabbit holes to fall into.
+    if (S.mode === 'live' && window.RH_VISION) window.RH_VISION.forViewer(it).then(r => {
+      if (!r?.subjects?.length || !d.open || d._item !== it) return;
+      const info = d.querySelector('.info');
+      if (!info || info.querySelector('.seen')) return;
+      info.insertAdjacentHTML('beforeend', `<span class="seen">In this picture: ${r.subjects.map(x => hole(x.name, esc(x.name) + ' <span aria-hidden="true">↓</span>', 'fall')).join(' ')}</span>`);
+    }).catch(() => {});
   }
 
   document.addEventListener('click', e => {

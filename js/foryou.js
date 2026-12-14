@@ -89,7 +89,7 @@
     const cover = pics.find(p => (p.w || 4) >= (p.h || 3) * 1.15);
     if (cover && !F.invited.has(slug(name))) out.push({ ...base, fmt: 'invite', key: 'inv:' + slug(name), cover });
     const r = F.r;
-    for (const c of out) c.rank = r() + (F.boost.has(slug(name)) ? 0.6 : 0) + (c.lane === 'interests' ? 0.15 : 0);
+    for (const c of out) c.rank = r() + (F.boost.has(slug(name)) ? 0.6 : 0) + (c.lane === 'interests' ? 0.15 : 0) + (window.RH_VISION?.good(c.it || c.cover) ? 0.4 : 0);
     return out;
   }
 
@@ -130,9 +130,18 @@
       if (!picks.length) return resolve(0);
       const finish = () => { if (++done === enough) resolve(added); else if (done === picks.length) resolve(added); };
       for (const p of picks) {
-        APP().liveFeed(p.title, F.cursors.get(slug(p.title)) || null).then(page => {
+        APP().liveFeed(p.title, F.cursors.get(slug(p.title)) || null).then(async page => {
           F.cursors.set(slug(p.title), page.next || false);
           if (page.topic?.sensitive) return;        // sensitive aesthetics open only on their own page, with their note
+          // Picture recognition (js/vision.js): leave out pictures found off-topic or unsafe for this
+          // aesthetic, and ask about a few new ones in the background for the next visitor.
+          const V = window.RH_VISION;
+          if (V) {
+            const pics = (page.items || []).filter(it => it.kind === 'image');
+            await Promise.race([V.known(pics), new Promise(r => setTimeout(r, 1500))]).catch(() => {});
+            page = { ...page, items: (page.items || []).filter(it => !V.hidden(it)) };
+            V.ask(pics.filter(it => !V.get(it)));
+          }
           // F.known holds every card ever put in the pool, including ones being placed right now,
           // so a late answer can't bring back a card that's already on its way to the screen.
           for (const c of adapt(page, p)) if (!F.known.has(c.key)) { F.known.add(c.key); F.pool.push(c); added++; }
