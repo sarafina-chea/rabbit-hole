@@ -222,7 +222,9 @@ expression is our community. For You is where the two come together.**
    (removed again in stage 4, at the founder's request).
 4. **Built (migration 0022).** Composer ("What do you have to share?") at `#share`, drafts, editing,
    deleting (`#my-posts`), members' pictures, upvotes, reporting posts, posts on profiles, the Posts
-   page (`#posts`), and a launch switch in Studio → Publications. Demo posts removed.
+   page (`#posts`). Demo posts removed. **2026-12-14:** the new For You became everyone's For You
+   (founder: "add everything to the live site"; `?foryou=old` still shows the old one), Posts is in the
+   top menu, and `#contribute` became one hub sorted by media type (Post it / Add it to an aesthetic's page).
 5. Preview content: the founder approves each Editorial piece and each external source before it
    goes in; labelled demos for the private preview only.
 6. Seed retirement controls, end-to-end demonstration, accessibility and performance testing.

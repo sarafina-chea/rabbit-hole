@@ -293,13 +293,9 @@
     const who = r => r.origin === 'member' ? (people.find(p => p.id === r.author)?.username ? '@' + esc(people.find(p => p.id === r.author).username) : 'a member') : esc(PORIGINS[r.origin]);
     const { data: stageRow } = await sb.from('site_settings').select('value').eq('key', 'foryou_stage').maybeSingle();
     const stage = String(stageRow?.value ?? '1').replace(/"/g, '');
-    const { data: launchRow } = await sb.from('site_settings').select('value').eq('key', 'foryou_v2_default').maybeSingle();
-    const launched = launchRow?.value === true || launchRow?.value === 'true';
     show(`<h1>Publications</h1>
       <p class="muted">Takes, Edits, Finds, Originals and Manifestos. Members send theirs for review; only you publish. Write your own as Rabbit Hole Editorial below.</p>
       <p class="say ${msg ? 'ok' : ''}" id="pbsay" role="status" aria-live="polite">${esc(msg)}</p>
-      <form class="row" id="pblaunch"><label><input type="checkbox" name="on" ${launched ? 'checked' : ''}> The new For You (with posts) is everyone’s For You</label> <button type="submit">Save</button>
-        <span class="muted">Off: only people who open <code>?foryou=v2</code> see it. Anyone can still go back with <code>?foryou=old</code>.</span></form>
       <form class="row" id="pbstage"><label>For You stage <select name="v">${[['1', '1 · Private preview: admins also see demos'], ['2', '2 · Early beta: no demos'], ['3', '3 · Growing community: members’ posts first'], ['4', '4 · Established: seed content only when nothing else fits']].map(([v, l]) => `<option value="${v}"${v === stage ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label><button type="submit" class="quiet">Save stage</button></form>
       <div class="row" role="group" aria-label="Show">${[['pending', 'Waiting for review'], ['published', 'Published'], ['draft', 'Drafts'], ['changes_requested', 'Changes requested'], ['all', 'Everything']].map(([k, l]) => `<a class="btn-link" href="#publications/${k}"${k === only2 ? ' aria-current="page"' : ''}>${l}</a>`).join(' · ')}</div>
       <h2>${esc(PSTATUS[only2] || 'Everything')} (${rows.length})</h2>
@@ -344,14 +340,6 @@
       </form>`);
     const out = $('#pbsay');
     directoryNames().then(n => { if ($('#pblist')) $('#pblist').innerHTML = n.slice(0, 3000).map(t => `<option value="${esc(t)}">`).join(''); });
-    $('#pblaunch').onsubmit = async e => {
-      e.preventDefault();
-      const on = e.target.on.checked;
-      if (on && !confirm('Make the new For You everyone’s For You? Visitors will see members’ posts there.')) return;
-      const { data: done, error: err } = await sb.from('site_settings').update({ value: on }).eq('key', 'foryou_v2_default').select('key');
-      if (err || !done?.length) return say(out, err?.message || 'Run migration 0022 first (docs/SETUP-ACCOUNTS.md, step 27).');
-      say(out, on ? 'The new For You is now everyone’s (within a few minutes).' : 'The old For You is back for everyone.', true);
-    };
     $('#pbstage').onsubmit = async e => {
       e.preventDefault();
       const { error: err } = await sb.from('site_settings').update({ value: Number(e.target.v.value) }).eq('key', 'foryou_stage');

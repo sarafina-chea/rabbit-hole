@@ -1,10 +1,9 @@
-/* Rabbit Hole: For You, version 2 (Living Culture brief v2.1, revised by docs/FORYOU-CREATIVE.md). Behind a switch.
+/* Rabbit Hole: For You, version 2 (Living Culture brief v2.1, revised by docs/FORYOU-CREATIVE.md).
  *
- *   Switch on:   add ?foryou=v2 to the address once (it's remembered in this browser).
- *   Switch off:  ?foryou=old
+ *   Everyone's For You since 2026-12-14 (the founder's decision).
+ *   ?foryou=old shows the old feed in this browser (remembered); ?foryou=v2 switches back.
  *
- * While it's on, the home page and #discover open this feed instead of the old ones. Every other
- * page, and the old feed itself, is unchanged. No database changes.
+ * The home page and #discover open this feed. Every other page is unchanged.
  *
  * Direction: docs/FORYOU-CREATIVE.md (the founder's creative-community revision). This feed is
  * for browsing people's taste, work and opinions, not fragments of an encyclopedia. Stage 1:
@@ -32,23 +31,8 @@
     const h = location.hash.match(/[?&]foryou=(v2|old)\b/);
     if (h) { q = h[1]; history.replaceState(null, '', location.pathname + location.search + location.hash.replace(/[?&]foryou=(v2|old)\b/, '')); }
     if (q === 'v2' || q === 'old') store('rh-foryou', q);
-    const mine = store('rh-foryou');
-    // Otherwise: the founder's switch (Studio → Publications), remembered from the last visit.
-    return mine ? mine === 'v2' : store('rh-fy-default') === '1';
-  })();
-  // Check the founder's switch in the background; if it changed, show the right For You once.
-  (async () => {
-    try {
-      const cfg = await (window.RH_ACCOUNT?.ready || fetch('/api/rh?action=config').then(r => r.json()));
-      if (!cfg?.enabled) return;
-      const r = await fetch(cfg.url + '/rest/v1/site_settings?select=value&key=eq.foryou_v2_default', { headers: { apikey: cfg.key, Authorization: 'Bearer ' + cfg.key } });
-      if (!r.ok) return;
-      const v = (await r.json())?.[0]?.value, on = v === true || v === 'true' ? '1' : '0';
-      if (store('rh-fy-default') === on) return;
-      store('rh-fy-default', on);
-      const h = location.hash.replace(/^#/, '');
-      if (!store('rh-foryou') && (h === '' || h === 'discover') && !sessionStorage.getItem('rh-fy-reloaded')) { sessionStorage.setItem('rh-fy-reloaded', '1'); location.reload(); }
-    } catch {}
+    // The new For You is everyone's For You (founder, 2026-12-14). "?foryou=old" still shows the old one.
+    return store('rh-foryou') !== 'old';
   })();
   window.RH_FORYOU = { on: ON };
   if (!ON) return;
@@ -398,7 +382,7 @@
     $('#app').innerHTML = `<section class="fy wrap" aria-labelledby="fyh">
       <div class="fy-top"><h1 id="fyh" class="sr-only" tabindex="-1">For you</h1>
         <nav class="fy-tabs" aria-label="Discover">${tabs.map(([h, l]) => `<a href="${h}"${h === '#discover' ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>
-        <p class="fy-share"><a class="btn" href="#share">Share something</a> <a href="#posts">All posts</a></p>
+        <p class="fy-share"><a class="btn" href="#contribute">Share something</a> <a href="#posts">All posts</a></p>
         <form class="fy-search" role="search"><label for="fyq" class="sr-only">Search aesthetics or any topic</label><input id="fyq" type="search" placeholder="Search aesthetics or any topic" autocomplete="off"><button class="btn" type="submit">Search</button></form></div>
       <div class="fy-filter" role="group" aria-label="Show">${filterTabs(pubKinds).map(([k, l]) => `<button type="button" data-f="${k}" aria-pressed="${F.filter === k}">${l}</button>`).join('')}
         <button type="button" class="fy-refresh" id="fyrefresh">Start a fresh mix</button></div>

@@ -1,6 +1,9 @@
-/* Rabbit Hole: Contribute (Phase 5, migration 0007).
+/* Rabbit Hole: Contribute (Phase 5, migration 0007; reorganised 2026-12-14).
  *
- *   #contribute               share a picture, a link or some knowledge
+ *   #contribute               the Contribute page: every way to add something, sorted by what you have.
+ *                             "Post it" (Takes, Edits, Finds, Originals, Manifestos: js/compose.js) or
+ *                             "Add it to an aesthetic's page" (the form below), plus Open Archives.
+ *   #contribute/add[/<kind>]  add a picture, a link or some knowledge to an aesthetic's page
  *   #contribute/<aesthetic>   the same, with that aesthetic already chosen
  *   #contribute/mine          your contributions, their status and the reviewer's messages
  *   #contribute/edit/<id>     change one that was sent back for changes
@@ -55,10 +58,52 @@
     return `<p class="level"><span class="pill">${name}</span> ${limit}. ${role === 'admin' ? '' : role === 'trusted' || role === 'curator' ? 'Thank you for all you’ve shared.' : 'As more of your posts are published, you can send more.'}</p>`;
   };
 
-  const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute"><a href="#contribute" ${mode === 'new' ? 'aria-current="page"' : ''}>Share something</a><a href="#archives" ${mode === 'archives' ? 'aria-current="page"' : ''}>Open Archives</a><a href="#contribute/mine" ${mode === 'mine' ? 'aria-current="page"' : ''}>Your contributions${n ? ` (${n})` : ''}</a></nav>`;
+  const tabs = (mode, n) => `<nav class="dtabs" aria-label="Contribute">${[['#contribute', 'Contribute', ['hub', 'new']], ['#archives', 'Open Archives', ['archives']], ['#my-posts', 'Your posts', ['posts']], ['#contribute/mine', 'Your contributions' + (n ? ` (${n})` : ''), ['mine']]]
+    .map(([h, l, m]) => `<a href="${h}" ${m.includes(mode) ? 'aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`;
+
+  // ---------- #contribute: every way to add something, by what you have ----------
+  const POSTS = [
+    ['take', 'Take', 'Words', 'An opinion, observation or argument.', 'In defense of being overdressed'],
+    ['edit', 'Edit', 'Pictures you put together', 'A collection of pictures that belong together, picked from Rabbit Hole’s picture search or your saves.', 'Objects that look like perfume bottles'],
+    ['find', 'Find', 'A link', 'Something worth seeing: an article, a video, a shop, a place.', 'The Memphis Group'],
+    ['original', 'Original', 'Your own picture', 'Something you made: a drawing, an outfit, a photo, a room, a collage.', 'My pink bedroom'],
+    ['manifesto', 'Manifesto', 'Words', 'A new idea for an aesthetic, in your words.', 'Office Romanticism']
+  ];
+  const PAGE = [
+    ['upload', 'A picture', 'A picture you found that shows an aesthetic: art, design, fashion, places, objects.'],
+    ['link', 'A link', 'A song, video, article, website, book, film or font that belongs to an aesthetic.'],
+    ['knowledge', 'Some knowledge', 'History, a fact or a correction, with sources.']
+  ];
+  async function hub() {
+    const acc = ACC();
+    let sw = { closed: true, uploadsClosed: true }, isAdmin = false, signedIn = false;
+    try { const sb = await acc?.client(); if (sb) { sw = await switches(sb); signedIn = !!acc.session; if (signedIn && !acc.role) await acc.refreshMe?.(); isAdmin = acc.role?.role === 'admin'; } } catch {}
+    const pagesClosed = sw.closed && !isAdmin, uploadsClosed = sw.uploadsClosed && !isAdmin;
+    acc.page('Contribute', `${tabs('hub')}
+      <p class="lede">Two ways to add to Rabbit Hole. Pick by what you have. Everything is read by an editor before it’s public, and credited to you.</p>
+      ${signedIn ? '' : '<p class="say info">You’ll need to <a href="#signin">sign in</a> to share. Rabbit Hole is in an invite-only beta.</p>'}
+      <section class="chub" aria-labelledby="h-post"><h2 id="h-post">Post it</h2>
+        <p>Your own voice. Posts appear in For You, on the <a href="#posts">Posts page</a> and on your profile, under your name, and members can upvote them.</p>
+        <ul class="pub-kinds">${POSTS.map(([k, l, media, line, eg]) => `<li><a class="pub-kindpick pk-${k}" href="#share/${k}"><small class="pk-media">${media}</small><b>${l}</b><span>${line}</span><span class="pk-eg">e.g. “${eg}”</span>${k === 'original' && uploadsClosed ? '<span class="pk-note">Opens when picture uploads are switched on.</span>' : ''}</a></li>`).join('')}</ul>
+      </section>
+      <section class="chub" aria-labelledby="h-page"><h2 id="h-page">Add it to an aesthetic’s page</h2>
+        <p>Build the archive. It’s filed under an aesthetic, shown on that aesthetic’s page with its source, and credited to you.</p>
+        ${pagesClosed ? '<p class="say info">Adding to pages isn’t open yet. The editors will open it soon.</p>' : ''}
+        <ul class="pub-kinds">${PAGE.map(([k, l, line]) => `<li><a class="pub-kindpick pk-page" href="#contribute/add/${k}"><small class="pk-media">On a page</small><b>${l}</b><span>${line}</span>${k === 'upload' && uploadsClosed && !pagesClosed ? '<span class="pk-note">Picture uploads aren’t open yet: share a link instead.</span>' : ''}</a></li>`).join('')}
+          <li><a class="pub-kindpick pk-page" href="#archives"><small class="pk-media">Requests</small><b>Open Archives</b><span>Answer a request for something an aesthetic’s page is missing.</span></a></li>
+          <li><a class="pub-kindpick pk-page" href="#all"><small class="pk-media">Corrections</small><b>Fix a page</b><span>Spotted a mistake? Open the aesthetic and use “Suggest an edit”.</span></a></li></ul>
+      </section>
+      <section class="chub" aria-labelledby="h-which"><h2 id="h-which">Not sure which?</h2>
+        <ul class="plainlist">
+          <li><b>Your opinion, your collection or something you made:</b> post it (Take, Edit or Original).</li>
+          <li><b>One picture or link that shows what an aesthetic is:</b> add it to that aesthetic’s page.</li>
+          <li><b>A picture you made</b> is an Original. <b>Pictures you found</b> make an Edit (several, your selection) or go on an aesthetic’s page (one at a time).</li>
+          <li><b>A link</b> you want people to see, with your reason, is a Find. A link that documents an aesthetic goes on its page.</li>
+        </ul></section>`, true);
+  }
 
   // ---------- the form ----------
-  async function form(prefill = '', edit = null, archiveId = null) {
+  async function form(prefill = '', edit = null, archiveId = null, kindPick = null) {
     const acc = ACC(); const sb = await acc?.needSignIn?.(); if (!sb) return;
     // Answering an Open Archives request (migration 0013): its aesthetic and kind are filled in.
     const req = archiveId ? await window.RH_ARCHIVES?.request(archiveId) : null;
@@ -74,22 +119,22 @@
       return acc.page('Contribute', `<p class="lede">Choose a username first, so your contributions can be credited to you.</p><p><a class="btn" href="#settings">Go to Settings</a></p>`);
     }
     if (sw.closed && !isAdmin) {
-      return acc.page('Contribute', `${tabs('new')}<p class="lede">Contributions aren’t open yet. Soon you’ll be able to share pictures, links and knowledge here, and see them credited to you once they’re reviewed.</p>`);
+      return acc.page('Contribute', `${tabs('new')}<p class="lede">Adding to aesthetic pages isn’t open yet. You can still <a href="#contribute">post</a> a Take, Edit, Find or Manifesto. Soon you’ll be able to add pictures, links and knowledge to pages here, and see them credited to you once they’re reviewed.</p>`);
     }
     const v = edit || {};
-    const kind = v.kind || (req && req.wants !== 'any' ? req.wants : 'upload');
+    const kind = v.kind || (req && req.wants !== 'any' ? req.wants : kindPick || 'upload');
     const { data: colData } = await sb.from('collections').select('id, title').eq('owner', acc.session.user.id).order('updated_at', { ascending: false }).limit(200);
     const cols = colData || [];
     const chosen = (v.aesthetics || (req ? [req.aesthetic] : pre ? [slug(pre)] : [])).map(s => names.find(n => slug(n) === s) || s.replace(/-/g, ' '));
-    acc.page(edit ? 'Change your contribution' : 'Contribute', `${edit ? '' : tabs('new')}
+    acc.page(edit ? 'Change your contribution' : 'Add to an aesthetic’s page', `${edit ? '' : tabs('new')}
       ${sw.closed ? '<p class="say info">Contributions are still closed to members. As an admin you can try it out: your posts go to Studio → Review like everyone else’s.</p>' : ''}
       ${req ? `<div class="say info"><b>Answering an Open Archives request for ${esc(req.aesthetic_title)}:</b> ${esc(req.title)}${req.detail ? `<br><small>${esc(req.detail)}</small>` : ''}</div>` : ''}
       ${edit?.review_note ? `<div class="say warn"><b>The reviewer said:</b> ${esc(edit.review_note)}</div>` : ''}
-      <p class="lede">Share something that belongs in a rabbit hole. It’s checked automatically, then a person reviews it before it appears, credited to you.</p>
+      <p class="lede">Add a picture, a link or some knowledge to an aesthetic’s page. It’s checked automatically, then a person reviews it before it appears, credited to you. Want it under your own name in For You instead? <a href="#contribute">Post it</a>.</p>
       ${levelLine(acc.role?.role, sw.daily)}
       <form id="cf" class="cform" novalidate>
         <fieldset class="kinds" ${edit ? 'disabled' : ''}><legend>What are you sharing?</legend>
-          ${[['upload', 'A picture', 'Something you made, or a picture you found.'], ['link', 'A link', 'A song, video, article, website, book, film or font.'], ['knowledge', 'Some knowledge', 'History, a fact or a correction, with sources.']].map(([k, t, d]) =>
+          ${[['upload', 'A picture', 'A picture that shows the aesthetic (found, or made by you).'], ['link', 'A link', 'A song, video, article, website, book, film or font.'], ['knowledge', 'Some knowledge', 'History, a fact or a correction, with sources.']].map(([k, t, d]) =>
             `<label class="kind"><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><b>${t}</b><small>${d}</small></label>`).join('')}
         </fieldset>
         ${sw.uploadsClosed && !isAdmin ? '<p class="muted only-upload">Picture uploads aren’t open yet.</p>' : ''}
@@ -200,7 +245,7 @@
           ${s.archive_id ? '<p class="muted small">Answers an <a href="#archives">Open Archives</a> request.</p>' : ''}
           ${s.review_note ? `<p class="revnote"><b>Reviewer:</b> ${esc(s.review_note)}</p>` : ''}
           <p class="acts">${s.status === 'published' && s.discovery_id ? `<a class="btn quiet" href="#d-${esc(s.discovery_id)}">View it</a> ` : ''}${s.status === 'changes_requested' ? `<a class="btn quiet" href="#contribute/edit/${esc(s.id)}">Make changes</a> ` : ''}${['pending', 'changes_requested'].includes(s.status) ? '<button type="button" class="btn quiet wd">Withdraw</button>' : ''}${s.status === 'removed' && s.disputable ? '<button type="button" class="btn quiet dsp">Dispute this</button>' : ''}</p></div></li>`;
-      }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Share something</a>.</li>'}</ul>
+      }).join('') || '<li class="muted">Nothing yet. <a href="#contribute">Contribute something</a>.</li>'}</ul>
       ${await (window.RH_SUGGEST?.mineList(sb, acc.session.user.id) || '')}
       ${await (window.RH_CONNECTIONS?.mineList(sb, acc.session.user.id) || '')}`, true);
     window.RH_SUGGEST?.wire(mine);
@@ -249,12 +294,13 @@
 
   // ---------- routes and the Contribute link ----------
   const prev = window.RH_EXTRA_ROUTES;
-  const mineRoute = h => h === 'contribute' || h === 'contribute/mine' || /^contribute\/(edit|archive)\/[0-9a-f-]{36}$/.test(h) || /^contribute\/[a-z0-9-]{1,120}$/.test(h);
+  const mineRoute = h => h === 'contribute' || h === 'contribute/mine' || /^contribute\/add(\/(upload|link|knowledge))?$/.test(h) || /^contribute\/(edit|archive)\/[0-9a-f-]{36}$/.test(h) || /^contribute\/[a-z0-9-]{1,120}$/.test(h);
   window.RH_EXTRA_ROUTES = {
     match: h => mineRoute(h) || !!prev?.match(h),
     render: h => {
       if (!mineRoute(h)) return prev.render(h);
-      if (h === 'contribute') return form();
+      if (h === 'contribute') return hub();
+      if (h.startsWith('contribute/add')) return form('', null, null, h.split('/')[2] || null);
       if (h === 'contribute/mine') return mine();
       if (h.startsWith('contribute/edit/')) return editPage(h.slice(16));
       if (h.startsWith('contribute/archive/')) return form('', null, h.slice(19));
@@ -262,5 +308,5 @@
     }
   };
   ACC()?.ready?.then(cfg => { const a = $('#contribnav'); if (a && cfg?.enabled) a.hidden = false; });
-  window.RH_CONTRIBUTE = { form, mine, tabs };
+  window.RH_CONTRIBUTE = { form, mine, tabs, hub };
 })();

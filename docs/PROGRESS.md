@@ -48,7 +48,9 @@ pull request as the work it describes.
 
 ## Waiting on the founder
 
-**Status 2026-12-13 (members' posts):** after merging, run `supabase/migrations/0022_member_posts.sql` (SETUP step 27). It deletes the demo posts. To let members post Originals, turn on picture uploads in Studio → Switches. When you're happy, turn on "The new For You is everyone's For You" in Studio → Publications.
+**Status 2026-12-14 (everything live, Contribute hub):** after merging, the new For You is everyone's For You, Posts is in the top menu, and Contribute is one page sorted by media type. If you haven't yet, run `supabase/migrations/0022_member_posts.sql` (SETUP step 27). Then in Studio → Switches turn on **Contributions** and **Picture uploads**; until then the Contribute page says sharing is closed. Still to come before launch: the AI picture check (Gemini, $15 monthly cap; price to confirm).
+
+**Status 2026-12-13 (members' posts):** after merging, run `supabase/migrations/0022_member_posts.sql` (SETUP step 27). It deletes the demo posts. To let members post Originals, turn on picture uploads in Studio → Switches.
 
 **Status 2026-12-13 (publications):** after merging, run `supabase/migrations/0021_publications.sql` (SETUP step 26). Nothing visible changes yet.
 
@@ -90,6 +92,8 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-14: **Everything is live for everyone** (founder: "add everything to the live site. the whole contribute section needs to make sense based on the type of media on the site"). The new For You is the default in code (the Studio launch switch was removed); `?foryou=old` stays as a way back. `#contribute` is one hub that sorts by media: **Post it** (your own post on the Posts page and For You) versus **Add it to an aesthetic's page** (a picture, link or knowledge for that page), with Open Archives and Fix a page alongside. `#share` opens the same hub; Your posts sits in the Contribute tabs.
 
 - 2026-12-13: **Members' posts** (migration 0022; `docs/FORYOU-CREATIVE.md` stage 4 and "How posts are ranked"):
   - **Every post is reviewed first.** Members write and send for review; only editors publish. Changing a published post (words or pictures) sends it back.
@@ -288,6 +292,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, Contribute hub and everything live (same local stand-in as below): 15 browser checks: a new visitor gets the new For You; Posts in the menu; the hub's three sections and sign-in notice; `?foryou=old` still works; post and page-contribution links; the four tabs; `#contribute/add/link` preselects Link; `#share` opens the hub; no sideways scroll on a phone; no page errors; accessibility scan (axe) clean. The earlier For You, post, server and browser checks were re-run (results in the pull request). **Not tested:** the real Supabase and Vercel; real phones.
 
 - 2026-12-13, members' posts (local copy, with a stand-in for Supabase: the real migrations and database rules on a local Postgres through PostgREST, plus a fake sign-in and storage service):
   - Database: 0022 applies, undoes and re-applies; 17 permission checks (upvotes only on others' published posts, once each, not when restricted; voters private, counts public; members can't write picture rows; bad storage paths refused; reports on posts; taken-down posts locked).

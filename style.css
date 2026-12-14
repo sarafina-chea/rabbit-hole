@@ -1160,3 +1160,12 @@ body.accounts-on .fy-card > .save { opacity: 1; }
   .ppicked li { grid-template-columns: 80px 1fr; }
   .ppicked img, .pnopic { width: 80px; height: 80px; }
 }
+
+/* ---------- the Contribute page (js/contribute.js hub) ---------- */
+.chub { margin: 22px 0 8px; }
+.chub h2 { margin-bottom: 4px; }
+.pub-kindpick .pk-media { font: 700 .72rem/1 var(--ui); text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+.pub-kindpick .pk-eg { font: italic .85rem/1.35 var(--ui); opacity: .85; }
+.pub-kindpick .pk-note { font: 600 .82rem/1.35 var(--ui); }
+.pk-page { background: var(--white); }
+.chub .plainlist { padding-left: 1.1em; display: grid; gap: 6px; }
