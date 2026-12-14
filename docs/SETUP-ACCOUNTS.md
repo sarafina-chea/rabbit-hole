@@ -358,6 +358,12 @@ What it turns on:
 - **Pictures.** For Edits, Finds and Manifestos, members pick pictures from Rabbit Hole's picture search or their saved finds; each keeps its credit and licence. For Originals they upload their own picture, which stays private until you publish the post. **Uploads follow your existing switch: Studio → Switches → picture uploads.** While uploads are off, Originals can't be posted (the other four kinds work).
 - **Upvotes.** One per member per post, not on your own. Everyone sees the count; nobody sees who upvoted.
 - **Reporting posts**, like trails and profiles. Decide in Studio → Reports.
-- **A launch switch** in Studio → Publications: "The new For You (with posts) is everyone's For You". It's off. Until you turn it on, only people who open `?foryou=v2` see the new For You; posts still show on the Posts page (`#posts`) and on profiles.
+- **The new For You is everyone's For You** (since 2026-12-14; no switch needed). Anyone who wants the old feed can still open `?foryou=old`.
+
+**Then, in Studio → Switches** (https://rabbit-hole-kappa-three.vercel.app/studio.html#switches), turn on:
+- **Contributions** (so members can send posts and page contributions), and
+- **Picture uploads** (so members can post Originals and add their own pictures to aesthetic pages).
+
+The **Contribute** page (https://rabbit-hole-kappa-three.vercel.app/#contribute) now sorts everything by the kind of media: **Post it** (Take = writing, Edit = 2+ pictures, Find = a link, Original = your own picture, Manifesto = a longer essay) or **Add it to an aesthetic's page** (a picture, a link, some knowledge), plus Open Archives and fixing a page.
 
 **Undo:** `supabase/rollback/0022_member_posts.sql`. It deletes every upvote, every report about a post, and pictures still waiting for review. It can't bring the demo posts back.

@@ -62,6 +62,8 @@
 
   // ---------- #share: choose a format ----------
   async function chooser() {
+    // #share is the Contribute page (js/contribute.js), where posts and page contributions sit side by side.
+    if (window.RH_CONTRIBUTE?.hub) return window.RH_CONTRIBUTE.hub();
     if (!await ready()) return;
     ACC().page('What do you have to share?', `<p class="lede">Pick what kind of post it is. You can save it as a draft and come back to it. An editor looks at every post before it’s public.</p>
       <ul class="pub-kinds">${Object.entries(KINDS).map(([k, v]) => `<li><a class="pub-kindpick pk-${k}" href="#share/${k}"><b>${v.label}</b><span>${v.line}</span></a></li>`).join('')}</ul>
@@ -76,8 +78,8 @@
     if (error) return ACC().page('Your posts', '<p class="lede">Posts aren’t switched on yet.</p>');
     await PUB().withVotes(data);
     const name = p => p.title || p.concept || PUB().excerpt(p.body, 60) || 'Untitled ' + KINDS[p.format].label;
-    ACC().page('Your posts', `${msg ? `<p class="say ok" role="status">${esc(msg)}</p>` : '<p class="say" role="status" aria-live="polite"></p>'}
-      <p><a class="btn" href="#share">Share something</a></p>
+    ACC().page('Your posts', `${window.RH_CONTRIBUTE?.tabs?.('posts') || ''}${msg ? `<p class="say ok" role="status">${esc(msg)}</p>` : '<p class="say" role="status" aria-live="polite"></p>'}
+      <p><a class="btn" href="#contribute">Share something</a></p>
       ${data.length ? `<ul class="mylist">${data.map(p => { const [st, kind] = STATUS[p.status] || [p.status, 'muted']; return `<li data-id="${esc(p.id)}">
         <p><span class="pill">${KINDS[p.format].label}</span> <span class="pill ${kind}">${st}</span>${p.status === 'published' ? ` <span class="muted">${p._votes} ${p._votes === 1 ? 'upvote' : 'upvotes'}</span>` : ''}</p>
         <h2><a href="#p-${esc(p.id)}">${esc(name(p))}</a></h2>
@@ -118,7 +120,7 @@
     acc.page(post ? `Edit your ${K.label}` : `Share ${/^[AEIOU]/.test(K.label) ? 'an' : 'a'} ${K.label}`, `
       ${post?.review_note && ['changes_requested', 'rejected'].includes(post.status) ? `<p class="say warn"><b>The editors said:</b> ${esc(post.review_note)}</p>` : ''}
       ${post?.status === 'published' ? '<p class="say info">This post is published. If you change it, it goes back to the editors before the new version is shown.</p>' : ''}
-      <p class="lede">${esc(K.line)} ${post ? '' : '<a href="#share">Choose a different kind</a>'}</p>
+      <p class="lede">${esc(K.line)} ${post ? '' : '<a href="#contribute">Choose a different kind</a>'}</p>
       <form id="pf" class="cform" novalidate>
         ${K.concept ? `<label class="field"><span>The idea’s name</span><input name="concept" required maxlength="120" value="${esc(v.concept || '')}" placeholder="e.g. Office Romanticism"><small>The aesthetic you’re proposing.</small></label>` : ''}
         <label class="field"><span>Title${K.titleNeed ? '' : ' (optional)'}</span><input name="title" maxlength="200" ${K.titleNeed ? 'required' : ''} value="${esc(v.title || '')}"><small>${esc(K.titleHint)}</small></label>
