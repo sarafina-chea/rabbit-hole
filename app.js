@@ -884,6 +884,18 @@
     resizeTimer = setTimeout(() => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; relayoutAll(); } }, 200);
   });
 
+  // ---------- an old copy after "back" ----------
+  // Going back from another page (Studio, say) can show this page exactly as it was, kept in the
+  // browser's memory. If the site was updated in the meantime, that copy is out of date (old
+  // buttons, old looks), so it reloads. If nothing changed, you keep your place.
+  const versionOf = () => fetch('app.js', { method: 'HEAD', cache: 'no-cache' }).then(r => r.headers.get('etag') || r.headers.get('last-modified') || '').catch(() => '');
+  const loadedVersion = location.protocol.startsWith('http') ? versionOf() : Promise.resolve('');
+  addEventListener('pageshow', async e => {
+    if (!e.persisted) return;
+    const [was, now] = await Promise.all([loadedVersion, versionOf()]);
+    if (was && now && was !== now) location.reload();
+  });
+
   // ---------- boot ----------
   (async () => {
     if (!window.__THEMES__) S.themes = await loadJSON('themes.json', {});

@@ -4,6 +4,11 @@ Read this first in every session, along with `docs/SPEC.md` (the product directi
 `docs/AUDIT-AND-PLAN.md` (the plan and the reasons behind it). Update this file in the same
 pull request as the work it describes.
 
+## Coming back to (founder's requests, not built yet)
+
+- **Members propose new aesthetics, vetted hard before they exist** (founder, 2026-12-14: "I want people to be able to add aesthetics but it has to get approved (these will be vetted pretty hard). don't implement this yet but don't forget"). Not started. It needs the founder's approval rules first: what makes an aesthetic real, the evidence asked for, and who approves. Manifesto posts ("a new idea for an aesthetic") may be the starting point.
+- **"Suggest an edit" for each post on an aesthetic page, not the whole page** (founder, same day: "Suggest an edit should be for the individual posts in an aesthetic not overall.. and perhaps in the edit section in post, u can request edits to the actual aesthetic (spelling, desc, etc.)"). Waiting for the founder to confirm the exact design before building.
+
 ## Where things stand
 
 | Phase | Status |
@@ -47,6 +52,8 @@ pull request as the work it describes.
 - **The three unused tables** were probably made by an earlier tool or session. They're left untouched; ask the founder before using or removing them.
 
 ## Waiting on the founder
+
+**Status 2026-12-14 (uploads in Edits):** nothing to run. After merging, Edits accept your own photos as well as searched ones, once **Picture uploads** is on in Studio → Switches.
 
 **Status 2026-12-14 (picture fix + song ideas):** after merging, run `supabase/migrations/0025_server_access.sql` in a new Supabase SQL tab (SETUP step 28 links it on the main branch). Until then, picture recognition can't save or read its answers (the live log showed `(known.data || []).map is not a function`) and song ideas stay off. Nothing to change in Vercel.
 
@@ -100,6 +107,9 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-14: **Edits take your own photos too** (founder: "can we make it so they can upload their own photos to edit?"). The upload Originals already used, now also under an Edit's picture search. The promise fits an Edit: "I took this picture myself (or I own it)". As with Originals, the picture stays in private storage until an editor approves the post, follows the Picture uploads switch and the 20-a-day limit, and has its location data removed.
+- 2026-12-14: **An out-of-date page reloads itself after "back"** (founder: going back from Studio showed B-Movie Horror pink, with the old "Contribute" button). The browser can show a page kept in memory from before an update. Now, when that happens and the site has changed since, it reloads; when nothing changed, you keep your place (For You's back-button promise). Studio never changes a page's look unless Save is pressed.
 
 - 2026-12-14: **Songs come from Gemini's suggestions, checked on Apple Music** (founder: "why is eveery song just a song called 16-bit and not anything else related. u have ai now. use it"). Migration 0025, `songIdeas` in `api/_vision.js`, used by `api/feed.js`.
   - **Why it was wrong:** for aesthetics-wiki pages, the feed searched Apple Music for the aesthetic's name and kept tracks with that name in the title, so 16-bit played "16 Bit" by unrelated artists.
@@ -322,6 +332,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, uploads in Edits (local stand-ins): 7 checks. Uploads closed: the Edit keeps its search and says uploads open soon. Uploads open: search and upload side by side; the promise reads "I took this picture myself"; it asks for the tick; a searched picture and her own end up in one Edit, saved for review with hers private and the found one public; no page errors. UI 34/34 and hub 21/21 still pass. The back-button reload: unchanged site keeps the page, an updated site reloads it at the same address, a normal load never reloads. **Not tested:** the browser's own memory of pages (the test browser won't keep them), so the reload was tested by sending the page the same signal.
 
 - 2026-12-14, picture fix + song ideas (local database with production's strict grants, stand-in for Gemini, the real Apple Music search):
   - without 0025 the live error is reproduced and `see` now answers calmly ("database" problem, nothing paid); with it, pictures work. 0025 applies, undoes and re-applies.

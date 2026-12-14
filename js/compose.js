@@ -24,11 +24,11 @@
   const KINDS = {
     take:      { label: 'Take',      line: 'An opinion, observation or argument.', pics: null,
                  body: 'What do you think?', bodyNeed: true, titleHint: 'Optional. A short line people see first.' },
-    edit:      { label: 'Edit',      line: 'A collection of pictures that belong together.', pics: 'found', min: 2,
+    edit:      { label: 'Edit',      line: 'A collection of pictures that belong together.', pics: 'found', min: 2, upload: 'I took this picture myself (or I own it).',
                  body: 'What ties them together? (optional)', titleNeed: true, titleHint: 'e.g. Objects that look like perfume bottles' },
     find:      { label: 'Find',      line: 'Something worth seeing: an article, a video, a shop, a place.', pics: 'found', max: 1, link: true,
                  body: 'Why is it worth seeing? (optional)', titleHint: 'Optional. What is it?' },
-    original:  { label: 'Original',  line: 'Something you made: a drawing, an outfit, a photo, a room.', pics: 'own', min: 1, max: 10,
+    original:  { label: 'Original',  line: 'Something you made: a drawing, an outfit, a photo, a room.', pics: 'own', min: 1, max: 10, upload: 'I made this picture (or I own it), and it shows something I made.',
                  body: 'Tell people about it (optional)', titleHint: 'Optional. What did you make?' },
     manifesto: { label: 'Manifesto', line: 'A new idea for an aesthetic, in your words.', pics: 'found', max: 6, concept: true,
                  body: 'Describe it: what it is, what it isn’t, where you see it.', bodyNeed: true, titleHint: 'Optional. A subtitle.' }
@@ -130,16 +130,19 @@
 
         ${K.pics ? `<fieldset class="ppics"><legend>${K.pics === 'own' ? 'Pictures of what you made' : 'Pictures'}${K.min ? ` (at least ${K.min})` : ' (optional)'}</legend>
           <ol class="ppicked" id="picked" aria-live="polite"></ol>
-          ${K.pics === 'own' ? (uploadsOpen ? `
-            <label class="field"><span>Add a picture</span><input type="file" id="upfile" accept="image/jpeg,image/png,image/webp"><small>JPEG, PNG or WebP. It’s made smaller and hidden photo data (like the location) is removed.</small></label>
-            <label class="field"><span>Describe it for people who can’t see it</span><input id="upalt" maxlength="300"></label>
-            <label class="field"><span>How may others use it?</span><select id="uplic">${OWN.map(l => `<option>${esc(l)}</option>`).join('')}</select></label>
-            <label class="opt"><input type="checkbox" id="upown"> I made this picture (or I own it), and it shows something I made.</label>
-            <p><button type="button" class="btn quiet" id="upgo">Add this picture</button></p>`
-            : '<p class="muted">Picture uploads aren’t open yet, so Originals can’t be posted yet. The editors will open them soon.</p>') : `
+          ${K.pics === 'found' ? `
             <div class="psearch"><label class="field"><span>Search Rabbit Hole’s pictures</span><input id="pq" type="search" placeholder="e.g. perfume bottle, Art Deco, brutalism"></label><button type="button" class="btn" id="pqgo">Search</button></div>
             <p class="muted">Pictures from Wikipedia, Wikimedia Commons, museums and Openverse, each with its credit and licence. <button type="button" class="linkish" id="psaved">Or pick from your saved finds</button></p>
-            <div id="presults" class="presults" aria-live="polite"></div>`}
+            <div id="presults" class="presults" aria-live="polite"></div>` : ''}
+          ${K.upload ? (uploadsOpen ? `
+            <div class="pupload">${K.pics === 'found' ? '<p class="field"><span>Or add a picture of your own</span></p>' : ''}
+            <label class="field"><span>${K.pics === 'found' ? 'Your picture' : 'Add a picture'}</span><input type="file" id="upfile" accept="image/jpeg,image/png,image/webp"><small>JPEG, PNG or WebP. It’s made smaller and hidden photo data (like the location) is removed. Only you and the editors see it until the post is published.</small></label>
+            <label class="field"><span>Describe it for people who can’t see it</span><input id="upalt" maxlength="300"></label>
+            <label class="field"><span>How may others use it?</span><select id="uplic">${OWN.map(l => `<option>${esc(l)}</option>`).join('')}</select></label>
+            <label class="opt"><input type="checkbox" id="upown"> ${esc(K.upload)}</label>
+            <p><button type="button" class="btn quiet" id="upgo">Add this picture</button></p></div>`
+            : K.pics === 'own' ? '<p class="muted">Picture uploads aren’t open yet, so Originals can’t be posted yet. The editors will open them soon.</p>'
+            : '<p class="muted">Adding your own pictures opens soon. For now, pick from the search or your saved finds.</p>') : ''}
         </fieldset>` : ''}
 
         <fieldset><legend>Aesthetics it belongs to (optional, up to 5)</legend>
@@ -278,7 +281,7 @@
       const file = $('#upfile').files[0], alt = $('#upalt').value.trim();
       if (!file) return say('Choose a picture first.');
       if (!alt) return say('Describe the picture first.');
-      if (!$('#upown').checked) return say('Tick the box to say you made this picture.');
+      if (!$('#upown').checked) return say('Tick the box to confirm the picture is yours.');
       if (full()) return say(`Up to ${K.max} pictures.`);
       const b = $('#upgo'); b.disabled = true; say('Uploading…', 'info');
       try {
