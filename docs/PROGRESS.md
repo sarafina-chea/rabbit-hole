@@ -108,6 +108,10 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-14: **Wikipedia only counts as the same subject when the names match** (founder, about Protein Packaging showing protein molecules: "does this look like what I meant by protein packaging?? clearly not"). Wikipedia sends "Protein packaging" on to "Protein design", whose description ("design") passed the style check. Now the article's title and the aesthetic's name must share all their words one way or the other (Y2K → "Y2K aesthetic" still matches; "Protein design" doesn't). Its pictures and history text no longer appear on that page.
+- 2026-12-14: **City Pop and Rococo are no longer pinned first** in "Today's rabbit holes" on the home page (founder: "city pop and roccocco always show up first... fix it"). They were pinned as the first hand-designed worlds; now all twelve are picked by date. Discover itself was never pinned: it picks at random, with extra weight for aesthetics you follow.
+- 2026-12-14: **Text style buttons instead of the formatting help** in the post form (founder: "remove this and put buttons for styling"): Bold, Italic, Heading, Quote, Link. They add the same marks the post page already understands. A heading or quote gets the blank lines it needs to be its own paragraph.
+
 - 2026-12-14: **Edits take your own photos too** (founder: "can we make it so they can upload their own photos to edit?"). The upload Originals already used, now also under an Edit's picture search. The promise fits an Edit: "I took this picture myself (or I own it)". As with Originals, the picture stays in private storage until an editor approves the post, follows the Picture uploads switch and the 20-a-day limit, and has its location data removed.
 - 2026-12-14: **An out-of-date page reloads itself after "back"** (founder: going back from Studio showed B-Movie Horror pink, with the old "Contribute" button). The browser can show a page kept in memory from before an update. Now, when that happens and the site has changed since, it reloads; when nothing changed, you keep your place (For You's back-button promise). Studio never changes a page's look unless Save is pressed.
 
@@ -332,6 +336,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-14, style buttons, Discover order, Wikipedia match: 11 checks for the buttons (each style, chosen words or none, a quote mid-text gets its own paragraph, heading not doubled, and the saved post shows bold, italic, heading, quote and link); uploads in Edits 7/7 and UI 34/34 still pass. The name match was checked on 10 pairs (Protein Packaging → Protein design rejected; City Pop, Y2K, Rococo, Dark Academia, Art Deco and others kept). **Not tested:** the live Protein Packaging page itself (Wikipedia was refusing this machine's requests for a while), and the home page picks only by reading the code.
 
 - 2026-12-14, uploads in Edits (local stand-ins): 7 checks. Uploads closed: the Edit keeps its search and says uploads open soon. Uploads open: search and upload side by side; the promise reads "I took this picture myself"; it asks for the tick; a searched picture and her own end up in one Edit, saved for review with hers private and the found one public; no page errors. UI 34/34 and hub 21/21 still pass. The back-button reload: unchanged site keeps the page, an updated site reloads it at the same address, a normal load never reloads. **Not tested:** the browser's own memory of pages (the test browser won't keep them), so the reload was tested by sending the page the same signal.
 

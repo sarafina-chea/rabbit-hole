@@ -723,10 +723,10 @@
   const cardGrid = (cards, cls = '') => `<ul class="tgrid ${cls}">${cards.map(titleCard).join('')}</ul>`;
   const wikiNote = '<p class="cardnote">Pictures and descriptions from the <a href="https://aesthetics.fandom.com/wiki/List_of_Aesthetics" target="_blank" rel="noopener noreferrer">Aesthetics Wiki</a>. Picture rights belong to their owners; this is a personal, non-commercial project.</p>';
 
-  // Twelve aesthetics a day: the two hand-designed worlds plus ten picked by date.
+  // Twelve aesthetics a day, all picked by date (City Pop and Rococo used to be pinned first).
   function todaysPicks(names) {
     const r = rng(hash32(new Date().toISOString().slice(0, 10)));
-    const pool = names.filter(n => !['City Pop', 'Rococo'].includes(n) && flagOf(n) === 'ok'), picks = ['City Pop', 'Rococo'];
+    const pool = names.filter(n => flagOf(n) === 'ok'), picks = [];
     while (picks.length < 12 && pool.length) picks.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
     return picks;
   }
