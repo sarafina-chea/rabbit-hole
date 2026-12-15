@@ -74,6 +74,15 @@ async function near(titles) {
   return { near: out.map(({ title, via }) => ({ title, via })) };
 }
 
+// Every aesthetic on the wiki's List of Aesthetics (api/feed.js's For You starter set uses it too).
+async function listNames() {
+  const data = await wiki({ action: 'parse', page: 'List of Aesthetics', prop: 'links', redirects: '1' });
+  if (!Array.isArray(data.parse?.links)) throw new Error('Directory unavailable');
+  const excluded = new Set(['List of Aesthetics', 'Main Page', 'Aesthetics Wiki', 'Master Archive']);
+  return [...new Set(data.parse.links.filter(x => x.ns === 0 && x.exists !== false && !excluded.has(x.title)).map(x => x.title))]
+    .sort((a, b) => a.localeCompare(b));
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'GET required' });
@@ -108,51 +117,7 @@ module.exports = async (req, res) => {
   }
 
   try {
-    const params = new URLSearchParams({
-      action: 'parse',
-      page: 'List of Aesthetics',
-      prop: 'links',
-      format: 'json',
-      formatversion: '2',
-      redirects: '1'
-    });
-
-    const response = await fetch(
-      'https://aesthetics.fandom.com/api.php?' + params,
-      {
-        headers: {
-          'User-Agent': 'RabbitHole/1.0 (editorial directory)'
-        },
-        signal: AbortSignal.timeout(15000)
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error('Wiki HTTP ' + response.status);
-    }
-
-    const data = await response.json();
-
-    if (!Array.isArray(data.parse?.links)) {
-      throw new Error('Directory unavailable');
-    }
-
-    const excluded = new Set([
-      'List of Aesthetics',
-      'Main Page',
-      'Aesthetics Wiki',
-      'Master Archive'
-    ]);
-
-    const names = [...new Set(
-      data.parse.links
-        .filter(x =>
-          x.ns === 0 &&
-          x.exists !== false &&
-          !excluded.has(x.title)
-        )
-        .map(x => x.title)
-    )].sort((a, b) => a.localeCompare(b));
+    const names = await listNames();
 
     // Blocked aesthetics are left out; sensitive ones are listed so pages can add a content note.
     const flags = await safety.flagged();
@@ -178,3 +143,5 @@ module.exports = async (req, res) => {
     });
   }
 };
+
+module.exports.listNames = listNames;

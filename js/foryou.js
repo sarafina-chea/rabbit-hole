@@ -37,6 +37,13 @@
   window.RH_FORYOU = { on: ON };
   if (!ON) return;
 
+  // The ready-made starter set (api/feed.js, ?start=1): the first page of 16 aesthetics, kept by the
+  // CDN, so the first cards appear at once instead of after 15 to 25 seconds. Asked for as soon as
+  // this script runs on the home page, alongside everything else the page loads.
+  const fetchStart = () => fetch('/api/feed?start=1', { headers: { Accept: 'application/json' } })
+    .then(r => r.ok ? r.json() : null).then(j => Array.isArray(j?.pages) ? j.pages : []).catch(() => []);
+  let startP = ['', '#', '#discover'].includes(location.hash) ? fetchStart() : null;
+
   const $ = s => document.querySelector(s);
   const APP = () => window.RH_APP, ACC = () => window.RH_ACCOUNT, DISC = () => window.RH_DISCOVER;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -149,6 +156,24 @@
       }
     });
   }
+  // The starter set joins the pool first; the visitor's own picks (fetchMore) keep arriving behind it.
+  async function addStarter() {
+    if (F.starterUsed) return; F.starterUsed = true;
+    const pages = await Promise.race([startP || fetchStart(), new Promise(r => setTimeout(r, 5000, []))]);
+    startP = null;   // a fresh mix asks again (the CDN answers at once)
+    const V = window.RH_VISION;
+    const pics = pages.flatMap(p => (p.page?.items || []).filter(it => it.kind === 'image'));
+    if (V && pics.length) await Promise.race([V.known(pics), new Promise(r => setTimeout(r, 1000))]).catch(() => {});
+    for (const { title, page } of pages) {
+      const s = slug(title);
+      if (!page || page.topic?.sensitive || F.less.has(s) || hiddenTitle(title) || F.cursors.has(s) || APP().flagOf(title) === 'blocked') continue;
+      F.cursors.set(s, page.next || false);
+      const items = V ? (page.items || []).filter(it => !V.hidden(it)) : (page.items || []);
+      if (V) V.ask(items.filter(it => it.kind === 'image' && !V.get(it)));
+      for (const c of adapt({ ...page, items }, { title, why: 'something new to you', lane: 'new' })) if (!F.known.has(c.key)) { F.known.add(c.key); F.pool.push(c); }
+    }
+    F.picksTried += pages.length;
+  }
   // Members' and Rabbit Hole Editorial's publications (js/publications.js, migration 0021).
   async function addPubs() {
     if (F.pubsLoaded || !window.RH_PUBLICATIONS) return; F.pubsLoaded = true;
@@ -228,7 +253,7 @@
   async function composePage(want = 20) {
     const out = [];
     let tries = 0;
-    await Promise.all([addEditorial(), addPubs()]);
+    await Promise.all([addEditorial(), addPubs(), addStarter()]);
     while (out.length < want && tries < 9) {
       // Keep enough variety in the pool for the caps to work.
       const aesthetics = new Set(F.pool.map(c => slug(c.aesthetic)));

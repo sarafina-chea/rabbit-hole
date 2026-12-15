@@ -1007,8 +1007,68 @@ async function buildPage(input, cursorText) {
   };
 }
 
+// ---------- For You's starter set (?start=1) ----------
+// For You used to build about 14 random aesthetics from scratch on every visit, so the first
+// pictures took 15 to 25 seconds. This gives it a ready set instead: the first page of 16
+// aesthetics, trimmed to the cards For You can show. The set changes every hour, and the CDN keeps
+// it, so visitors get it at once while a fresh one is made in the background. Pages come through
+// the site's own CDN where possible, so aesthetics someone opened recently cost nothing.
+const START = { size: 16, tries: 40, budget: 8000 };
+const RIGHTS_UNCLEAR = /unclear|unknown/i;
+// The same rules as js/foryou.js: pictures people chose for the subject, with clear rights; songs with a preview.
+const forYouCard = it => (it.kind === 'image' && !it.wiki && (it.pick === 'article' || it.pick === 'museum') && it.url && it.source && it.license && !RIGHTS_UNCLEAR.test(it.license))
+  || (it.kind === 'music' && it.preview && it.title && it.artist);
+async function firstPage(title) {
+  const host = process.env.VERCEL_ENV === 'production' && process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (host) {
+    // The same address the browser uses, so it shares the CDN's copy.
+    const r = await fetch('https://' + host + '/api/feed?' + new URLSearchParams({ topic: title }), { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(START.budget) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+  return buildPage(title, '');
+}
+async function starter(hour) {
+  const [names, flags] = await Promise.all([require('./directory.js').listNames(), safety.flagged()]);
+  const ok = names.filter(t => safety.levelOf(flags, t) === 'ok');
+  // Aesthetics someone has opened before come first: their pages are usually waiting in the CDN,
+  // and their AI picture ideas are already saved. Building 30 new ones at once trips Wikimedia's limits.
+  const db = vision.serverDb();
+  const opened = new Set(db ? ((await db('/rest/v1/ai_pictures?select=slug&status=eq.done&limit=2000').catch(() => null))?.data || []).map(x => x.slug) : []);
+  // A different handful every hour, the same for everyone within the hour.
+  const r = rng(hash('start') + hour);
+  const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+  const known = t => opened.has(slug(t).slice(0, 120).replace(/-$/, ''));
+  const order = [...mix(ok.filter(known)), ...mix(ok.filter(t => !known(t)))];
+  const out = [];
+  const timeUp = new Promise(done => setTimeout(done, START.budget).unref?.());
+  await Promise.race([timeUp, Promise.all(order.slice(0, START.tries).map(async title => {
+    try {
+      const page = await firstPage(title);
+      if (page.topic?.sensitive || out.length >= START.size) return;
+      const items = (page.items || []).filter(forYouCard);
+      // Only aesthetics with at least two pictures For You can use.
+      if (items.filter(i => i.kind === 'image').length < 2) return;
+      out.push({ title, page: { topic: page.topic, items, next: page.next } });
+    } catch {}
+  }))]);
+  return out.slice(0, START.size);
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'GET') return res.status(405).json({ error: 'GET required' });
+  if (req.query.start) {
+    try {
+      const pages = await starter(Math.floor(Date.now() / 36e5));
+      // A full set is kept an hour and served while the next one is made; a short one is retried soon.
+      res.setHeader('Cache-Control', pages.length >= 6 ? 's-maxage=3600, stale-while-revalidate=86400' : 's-maxage=60');
+      return res.status(200).json({ pages });
+    } catch (e) {
+      console.error('feed start:', e.message);
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(502).json({ error: e.message });
+    }
+  }
   const topic = req.query.topic;
   if (typeof topic !== 'string' || !topic.trim() || topic.length > 120 || /[\x00-\x1f]/.test(topic)) {
     return res.status(400).json({ error: 'Invalid topic' });
@@ -1025,4 +1085,4 @@ module.exports = async (req, res) => {
   }
 };
 module.exports.lib = { profileFromWiki, wikiFileNames, plain, api, remember, uniq, slug, FANDOM, WIKI_IMAGES };
-module.exports._test = { sameSubject, wikipediaTwin, wikipediaText, wikipediaImages, mentions, wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };
+module.exports._test = { starter, forYouCard, sameSubject, wikipediaTwin, wikipediaText, wikipediaImages, mentions, wikiImages, buildPage, getProfile, profileFromWiki, plan, parseInfobox, parseItem, plain, listValue, stripHtml, commonsImages, openverseImages, museumImages, music };

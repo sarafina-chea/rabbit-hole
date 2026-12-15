@@ -435,4 +435,4 @@ async function handle(action, req, res, h) {
   return res.json({ insights });
 }
 
-module.exports = { handle, songIdeas, pictureIdeas, _test: { cleanSubjects, cleanSongs, cleanPictureIdeas, costOf, priceOf, models, prompt, songPrompt, picturePrompt, ideaMemory, ideaQuiet, songMemory: { clear: () => ideaMemory.clear() }, songQuiet: { clear: () => ideaQuiet.clear() } } };
+module.exports = { handle, songIdeas, pictureIdeas, serverDb, _test: { cleanSubjects, cleanSongs, cleanPictureIdeas, costOf, priceOf, models, prompt, songPrompt, picturePrompt, ideaMemory, ideaQuiet, songMemory: { clear: () => ideaMemory.clear() }, songQuiet: { clear: () => ideaQuiet.clear() } } };
