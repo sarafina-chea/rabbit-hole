@@ -110,6 +110,8 @@ pull request as the work it describes.
 
 ## Decisions (newest first)
 
+- 2026-12-15: **Sign out on your own profile page** (founder: "we don't have a log out button I'm stuck inside"). It was only at the bottom of Settings, which nothing pointed to plainly. Now it's next to "Edit profile and settings" and "Your library" on your own profile (the @name in the top menu).
+
 - 2026-12-14: **Gemini suggests what pictures to search for, per aesthetic** (founder, about Protein Packaging after the first fix: "theres even more literal protein images here I want workout protein packaging... like for protein powder or food or drink"). The wiki lists "Protein Design" as another name for Protein Packaging, and that name pulled in Wikipedia's molecule article and the Commons category of molecule pictures. Migration 0026 and `pictureIdeas` in `api/_vision.js`.
   - **Once per aesthetic, saved for everyone** (`ai_pictures`): up to 8 concrete searches ("protein powder tub", "protein bar wrapper") that go first, trusted like hand-picked ones, and the Wikipedia article about the same subject, or none. The article is used only if Wikipedia has it. Same switch, cap and alerts; about $0.0002 an aesthetic.
   - **Without an answer** (switched off, no money): the wiki's other names no longer choose the Commons categories, can match a Wikipedia article only if it's described outright as a style, and science subjects (molecules, proteins, genes, diseases…) never count as a style.
@@ -342,6 +344,8 @@ pull request as the work it describes.
 - Earlier (pull requests #1–#3): feeds are built from each aesthetic's Aesthetics Wiki page. Wiki pictures are shown for the personal test, with a `WIKI_IMAGES=off` switch. No Pinterest, Instagram or TikTok scraping.
 
 ## Verified
+
+- 2026-12-15, Sign out (local stand-ins, computer and phone sizes): 7 checks. Her own profile has the button; pressing it signs her out (the saved sign-in is gone), goes to the home page and the menu says Sign in; someone else's profile has no Sign out; no page errors.
 
 - 2026-12-14, picture ideas (local, Gemini stand-in, real Wikipedia/Commons/Openverse): 0026 applies, undoes and re-applies. Protein Packaging: no Wikipedia article, no molecules; the wiki's own pictures plus Openverse photos of protein bars (Clif Bar wrapper, RXBAR); the answer saved, markup dropped. With the AI off, Protein Packaging also gets no article while City Pop and Vaporwave keep theirs. Gemini's article choice: a real one is used, "none" gives none, a made-up title gives none. Songs 22/22, vision 30/30, vision UI 12/12, vision Studio 4/4, For You 40/40. **Not tested:** real Gemini's searches (only the stand-in's), so how good they are shows only on the live site.
 
