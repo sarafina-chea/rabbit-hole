@@ -16,6 +16,7 @@ Built from `docs/ENGAGEMENT-RESEARCH.md`. Do these before other new features, in
 6. **Saving feels like making**: collections as moodboards people are proud of, with a cover and their own title, that they can share.
 7. **Reward making, not comparing**: credit and features for posts and Edits; no follower counts or leaderboards.
 8. **No slot-machine tricks**: no streaks, no guilt notifications, no fake urgency. At the end of a long trail, show the path ("City Pop → Mariya Takeuchi → Japanese 80s ads").
+9. **"What aesthetic is this?"** (founder, 2026-12-15: "yes add what aesthetic is this to the list"): someone uploads a photo of their room, outfit or a screenshot, and Rabbit Hole names the look, says why, and shows where it leads. It uses the Gemini picture recognition already set up, inside the $15 monthly cap. The uploaded photo stays private unless they choose to post it. A possible signature feature, and easy to share ("Rabbit Hole says my room is Cottagecore").
 
 ## Coming back to (founder's requests, not built yet)
 
