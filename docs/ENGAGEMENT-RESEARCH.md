@@ -40,7 +40,7 @@ Research summary, 2026-12-15. Asked by the founder: "see what makes apps like Ti
 4. **Make every next step a near neighbour with a twist.** Most of what comes next should stay close to what someone just liked (a related aesthetic, the artist behind a song, the era), plus one surprising-but-related pick: "you liked City Pop: try Japanese 80s car ads". Avoid random jumps. *(Findings 3 and 4.)*
 5. **Open curiosity gaps.** Short teasers that pose a question the next click answers ("Why did 1980s Tokyo sound like this?"), and never a dead end at the bottom of a feed. *(Finding 4.)*
 6. **Make saving feel like making something.** Collections as moodboards people are proud of and can share, with a cover and their own title. "Save" should feel like building, not bookmarking. *(Finding 5.)*
-7. **Reward making, not comparing.** Celebrate people's posts and Edits with credit and being featured. Don't show follower counts or leaderboards. *(Finding 6.)*
+7. **Reward making, not comparing.** Celebrate people's posts and Edits with credit and being featured. Don't show follower counts or leaderboards. *(Finding 6.)* **Update 2026-12-15:** the founder decided to show public follower and like counts; see `docs/PROGRESS.md`.
 8. **Skip the slot-machine tricks.** No streaks, no guilt notifications, no fake urgency. These are already against the rules in CLAUDE.md, and the research doesn't support them. Aim for "I'm glad I spent time there": at the end of a long trail, show where you've been ("City Pop → Mariya Takeuchi → Japanese 80s ads") so the time feels like a journey with something to keep. *(Finding 7.)*
 
 ## Limits of this summary
