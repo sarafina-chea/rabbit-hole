@@ -64,6 +64,35 @@
   // Hides by visitors who aren't signed in stay in this browser.
   const localHidden = new Set((() => { try { return JSON.parse(store('rh-fy-hidden') || '[]'); } catch { return []; } })());
 
+  // ---------- what this browser has learned (engagement list, item 2) ----------
+  // Opening an aesthetic, playing a song, saving, lingering on a card and More/Less like this each
+  // nudge a score per aesthetic, so the next cards lean towards what this visitor likes, and towards
+  // aesthetics near those, from the first minute and without an account. Kept in this browser only,
+  // fading by half every week. Signed-in members who turned off "Personalize" don't get it.
+  const HALF = 7 * 864e5;
+  const taste = (() => { try { const o = JSON.parse(store('rh-taste') || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } })();
+  const tasteOn = () => !(ACC()?.session && DISC()?.marks?.().personalize === false);
+  const tScore = s => { const e = taste[s]; return Array.isArray(e) ? (Number(e[0]) || 0) * Math.pow(0.5, (Date.now() - (Number(e[1]) || 0)) / HALF) : 0; };
+  let tasteT = 0;
+  const saveTaste = () => { clearTimeout(tasteT); tasteT = setTimeout(() => {
+    const ks = Object.keys(taste).sort((a, b) => Math.abs(tScore(b)) - Math.abs(tScore(a)));
+    for (const k of ks.slice(150)) delete taste[k];
+    store('rh-taste', Object.keys(taste).length ? JSON.stringify(taste) : null);
+  }, 400); };
+  function learn(title, w) {
+    if (!title || !tasteOn()) return;
+    const s = slug(title), v = Math.max(-6, Math.min(12, tScore(s) + w));
+    taste[s] = [Math.round(v * 100) / 100, Date.now(), String(title).slice(0, 120)];
+    saveTaste();
+    // A clear "I like this": fetch a few aesthetics like it now, so the next cards show it.
+    if (w >= 2 && F && !F.tasteFetch) F.tasteFetch = new Promise(r => setTimeout(r, 300)).then(() => fetchMore(true)).catch(() => 0).finally(() => { F.tasteFetch = null; });
+  }
+  // Aesthetics this browser clearly likes, strongest first.
+  const liked = () => tasteOn() ? Object.keys(taste).map(s => ({ s, t: taste[s][2], v: tScore(s) })).filter(x => x.t && x.v >= 2).sort((a, b) => b.v - a.v) : [];
+  const tBoost = c => tasteOn() && c.aesthetic ? Math.max(-0.8, Math.min(1, 0.2 * tScore(slug(c.aesthetic)))) : 0;
+  const forgetTaste = () => { for (const k in taste) delete taste[k]; store('rh-taste', null); if (F) { F.nearKey = null; F.nearList = null; } };
+  window.RH_TASTE = { learn, liked, clear: forgetTaste, score: t => tScore(slug(t)) };
+
   // ---------- state for this visit (kept while you look at other pages, for the back button) ----------
   let F = null;
   const fresh = () => ({
@@ -96,37 +125,55 @@
     const cover = pics.find(p => (p.w || 4) >= (p.h || 3) * 1.15);
     if (cover && !F.invited.has(slug(name))) out.push({ ...base, fmt: 'invite', key: 'inv:' + slug(name), cover });
     const r = F.r;
-    for (const c of out) c.rank = r() + (F.boost.has(slug(name)) ? 0.6 : 0) + (c.lane === 'interests' ? 0.15 : 0) + (window.RH_VISION?.good(c.it || c.cover) ? 0.4 : 0);
+    for (const c of out) c.rank = r() + (F.boost.has(slug(name)) ? 0.6 : 0) + (c.lane === 'interests' ? 0.15 : c.lane === 'taste' ? 0.5 : 0) + (window.RH_VISION?.good(c.it || c.cover) ? 0.4 : 0);
     return out;
   }
 
   // ---------- choosing which aesthetics to fetch (Discover's lanes and Studio weights) ----------
   const hiddenTitle = t => localHidden.has(slug(t)) || [...(DISC().marks().marks.values())].some(m => m.kind === 'hide' && m.aesthetic === slug(t));
-  async function nextPicks(n) {
+  async function nextPicks(n, onlyTaste = false) {
     const L = await DISC().lanes('foryou'), w = await DISC().weights();
     const used = new Set(F.shown.map(c => slug(c.aesthetic)).concat(F.pool.map(c => slug(c.aesthetic))));
     const live = Object.entries(L).filter(([k, v]) => v && v.list.length && k !== 'editorial');
     if (!live.length) return [];
     const total = live.reduce((s, [k]) => s + (Number(w[k]) || 0), 0) || 1;
     const picks = [], r = F.r;
+    // What this browser liked: more of those aesthetics, and their neighbours on the wiki.
+    const fav = liked().slice(0, 5), near = fav.length ? await nearLiked(fav) : [];
+    const pTaste = !fav.length ? 0 : onlyTaste ? 1 : Math.min(0.6, 0.2 + 0.08 * fav.length);
+    if (onlyTaste && !fav.length) return [];
     for (let i = 0; i < n * 6 && picks.length < n; i++) {
       // Things you asked for more of this visit come first.
       const boosted = [...F.boost].find(s => !picks.some(p => slug(p.title) === s) && F.cursors.get(s) !== false);
       let t, lane;
       if (boosted && r() < 0.5) { t = F.shown.concat(F.pool).find(c => slug(c.aesthetic) === boosted)?.aesthetic; lane = ['more', { why: () => 'you asked for more like this' }]; }
+      if (!t && fav.length && r() < pTaste) {
+        if (r() < 0.4 || !near.length) { const f = fav[Math.floor(r() * fav.length)]; t = f.t; lane = ['taste', { why: () => 'you liked ' + f.t }]; }
+        else { const x = near[Math.floor(r() * Math.min(near.length, 30))]; t = x.title; lane = ['taste', { why: () => 'near ' + x.via + ', which you liked' }]; }
+      }
       if (!t) {
         let x = r() * total; lane = live[0];
         for (const y of live) { x -= Number(w[y[0]]) || 0; if (x <= 0) { lane = y; break; } }
         t = lane[1].list[Math.floor(r() * lane[1].list.length)];
       }
       if (!t || F.less.has(slug(t)) || hiddenTitle(t) || picks.some(p => p.title === t) || F.cursors.get(slug(t)) === false) continue;
-      if (used.has(slug(t)) && lane[0] !== 'more' && r() < 0.7) continue;   // mostly new aesthetics, sometimes more of one
+      if (used.has(slug(t)) && lane[0] !== 'more' && lane[0] !== 'taste' && r() < 0.7) continue;   // mostly new aesthetics, sometimes more of one
       picks.push({ title: t, why: lane[1].why(t), lane: lane[0] });
     }
     return picks;
   }
-  async function fetchMore() {
-    const picks = await nextPicks(F.fetched ? 8 : 14);
+  // Aesthetics near the ones this browser liked (/api/directory?near=, kept by the CDN). Asked again
+  // only when the top five change.
+  async function nearLiked(fav) {
+    const key = fav.map(x => x.s).join('|');
+    if (F.nearKey === key) return F.nearList || [];
+    F.nearKey = key; F.nearList = [];
+    F.nearList = await fetch('/api/directory?near=' + encodeURIComponent(fav.map(x => x.t).join('|')))
+      .then(r => r.ok ? r.json() : { near: [] }).then(j => (j.near || []).filter(x => x && x.title && APP().flagOf(x.title) === 'ok')).catch(() => []);
+    return F.nearList;
+  }
+  async function fetchMore(onlyTaste = false) {
+    const picks = await nextPicks(onlyTaste ? 4 : F.fetched ? 8 : 14, onlyTaste);
     F.picksTried += picks.length;
     // Each aesthetic's cards join the pool as soon as they arrive. This returns once the first few
     // are in (or all, if fewer), so a slow one doesn't hold up the screen; the rest keep arriving.
@@ -243,7 +290,8 @@
     for (let level = 0; level < (strict ? 1 : 2); level++) {
       for (const fmt of order) {
         let best = -1;
-        F.pool.forEach((c, i) => { if (c.fmt === fmt && fits(c, level) && (best < 0 || c.rank > F.pool[best].rank)) best = i; });
+        let top = -Infinity;
+        F.pool.forEach((c, i) => { if (c.fmt === fmt && fits(c, level)) { const sc = c.rank + tBoost(c); if (best < 0 || sc > top) { best = i; top = sc; } } });
         // A text format only fills its own slot; a picture slot never becomes a text card.
         if (best >= 0 && (WANT[slot].includes(fmt) || !TEXTY.has(fmt))) return F.pool.splice(best, 1)[0];
       }
@@ -292,7 +340,7 @@
     return `<details class="fy-more"><summary aria-label="More about this card: why it’s here, more or less like it, hide, report"><span aria-hidden="true">•••</span></summary>
       <div class="fy-menu"><p><b>Why this?</b> ${esc(c.why ? c.why[0].toUpperCase() + c.why.slice(1) : 'Part of today’s mix')}.</p>
       <button type="button" data-act="more">More like this</button><button type="button" data-act="less">Less like this</button>
-      <button type="button" data-act="hide">Hide ${esc(a)}</button>${canReport ? '<button type="button" data-act="report">Report</button>' : ''}</div></details>`;
+      <button type="button" data-act="hide">Hide ${esc(a)}</button>${canReport ? '<button type="button" data-act="report">Report</button>' : ''}${c.lane === 'taste' ? '<button type="button" data-act="forget">Forget what this browser learned</button>' : ''}</div></details>`;
   }
   function render(c) {
     const el = document.createElement('article');
@@ -367,6 +415,25 @@
   const relayout = () => { cancelAnimationFrame(rafL); rafL = requestAnimationFrame(layout); };
   const sizeWatch = new ResizeObserver(relayout);
 
+  // Lingering: a card mostly on screen for 2.5 seconds counts a little, once.
+  const lingerWatch = new IntersectionObserver(es => {
+    for (const e of es) {
+      const el = e.target;
+      if (e.isIntersecting) { if (!el._lingered && !el._lt) el._lt = setTimeout(() => { el._lingered = true; el._lt = 0; if (el.isConnected) learn(el._fy?.aesthetic, 0.5); }, 2500); }
+      else if (el._lt) { clearTimeout(el._lt); el._lt = 0; }
+    }
+  }, { threshold: 0.6 });
+  // Clicks that say "I like this": opening its rabbit hole or a post, and saving.
+  function onSignal(e) {
+    const el = e.target.closest('.fy-card'); const c = el?._fy; if (!c || !c.aesthetic) return;
+    if (e.target.closest('a[href^="#t-"], a.pub-link')) learn(c.aesthetic, 3);
+    else if (e.target.closest('button.save')) { learn(c.aesthetic, 2); noted(c.aesthetic); }
+  }
+  // Said once a visit, so people know their taps count.
+  function noted(a) {
+    if (!a || !tasteOn() || F.noted) return; F.noted = true;
+    window.RH_LIBRARY?.toast?.('Noted: you’ll see more like ' + a + '.');
+  }
   function mount(cards) {
     const grid = $('#fygrid'); if (!grid) return;
     for (const c of cards) {
@@ -376,6 +443,7 @@
       applyFilter(el);
       grid.appendChild(el);
       sizeWatch.observe(el);
+      lingerWatch.observe(el);
       // A picture that won't load: drop the card (and forget it, so the back button doesn't bring it back).
       el.querySelectorAll('img').forEach(i => i.addEventListener('error', () => {
         const fig = i.closest('.fy-media');
@@ -430,6 +498,8 @@
     });
     $('#fyrefresh').onclick = () => { sessionStorage.removeItem('rh-fy-seed'); F = null; page(where); };
     grid.addEventListener('click', onAction);
+    grid.addEventListener('click', onSignal);
+    grid.addEventListener('play', e => { const el = e.target.closest?.('.fy-card'); if (el?._fy) { learn(el._fy.aesthetic, 2); noted(el._fy.aesthetic); } }, true);
     grid.addEventListener('toggle', relayout, true);
     if (returning) {
       // Back from somewhere else: the same cards, in the same order, at the same place.
@@ -492,12 +562,14 @@
     const el = b.closest('.fy-card'), c = el._fy, a = slug(c.aesthetic), toast = m => window.RH_LIBRARY?.toast?.(m);
     b.closest('details').open = false;
     if (b.dataset.act === 'report') return c.pub ? window.RH_REPORTS?.open({ _subject: 'publication', _id: c.pub.id, title: c.pub.title || c.pub.concept || 'this post' }, b) : window.RH_REPORTS?.open(c.it, b);
-    if (b.dataset.act === 'more') { F.boost.add(a); F.less.delete(a); return toast('You’ll see more from ' + c.aesthetic + ' during this visit.'); }
+    if (b.dataset.act === 'forget') { forgetTaste(); return toast('Forgotten. For you no longer leans on what this browser learned.'); }
+    if (b.dataset.act === 'more') { learn(c.aesthetic, 4); F.boost.add(a); F.less.delete(a); return toast('You’ll see more like ' + c.aesthetic + '.'); }
     if (b.dataset.act === 'less') {
-      F.less.add(a); F.boost.delete(a); F.pool = F.pool.filter(x => slug(x.aesthetic) !== a);
+      learn(c.aesthetic, -(Math.max(0, tScore(a)) + 4)); F.less.add(a); F.boost.delete(a); F.pool = F.pool.filter(x => slug(x.aesthetic) !== a);
       return toast('Less from ' + c.aesthetic + ' during this visit.');
     }
     if (b.dataset.act === 'hide') {
+      learn(c.aesthetic, -(Math.max(0, tScore(a)) + 6));
       if (ACC()?.session) { const ok = await DISC().setMark(c.aesthetic, 'hide'); if (!ok) return; }
       else { localHidden.add(a); store('rh-fy-hidden', JSON.stringify([...localHidden])); }
       F.pool = F.pool.filter(x => slug(x.aesthetic) !== a && slug(x.other || '') !== a);
@@ -509,7 +581,7 @@
   }
 
   // For checking: what's waiting and what's been shown (no personal data).
-  window.RH_FORYOU.state = () => F && { shown: F.shown.map(c => c.fmt + ':' + slug(c.aesthetic)), keys: F.shown.map(c => c.key), composed: F.log || [], pool: F.pool.reduce((o, c) => (o[c.fmt] = (o[c.fmt] || 0) + 1, o), {}), aestheticsInPool: new Set(F.pool.map(c => c.aesthetic)).size, picksTried: F.picksTried };
+  window.RH_FORYOU.state = () => F && { shown: F.shown.map(c => c.fmt + ':' + slug(c.aesthetic)), keys: F.shown.map(c => c.key), composed: F.log || [], pool: F.pool.reduce((o, c) => (o[c.fmt] = (o[c.fmt] || 0) + 1, o), {}), aestheticsInPool: new Set(F.pool.map(c => c.aesthetic)).size, picksTried: F.picksTried, lanes: F.pool.reduce((o, c) => (o[c.lane || '-'] = (o[c.lane || '-'] || 0) + 1, o), {}), fetched: F.fetched };
 
   // ---------- routes: the home page and #discover ----------
   const prev = window.RH_EXTRA_ROUTES;

@@ -266,9 +266,12 @@
     const acc = ACC(), sb = await acc.needSignIn(); if (!sb) return;
     await loadMarks(true);
     const chosen = new Set(M.interests), follow = new Set(following().map(m => m.title));
-    acc.page('What are you into?', `<p class="lede">Pick a few interests and aesthetics to follow, and Discover will lean that way while still showing you new things. Everything here is optional and private, and you can change it later in Settings.</p>
-      <section class="panel" aria-labelledby="h-int"><h2 id="h-int">Interests</h2><ul class="pick" id="ints">${Object.entries(INTERESTS).map(([k, l]) => `<li><button type="button" data-k="${k}" aria-pressed="${chosen.has(k)}">${l}</button></li>`).join('')}</ul>
-        <p class="muted"><small>Interests come from the Aesthetics Wiki’s own categories.</small></p></section>
+    acc.page('What are you into?', `<p class="lede">Tap the pictures you like, and Discover will lean that way while still showing you new things. You don’t need to know what anything is called. Everything here is optional and private, and you can change it later in Settings.</p>
+      <section class="panel" aria-labelledby="h-pics"><h2 id="h-pics">Tap the pictures you like</h2>
+        <ul class="ptiles" id="ptiles" aria-busy="true"><li class="muted">Finding pictures…</li></ul>
+        <details class="ptopics"${chosen.size ? ' open' : ''}><summary>Prefer words? Pick topics</summary>
+        <ul class="pick" id="ints">${Object.entries(INTERESTS).map(([k, l]) => `<li><button type="button" data-k="${k}" aria-pressed="${chosen.has(k)}">${l}</button></li>`).join('')}</ul>
+        <p class="muted"><small>Topics come from the Aesthetics Wiki’s own categories. Pictures you tap choose them too.</small></p></details></section>
       <section class="panel" aria-labelledby="h-fol"><h2 id="h-fol">Aesthetics to follow</h2>
         <p class="muted" id="sugnote">Choose interests above to see suggestions, or search for any aesthetic.</p>
         <ul class="pick" id="sugs"></ul>
@@ -280,7 +283,7 @@
     // Buttons work at once; suggestions and search fill in as the lists arrive.
     let names = [], g = {}, sugs = [];
     APP().getDirectory().then(n => { names = n; if ($('#wopts')) $('#wopts').innerHTML = n.map(x => `<option value="${esc(x)}">`).join(''); });
-    groups().then(x => { g = x; if ($('#sugs')) drawSugs(); });
+    groups().then(x => { g = x; if ($('#sugs')) syncTopics(); });
     const drawSugs = () => {
       const pool = [...new Set([...chosen].flatMap(k => g[k] || []))].filter(t => !follow.has(t));
       sugs = shuffle(pool).slice(0, 18);
@@ -289,7 +292,37 @@
       $('#sugnote').hidden = list.length > 0; $('#shuffle').hidden = !pool.length;
     };
     drawSugs();
-    $('#ints').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; chosen.has(k) ? chosen.delete(k) : chosen.add(k); b.setAttribute('aria-pressed', String(chosen.has(k))); drawSugs(); };
+    // Picture tiles: one picture from each aesthetic in For You's starter set (api/feed.js ?start=1).
+    // A tap teaches this browser's For You (js/foryou.js, RH_TASTE) and picks the topics that
+    // aesthetic belongs to; its name shows once tapped.
+    const manual = new Set(chosen), tapped = new Map();
+    const syncTopics = () => {
+      chosen.clear(); manual.forEach(k => chosen.add(k));
+      for (const t of tapped.keys()) for (const [k, list] of Object.entries(g)) if (INTERESTS[k] && list.includes(t)) chosen.add(k);
+      $('#ints')?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(chosen.has(b.dataset.k))));
+      drawSugs();
+    };
+    fetch('/api/feed?start=1', { headers: { Accept: 'application/json' } }).then(r => r.ok ? r.json() : { pages: [] }).catch(() => ({ pages: [] })).then(j => {
+      const box = $('#ptiles'); if (!box) return;
+      const tiles = (j.pages || []).map(({ title, page }) => ({ title, it: (page?.items || []).find(i => i.kind === 'image' && APP().safeUrl(i.url, APP().IMG_HOSTS)) }))
+        .filter(x => x.it && APP().flagOf(x.title) === 'ok').slice(0, 16);
+      box.removeAttribute('aria-busy');
+      if (!tiles.length) { box.innerHTML = '<li class="muted">No pictures right now. Pick topics below instead.</li>'; box.nextElementSibling.open = true; return; }
+      box.innerHTML = tiles.map((x, i) => `<li><button type="button" class="ptile" data-i="${i}" aria-pressed="false"><img src="${esc(APP().safeUrl(x.it.url, APP().IMG_HOSTS))}" alt="${esc(APP().cleanTitle(x.it.title) || 'A picture')}" loading="lazy" referrerpolicy="no-referrer"><span class="ptn" hidden>${esc(x.title)}</span></button></li>`).join('');
+      // A picture that won't load goes; if none do, the topic words take over.
+      box.querySelectorAll('img').forEach(im => im.addEventListener('error', () => {
+        im.closest('li')?.remove();
+        if (!box.querySelector('.ptile')) { box.innerHTML = '<li class="muted">No pictures right now. Pick topics below instead.</li>'; box.nextElementSibling.open = true; }
+      }, { once: true }));
+      box.onclick = e => {
+        const b = e.target.closest('.ptile'); if (!b) return;
+        const x = tiles[b.dataset.i], on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on)); b.querySelector('.ptn').hidden = !on;
+        if (on) { tapped.set(x.title, true); window.RH_TASTE?.learn(x.title, 4); } else { tapped.delete(x.title); window.RH_TASTE?.learn(x.title, -4); }
+        syncTopics();
+      };
+    });
+    $('#ints').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.k; manual.has(k) ? manual.delete(k) : manual.add(k); syncTopics(); };
     $('#sugs').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; follow.has(t) ? follow.delete(t) : follow.add(t); b.setAttribute('aria-pressed', String(follow.has(t))); };
     $('#shuffle').onclick = drawSugs;
     const add = async () => {
@@ -332,7 +365,7 @@
         <h3>Interests</h3><ul class="pick" id="sints">${Object.entries(INTERESTS).map(([k, l]) => `<li><button type="button" data-k="${k}" aria-pressed="${M.interests.includes(k)}">${l}</button></li>`).join('')}</ul>
         <h3>Following</h3>${fol.length ? `<ul class="chips plain" id="sfol">${fol.map(m => `<li><a href="#t-${esc(m.aesthetic)}" data-title="${esc(m.title)}">${esc(m.title)}</a> <button type="button" class="x" data-t="${esc(m.title)}" aria-label="Stop following ${esc(m.title)}">×</button></li>`).join('')}</ul>` : '<p class="muted">Nothing yet. Press <b>Follow</b> on any aesthetic page, or <a href="#welcome">pick some here</a>.</p>'}
         <h3>Not for me</h3>${hid.length ? `<ul class="chips plain" id="shid">${hid.map(m => `<li><span>${esc(m.title)}</span> <button type="button" class="x" data-t="${esc(m.title)}" aria-label="Show ${esc(m.title)} again">×</button></li>`).join('')}</ul>` : '<p class="muted">Nothing hidden.</p>'}
-        <p><button type="button" class="btn quiet" id="sreset">Reset recommendations</button> <small class="muted">Clears your interests and “not for me” marks. Aesthetics you follow stay.</small></p>
+        <p><button type="button" class="btn quiet" id="sreset">Reset recommendations</button> <small class="muted">Clears your interests, your “not for me” marks and what this browser learned from your taps. Aesthetics you follow stay.</small></p>
         <p class="say" role="status" aria-live="polite"></p>`;
       const me = acc.session.user.id;
       const saveProfile = async v => { const { error } = await sb.from('profiles').update(v).eq('id', me); if (error) acc.say(box, error.message); else { Object.assign(M, 'interests' in v ? { interests: v.interests } : {}, 'personalize' in v ? { personalize: v.personalize } : {}); plan.near = null; acc.say(box, 'Saved.', 'ok'); } };
@@ -345,7 +378,8 @@
       };
       box.querySelectorAll('#sfol .x, #shid .x').forEach(b => b.onclick = async () => { if (await setMark(b.dataset.t, null)) { draw(); acc.say(box, 'Saved.', 'ok'); } });
       box.querySelector('#sreset').onclick = async () => {
-        if (!confirm('Clear your interests and “not for me” marks?')) return;
+        if (!confirm('Clear your interests, “not for me” marks and what this browser learned?')) return;
+        window.RH_TASTE?.clear();
         const r = await sb.from('aesthetic_marks').delete().eq('user_id', me).eq('kind', 'hide');
         if (r.error) return acc.say(box, r.error.message);
         hidden().forEach(m => M.marks.delete(m.aesthetic));
