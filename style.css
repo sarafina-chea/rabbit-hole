@@ -559,6 +559,15 @@ body.accounts-on .card > .save.on, body.accounts-on .card > .save:focus-visible 
 .dfilter button[aria-pressed="true"]::before { content: "✓ "; }
 .pick button[aria-pressed="true"]::before { content: "✓ "; }
 .pick { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+/* Welcome step: pictures to tap (js/discover.js). The aesthetic's name shows once tapped. */
+.ptiles { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.ptile { position: relative; display: block; width: 100%; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--surface); aspect-ratio: 1; }
+.ptile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ptile[aria-pressed="true"] { border: 3px solid var(--action); }
+.ptile[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--action); color: var(--action-text); font: 700 1rem/1 var(--ui); }
+.ptile .ptn { position: absolute; left: 0; right: 0; bottom: 0; padding: 6px 8px; background: var(--selected); color: var(--ink); font: 600 .85rem/1.2 var(--ui); text-align: left; }
+.ptile:focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+.ptopics { margin-top: 6px; } .ptopics summary { cursor: pointer; font-weight: 600; margin-bottom: 10px; }
 .dfeed[data-only="image"] .card:not(.k-image),
 .dfeed[data-only="music"] .card:not(.k-music),
 .dfeed[data-only="video"] .card:not(.k-video),
