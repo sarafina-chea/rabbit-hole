@@ -500,9 +500,10 @@
       <section aria-labelledby="h-cols"><h2 id="h-cols">${mine ? 'Your collections' : 'Collections'}</h2><ul class="ctiles" id="ptiles"></ul></section>
       <section aria-labelledby="h-contrib" id="pcontribs" hidden><h2 id="h-contrib">Contributions</h2><div id="pcontrib"></div></section>
       ${mine && A.me?.taken_down_at ? '<p class="say error">Your profile was made private after a report, so it can’t be made public again for now. Write to us if you think that’s a mistake.</p>' : ''}
-      ${mine ? '<p><a class="btn quiet" href="#settings">Edit profile and settings</a> <a class="btn quiet" href="#library">Your library</a></p>' : p.is_public ? `<p>${window.RH_REPORTS?.thingButton('profile', p.id, title) || ''}</p>` : ''}
+      ${mine ? '<p><a class="btn quiet" href="#settings">Edit profile and settings</a> <a class="btn quiet" href="#library">Your library</a> <button class="btn quiet" type="button" id="pout">Sign out</button></p>' : p.is_public ? `<p>${window.RH_REPORTS?.thingButton('profile', p.id, title) || ''}</p>` : ''}
       ${credits ? `<p class="credits"><small>${credits}</small></p>` : ''}`, true);
     const box = $('#app .acct');
+    if ($('#pout')) $('#pout').onclick = async () => { await sb.auth.signOut(); A.session = null; A.me = null; nav(); location.hash = '#'; };
     box.classList.add('profile');
     box.style.setProperty('--initial', JSON.stringify((p.display_name || p.username)[0].toUpperCase()));
     if (img(cv)) { const c = document.createElement('div'); c.className = 'pcover'; c.innerHTML = `<img src="${esc(img(cv))}" alt="" referrerpolicy="no-referrer">`; box.prepend(c); box.classList.add('has-cover'); }
