@@ -4,6 +4,24 @@ Read this first in every session, along with `docs/SPEC.md` (the product directi
 `docs/AUDIT-AND-PLAN.md` (the plan and the reasons behind it). Update this file in the same
 pull request as the work it describes.
 
+## Next up: the engagement list (founder, 2026-12-15: "keep this list, we'll do this stuff first")
+
+Built from `docs/ENGAGEMENT-RESEARCH.md`. Do these before other new features, in this order unless the founder says otherwise:
+
+1. **Make For You fast**: first cards on screen in under 3 seconds, and load the rest while people look.
+2. **Learn from the first few minutes**: opening a picture, playing a song, saving, following a link to another aesthetic, or skipping changes what comes next in the same visit, even for visitors without an account. Swap the welcome step's interest words for "tap the pictures you like".
+3. **Start from a feeling**: vibe search ("rainy day", "cozy", "neon at night"), with the AI picking matching aesthetics, and a home page that starts scrolling right away.
+4. **Near neighbours with a twist**: most next steps stay close to what someone just liked, plus one surprising pick that still fits. No random jumps.
+5. **Curiosity gaps**: short teasers that ask a question the next click answers, and no dead ends at the bottom of a feed.
+6. **Saving feels like making**: collections as moodboards people are proud of, with a cover and their own title, that they can share.
+7. **Reward making**: credit and features for posts and Edits. (Public follower and like counts are now item 13, by the founder's decision of 2026-12-15; still no leaderboards.)
+8. **No slot-machine tricks**: no streaks, no guilt notifications, no fake urgency. At the end of a long trail, show the path ("City Pop → Mariya Takeuchi → Japanese 80s ads").
+9. **"What aesthetic is this?"** (founder, 2026-12-15: "yes add what aesthetic is this to the list"): someone uploads a photo of their room, outfit or a screenshot, and Rabbit Hole names the look, says why, and shows where it leads. It uses the Gemini picture recognition already set up, inside the $15 monthly cap. The uploaded photo stays private unless they choose to post it. A possible signature feature, and easy to share ("Rabbit Hole says my room is Cottagecore").
+10. **Comments on posts**: replies under posts, with Report on every comment. Studio switches to turn comments off for one post or the whole site, and comments from newer members can wait for approval at first.
+11. **"Answer with a post"**: under someone's post, add your own Edit, photo or take, shown linked to theirs.
+12. **Share button and link previews**: one tap to share to other apps, and links that show a picture and title when pasted into a chat.
+13. **Public follower and like counts** (founder, 2026-12-15: "lets add the public follower and like counts too"): real numbers only, never padded. Ranking still doesn't use follower counts, so new members can still be seen. Suggested: let each member hide the counts on their own posts.
+
 ## Coming back to (founder's requests, not built yet)
 
 - **Members propose new aesthetics, vetted hard before they exist** (founder, 2026-12-14: "I want people to be able to add aesthetics but it has to get approved (these will be vetted pretty hard). don't implement this yet but don't forget"). Not started. It needs the founder's approval rules first: what makes an aesthetic real, the evidence asked for, and who approves. Manifesto posts ("a new idea for an aesthetic") may be the starting point.
@@ -109,6 +127,9 @@ pull request as the work it describes.
 8. Ask sign-ups to confirm they are 18+?
 
 ## Decisions (newest first)
+
+- 2026-12-15: **Public follower and like counts will be shown** (founder: "lets add the public follower and like counts too"). This replaces the older rule in `docs/SPEC.md` and `docs/LIVING-CULTURE.md` not to show follower counts or popularity numbers. Still in force: never fake or pad numbers, no leaderboards, and For You doesn't rank by follower count. Not built yet (engagement list, item 13).
+- 2026-12-15: **The engagement list goes first** (founder: "keep this list, we'll do this stuff first"). See "Next up" at the top of this file.
 
 - 2026-12-15: **Sign out on your own profile page** (founder: "we don't have a log out button I'm stuck inside"). It was only at the bottom of Settings, which nothing pointed to plainly. Now it's next to "Edit profile and settings" and "Your library" on your own profile (the @name in the top menu).
 
