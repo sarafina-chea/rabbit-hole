@@ -257,14 +257,20 @@
     while (out.length < want && tries < 9) {
       // Keep enough variety in the pool for the caps to work.
       const aesthetics = new Set(F.pool.map(c => slug(c.aesthetic)));
-      if (aesthetics.size < (F.shown.length ? 6 : 4) && F.picksTried < 400) { await fetchMore(); tries++; continue; }
+      if (aesthetics.size < (F.shown.length ? 6 : 4) && F.picksTried < 400) {
+        // The first screen doesn't wait for a full mix when the starter set already has cards: show
+        // them now and fetch more behind them.
+        if (!F.shown.length && F.pool.length >= 3) { if (!F.bgFetch) F.bgFetch = fetchMore().catch(() => 0).finally(() => { F.bgFetch = null; }); }
+        else { await fetchMore(); tries++; continue; }
+      }
       const slot = PLAN[(F.shown.length + out.length) % 20];
       // Fetch more before settling for a different format or a relaxed cap.
       // With plenty in the pool, don't wait: use what's here and fetch more in the background.
       const plenty = F.pool.length >= 12;
       if (plenty && !F.bgFetch && F.picksTried < 400) F.bgFetch = fetchMore().catch(() => 0).finally(() => { F.bgFetch = null; });
       const c = choose(slot, F.shown.concat(out), F.shown.length + out.length, !plenty && tries < 4 && F.picksTried < 400)
-        || (plenty || tries >= 4 || F.picksTried >= 400 ? choose(slot, F.shown.concat(out), F.shown.length + out.length, false) : null);
+        // The first screen never waits for a missing format: it shows what's here.
+        || (plenty || !F.shown.length || tries >= 4 || F.picksTried >= 400 ? choose(slot, F.shown.concat(out), F.shown.length + out.length, false) : null);
       if (!c) { if (F.picksTried >= 400 || tries >= 8) break; await fetchMore(); tries++; continue; }
       if (c.fmt === 'invite') F.invited.add(slug(c.aesthetic));
       out.push(c);

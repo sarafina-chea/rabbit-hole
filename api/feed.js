@@ -1013,7 +1013,7 @@ async function buildPage(input, cursorText) {
 // aesthetics, trimmed to the cards For You can show. The set changes every hour, and the CDN keeps
 // it, so visitors get it at once while a fresh one is made in the background. Pages come through
 // the site's own CDN where possible, so aesthetics someone opened recently cost nothing.
-const START = { size: 16, tries: 40, budget: 8000 };
+const START = { size: 16, tries: 60, budget: 8000 };
 const RIGHTS_UNCLEAR = /unclear|unknown/i;
 // The same rules as js/foryou.js: pictures people chose for the subject, with clear rights; songs with a preview.
 const forYouCard = it => (it.kind === 'image' && !it.wiki && (it.pick === 'article' || it.pick === 'museum') && it.url && it.source && it.license && !RIGHTS_UNCLEAR.test(it.license))
@@ -1040,19 +1040,20 @@ async function starter(hour) {
   const mix = list => { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; };
   const known = t => opened.has(slug(t).slice(0, 120).replace(/-$/, ''));
   const order = [...mix(ok.filter(known)), ...mix(ok.filter(t => !known(t)))];
-  const out = [];
+  const out = [], spare = [];
   const timeUp = new Promise(done => setTimeout(done, START.budget).unref?.());
   await Promise.race([timeUp, Promise.all(order.slice(0, START.tries).map(async title => {
     try {
       const page = await firstPage(title);
       if (page.topic?.sensitive || out.length >= START.size) return;
       const items = (page.items || []).filter(forYouCard);
-      // Only aesthetics with at least two pictures For You can use.
-      if (items.filter(i => i.kind === 'image').length < 2) return;
-      out.push({ title, page: { topic: page.topic, items, next: page.next } });
+      // Aesthetics with at least two pictures For You can use; ones with a single picture only if short.
+      const n = items.filter(i => i.kind === 'image').length;
+      if (n >= 2) out.push({ title, page: { topic: page.topic, items, next: page.next } });
+      else if (n === 1) spare.push({ title, page: { topic: page.topic, items, next: page.next } });
     } catch {}
   }))]);
-  return out.slice(0, START.size);
+  return [...out, ...spare].slice(0, Math.max(out.length, 8)).slice(0, START.size);
 }
 
 module.exports = async (req, res) => {
@@ -1060,8 +1061,9 @@ module.exports = async (req, res) => {
   if (req.query.start) {
     try {
       const pages = await starter(Math.floor(Date.now() / 36e5));
-      // A full set is kept an hour and served while the next one is made; a short one is retried soon.
-      res.setHeader('Cache-Control', pages.length >= 6 ? 's-maxage=3600, stale-while-revalidate=86400' : 's-maxage=60');
+      // A full set is kept an hour; a short one is remade after a minute. Either way visitors get the
+      // last one at once while the next is made.
+      res.setHeader('Cache-Control', pages.length >= 6 ? 's-maxage=3600, stale-while-revalidate=86400' : 's-maxage=60, stale-while-revalidate=3600');
       return res.status(200).json({ pages });
     } catch (e) {
       console.error('feed start:', e.message);
